@@ -130,7 +130,7 @@ internal class LocalTvConnector(
                 pairedSharedKey = null
                 serverSocket = server
                 val pairUri = Uri.Builder()
-                    .scheme("opennow")
+                    .scheme(BuildConfig.APP_LINK_SCHEME)
                     .authority("pair")
                     .appendQueryParameter("h", address.hostAddress)
                     .appendQueryParameter("p", server.localPort.toString())
@@ -438,7 +438,7 @@ internal class LocalTvConnector(
             socket.soTimeout = DISCOVERY_POLL_TIMEOUT_MS
             discoveryResponderSocket = socket
             val pairUri = Uri.Builder()
-                .scheme("opennow")
+                .scheme(BuildConfig.APP_LINK_SCHEME)
                 .authority("pair")
                 .appendQueryParameter("h", address.hostAddress)
                 .appendQueryParameter("p", port.toString())
@@ -795,7 +795,9 @@ internal class LocalTvConnector(
 }
 
 internal fun isLocalTvPairUri(uri: Uri?): Boolean =
-    uri?.scheme.equals("opennow", ignoreCase = true) && uri?.host.equals("pair", ignoreCase = true)
+    uri?.host.equals("pair", ignoreCase = true) &&
+        (uri?.scheme.equals(BuildConfig.APP_LINK_SCHEME, ignoreCase = true) ||
+            uri?.scheme.equals("opennow", ignoreCase = true))
 
 internal fun normalizeLocalTvPairingCode(value: String): String? =
     value.trim().takeIf { it.matches(Regex("[0-9]{4}")) }

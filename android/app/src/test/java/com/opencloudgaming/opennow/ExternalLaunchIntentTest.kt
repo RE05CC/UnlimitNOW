@@ -9,7 +9,7 @@ class ExternalLaunchIntentTest {
     fun extractsLaunchIdFromCustomSchemePath() {
         val id = externalLaunchIdFromParts(
             extras = emptyList(),
-            scheme = "opennow",
+            scheme = BuildConfig.APP_LINK_SCHEME,
             host = "launch",
             pathSegments = listOf("100362311"),
             schemeSpecificPart = "//launch/100362311",
@@ -23,7 +23,7 @@ class ExternalLaunchIntentTest {
     fun extractsLaunchIdFromOpaqueCustomScheme() {
         val id = externalLaunchIdFromParts(
             extras = emptyList(),
-            scheme = "opennow",
+            scheme = BuildConfig.APP_LINK_SCHEME,
             host = null,
             pathSegments = emptyList(),
             schemeSpecificPart = "launch/100362311",
@@ -37,7 +37,7 @@ class ExternalLaunchIntentTest {
     fun queryParameterBeatsPathFallback() {
         val id = externalLaunchIdFromParts(
             extras = emptyList(),
-            scheme = "opennow",
+            scheme = BuildConfig.APP_LINK_SCHEME,
             host = "launch",
             pathSegments = listOf("wrong"),
             schemeSpecificPart = "//launch/wrong",
@@ -51,7 +51,7 @@ class ExternalLaunchIntentTest {
     fun intentExtraBeatsUri() {
         val id = externalLaunchIdFromParts(
             extras = listOf("100362311"),
-            scheme = "opennow",
+            scheme = BuildConfig.APP_LINK_SCHEME,
             host = "launch",
             pathSegments = listOf("wrong"),
             schemeSpecificPart = "//launch/wrong",

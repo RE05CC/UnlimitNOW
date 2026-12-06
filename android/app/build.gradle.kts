@@ -5,10 +5,22 @@ import com.opencloudgaming.buildlogic.WebRtcTextureDeliveryFactory
 
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+val unlimitnowBaseline = providers.gradleProperty("unlimitnowBaseline")
+    .map(String::toBooleanStrict).orElse(true).get()
+val baselineAbi = providers.gradleProperty("unlimitnowAbi").orElse("arm64-v8a").get()
+if (unlimitnowBaseline) {
+    require(baselineAbi in setOf("arm64-v8a", "x86_64")) {
+        "Use unlimitnowAbi=arm64-v8a for delivery or x86_64 for emulator tests"
+    }
+} else {
+    apply(plugin = "com.google.gms.google-services")
+}
+val appLinkScheme = if (unlimitnowBaseline) "unlimitnow" else "opennow"
 
 androidComponents.onVariants { variant ->
     variant.instrumentation.transformClassesWith(
@@ -47,7 +59,10 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.opencloudgaming.opennow"
+        applicationId = if (unlimitnowBaseline) "io.github.re05cc.unlimitnow" else "com.opencloudgaming.opennow"
+        manifestPlaceholders["appLauncherLabel"] = if (unlimitnowBaseline) "UnlimitNOW" else "@string/app_name"
+        manifestPlaceholders["appLinkScheme"] = appLinkScheme
+        buildConfigField("String", "APP_LINK_SCHEME", "\"$appLinkScheme\"")
         minSdk = 24
         // Android 17
         // target changes are audited; LAN access is permission-gated at its feature boundary.
@@ -57,39 +72,40 @@ android {
         versionName = "2.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("boolean", "APK_UPDATES_SUPPORTED", (!buildingPlayReleaseBundle).toString())
+        val includeSideloadIntegration = !buildingPlayReleaseBundle && !unlimitnowBaseline
+        buildConfigField("boolean", "APK_UPDATES_SUPPORTED", includeSideloadIntegration.toString())
         buildConfigField("boolean", "PLAY_STORE_RELEASE", buildingPlayReleaseBundle.toString())
-        buildConfigField("boolean", "LOCAL_APP_LAUNCHER_SUPPORTED", (!buildingPlayReleaseBundle).toString())
+        buildConfigField("boolean", "LOCAL_APP_LAUNCHER_SUPPORTED", includeSideloadIntegration.toString())
 
         ndk {
             // Keep legacy Intel TV devices eligible; App Bundles deliver only the matching ABI.
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            abiFilters += if (unlimitnowBaseline) listOf(baselineAbi) else
+                listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
         }
 
     }
 
     buildTypes {
-        debug {
-            isMinifyEnabled = false
-            val appId = if (liveAdsInDebug) liveAdMobAppId else "ca-app-pub-3940256099942544~3347511713"
-            val topCatalogUnit = if (liveAdsInDebug) liveCatalogTopAdUnit else testCatalogAdUnit
-            val inlineCatalogUnit = if (liveAdsInDebug) liveCatalogInlineAdUnit else testCatalogAdUnit
-            val coloursUnit = if (liveAdsInDebug) liveColoursAdUnit else "ca-app-pub-3940256099942544/5224354917"
-            val queueBannerUnit = if (liveAdsInDebug) liveQueueBannerAdUnit else "ca-app-pub-3940256099942544/9214589741"
-            manifestPlaceholders["storeAdMobAppId"] = appId
+        configureEach {
+            // Test ads exercise the original placements without attributing impressions to OpenNOW.
+            val useLiveAds = !unlimitnowBaseline && (name == "release" || liveAdsInDebug)
+            manifestPlaceholders["storeAdMobAppId"] =
+                if (useLiveAds) liveAdMobAppId else "ca-app-pub-3940256099942544~3347511713"
+            val topCatalogUnit = if (useLiveAds) liveCatalogTopAdUnit else testCatalogAdUnit
+            val inlineCatalogUnit = if (useLiveAds) liveCatalogInlineAdUnit else testCatalogAdUnit
+            val coloursUnit = if (useLiveAds) liveColoursAdUnit else "ca-app-pub-3940256099942544/5224354917"
+            val queueBannerUnit = if (useLiveAds) liveQueueBannerAdUnit else "ca-app-pub-3940256099942544/9214589741"
             buildConfigField("String", "CATALOG_TOP_NATIVE_AD_UNIT_ID", "\"$topCatalogUnit\"")
             buildConfigField("String", "CATALOG_INLINE_NATIVE_AD_UNIT_ID", "\"$inlineCatalogUnit\"")
             buildConfigField("String", "COLOURS_REWARDED_AD_UNIT_ID", "\"$coloursUnit\"")
             buildConfigField("String", "QUEUE_BANNER_AD_UNIT_ID", "\"$queueBannerUnit\"")
         }
+        debug {
+            isMinifyEnabled = false
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            manifestPlaceholders["storeAdMobAppId"] = liveAdMobAppId
-            buildConfigField("String", "CATALOG_TOP_NATIVE_AD_UNIT_ID", "\"$liveCatalogTopAdUnit\"")
-            buildConfigField("String", "CATALOG_INLINE_NATIVE_AD_UNIT_ID", "\"$liveCatalogInlineAdUnit\"")
-            buildConfigField("String", "COLOURS_REWARDED_AD_UNIT_ID", "\"$liveColoursAdUnit\"")
-            buildConfigField("String", "QUEUE_BANNER_AD_UNIT_ID", "\"$liveQueueBannerAdUnit\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -99,7 +115,8 @@ android {
 
     sourceSets {
         // Both the activity and provider implementation are APK-only.
-        val distributionSource = if (buildingPlayReleaseBundle) "playBundle" else "sideload"
+        val usePlaySources = buildingPlayReleaseBundle || unlimitnowBaseline
+        val distributionSource = if (usePlaySources) "playBundle" else "sideload"
         listOf("debug", "release").forEach { buildType ->
             getByName(buildType).apply {
                 manifest.srcFile("src/$distributionSource/AndroidManifest.xml")
@@ -107,7 +124,7 @@ android {
                 assets.directories.add("src/$distributionSource/assets")
             }
         }
-        if (!buildingPlayReleaseBundle) {
+        if (!usePlaySources) {
             getByName("test").kotlin.directories.add("src/testSideload/java")
         }
     }
@@ -190,6 +207,18 @@ val packageChangelog = tasks.register<Copy>("packageChangelog") {
 android.sourceSets.getByName("main").assets.directories.add(changelogAssets.get().asFile.absolutePath)
 tasks.named("preBuild").configure { dependsOn(packageChangelog) }
 
+if (unlimitnowBaseline) {
+    val baselineAssets = layout.buildDirectory.dir("generated/baselineAssets")
+    val packageBaselineNotices = tasks.register<Copy>("packageBaselineNotices") {
+        from(rootProject.file("../LICENSE")) { rename { "OpenNOW-MIT.txt" } }
+        from(rootProject.file("nvst/OPUS-LICENSE")) { rename { "Opus-LICENSE.txt" } }
+        from(file("licenses"))
+        into(baselineAssets.map { it.dir("licenses") })
+    }
+    android.sourceSets.getByName("main").assets.directories.add(baselineAssets.get().asFile.absolutePath)
+    tasks.named("preBuild").configure { dependsOn(packageBaselineNotices) }
+}
+
 val nvstJniOutput = layout.buildDirectory.dir("generated/nvstJniLibs")
 val buildNvst = tasks.register<Exec>("buildNvst") {
     inputs.files(fileTree(rootProject.file("nvst")) { exclude("target/**") })
@@ -221,7 +250,10 @@ kotlin {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.08.00"))
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    if (!unlimitnowBaseline) {
+        implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+        implementation("com.google.firebase:firebase-analytics")
+    }
 
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.browser:browser:1.10.0")
@@ -250,7 +282,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.android.gms:play-services-ads:25.5.0")
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
-    implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.mlkit:language-id:17.0.6")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // Includes upstream Android AudioRecord restart and stopped-transceiver stats crash fixes.

@@ -5839,7 +5839,7 @@ internal fun externalLaunchIdFromParts(
     queryParameters: Map<String, String?>,
 ): String? {
     val normalizedScheme = scheme.orEmpty().lowercase(Locale.US)
-    val uriCandidates = if (normalizedScheme == "opennow") {
+    val uriCandidates = if (normalizedScheme == BuildConfig.APP_LINK_SCHEME) {
         buildList {
             add(queryParameters["id"])
             add(queryParameters["appId"])

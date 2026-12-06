@@ -1,3 +1,5 @@
+> This repository contains the private UnlimitNOW Android baseline. See the [source audit and Galaxy S26 Ultra test guide](android/docs/unlimitnow-baseline.md).
+
 <h1 align="center">OpenNOW for Android</h1>
 
 <p align="center">
