@@ -8,6 +8,7 @@
 - [APK and companion file checksums](SHA256SUMS.txt)
 - [Public signing certificate](unlimitnow-signing-cert.pem)
 - [Dependency licenses and notices](Third-Party-Notices.zip)
+- [Build and device validation](VALIDATION.md)
 
 The minified ARM64 build completed. The signed APK passed signature verification with schemes v2 and v3, 16 KiB ZIP alignment, ABI verification and 16 KiB ELF LOAD alignment for all five native libraries.
 
