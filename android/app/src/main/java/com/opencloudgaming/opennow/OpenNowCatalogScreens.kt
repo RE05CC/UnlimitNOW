@@ -221,7 +221,6 @@ internal fun HomeScreen(
     searchRequested: Boolean,
     onSearchDismissed: () -> Unit,
     onScrollChromeHiddenChange: (Boolean) -> Unit,
-    catalogAdAccess: CatalogAdAccess? = null,
 ) {
     val landscapeLayout = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val catalogGames = state.games.ifEmpty { state.catalogResult.games }
@@ -360,7 +359,6 @@ internal fun HomeScreen(
                                     onSortChange = viewModel::setCatalogSort,
                                     onFilterToggle = viewModel::toggleCatalogFilter,
                                     showToolbar = !controlsInTopBar,
-                                    catalogAdAccess = catalogAdAccess,
                                 )
                             }
                             if (resultsOnly) {
@@ -373,8 +371,6 @@ internal fun HomeScreen(
                                         bottom = OpenNowSpacing.sm,
                                     ),
                                 )
-                            } else {
-                                CatalogTopAdRow(catalogAdAccess, AppPage.Home, Modifier.padding(horizontal = OpenNowSpacing.ScreenEdge))
                             }
                             if (!resultsOnly && !tvProfile && !landscapeLayout) {
                                 PortraitStoreLoadingPlaceholder(
@@ -426,7 +422,6 @@ internal fun HomeScreen(
                             showToolbar = !controlsInTopBar,
                             topFocusRequester = topBarFocusRequester,
                             resultsOnly = resultsOnly,
-                            catalogAdAccess = catalogAdAccess,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -452,7 +447,6 @@ private fun StoreScrollableControls(
     onSortChange: (String) -> Unit,
     onFilterToggle: (String) -> Unit,
     showToolbar: Boolean = true,
-    catalogAdAccess: CatalogAdAccess? = null,
 ) {
     val filterOptions = rememberCatalogFilterOptions(
         remember(state.catalogResult.filterGroups) {
@@ -461,7 +455,7 @@ private fun StoreScrollableControls(
     )
     val hasSelectedFilters = state.catalogFilterIds.isNotEmpty()
     val hasError = !state.error.isNullOrBlank()
-    if (!showToolbar && !hasSelectedFilters && !hasError && catalogAdAccess?.consent?.showPrivacyChoices != true) return
+    if (!showToolbar && !hasSelectedFilters && !hasError) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (showToolbar) {
             StoreCatalogToolbar(
@@ -473,7 +467,6 @@ private fun StoreScrollableControls(
         }
         SelectedFilterChips(options = filterOptions, selectedIds = state.catalogFilterIds, onToggle = onFilterToggle)
         InlineErrorNotice(error = state.error)
-        CatalogAdPrivacyOptions(catalogAdAccess)
     }
 }
 
@@ -580,7 +573,6 @@ internal fun LibraryScreen(
     searchRequested: Boolean,
     onSearchDismissed: () -> Unit,
     onScrollChromeHiddenChange: (Boolean) -> Unit,
-    catalogAdAccess: CatalogAdAccess? = null,
 ) {
     val haptics = LocalOpenNowHaptics.current
     val selectGameWithHaptic: (GameInfo) -> Unit = { game ->
@@ -686,11 +678,7 @@ internal fun LibraryScreen(
                     showToolbar = !controlsInTopBar,
                     modifier = Modifier.padding(horizontal = OpenNowSpacing.ScreenEdge),
                 )
-                CatalogAdPrivacyOptions(catalogAdAccess)
                 if (state.loadingGames && state.libraryGames.isEmpty()) {
-                    if (!showSearch && state.libraryFilterIds.isEmpty()) {
-                        CatalogTopAdRow(catalogAdAccess, AppPage.Library, Modifier.padding(horizontal = OpenNowSpacing.ScreenEdge))
-                    }
                     RefreshingGamesPlaceholder(
                         settings = state.settings,
                         tvProfile = tvProfile,
@@ -720,7 +708,6 @@ internal fun LibraryScreen(
                         // hairline rather than its full 12dp inset: those two stacked were the
                         // paragraph-sized hole between the filter row and the first row of posters.
                         topContentPadding = OpenNowSpacing.xs,
-                        catalogAdAccess = catalogAdAccess.takeIf { !showSearch && state.libraryFilterIds.isEmpty() },
                         emptyContent = {
                             val hasSearch = state.librarySearch.isNotBlank()
                             val hasFilters = state.libraryFilterIds.isNotEmpty()
@@ -1617,11 +1604,9 @@ private fun GameGrid(
     /** Overrides the spec's top inset when the caller has already spaced the grid off what's above it. */
     topContentPadding: Dp? = null,
     emptyContent: (@Composable () -> Unit)? = null,
-    catalogAdAccess: CatalogAdAccess? = null,
 ) {
     if (games.isEmpty()) {
         Column(modifier.fillMaxSize()) {
-            CatalogTopAdRow(catalogAdAccess, AppPage.Library, Modifier.padding(horizontal = OpenNowSpacing.ScreenEdge))
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (emptyContent != null) {
                     emptyContent()
@@ -1644,7 +1629,6 @@ private fun GameGrid(
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val gridSpec = gameGridSpec(maxWidth, compact, landscapeLayout, settings, handheldLayout = !tvProfile)
-        val ads = rememberCatalogNativeAds(catalogAdAccess, games.size, gridState)
         val cardRequestWidth = catalogGridCardImageRequestWidth(
             availableWidth = maxWidth,
             gridSpec = gridSpec,
@@ -1665,8 +1649,7 @@ private fun GameGrid(
                     horizontalArrangement = Arrangement.spacedBy(gridSpec.horizontalSpacing),
                     verticalArrangement = Arrangement.spacedBy(gridSpec.verticalSpacing),
                 ) {
-                    catalogTopAdItem(catalogAdAccess, AppPage.Library)
-                    catalogGameItems(games, ads, "catalog-game") { game ->
+                    gridItems(games, key = { it.id }, contentType = { "catalog-game" }) { game ->
                         GameCard(
                             game = game,
                             favorite = game.id in favoriteIdSet,
@@ -1715,15 +1698,11 @@ private fun StoreGameGrid(
     showToolbar: Boolean = true,
     topFocusRequester: FocusRequester? = null,
     resultsOnly: Boolean = false,
-    catalogAdAccess: CatalogAdAccess? = null,
     modifier: Modifier = Modifier,
 ) {
     if (games.isEmpty()) {
         Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StoreScrollableControls(state, onSortChange, onFilterToggle, showToolbar, catalogAdAccess)
-            if (!resultsOnly) {
-                CatalogTopAdRow(catalogAdAccess, AppPage.Home, Modifier.padding(horizontal = OpenNowSpacing.ScreenEdge))
-            }
+            StoreScrollableControls(state, onSortChange, onFilterToggle, showToolbar)
             if (resultsOnly) {
                 SectionHeader(
                     title = stringResource(R.string.store_results),
@@ -1756,8 +1735,7 @@ private fun StoreGameGrid(
     val physicalControllerConnected = rememberPhysicalControllerConnected(enabled = tvProfile || landscapeLayout)
     val controllerActionMode = catalogControllerActionMode(tvProfile, landscapeLayout, physicalControllerConnected)
     val artworkOnly = shouldUseArtworkOnlyCatalogCards(tvProfile, controllerActionMode)
-    val showControlsHeader = showToolbar || state.catalogFilterIds.isNotEmpty() || !state.error.isNullOrBlank() ||
-        catalogAdAccess?.consent?.showPrivacyChoices == true
+    val showControlsHeader = showToolbar || state.catalogFilterIds.isNotEmpty() || !state.error.isNullOrBlank()
     val showDiscoverySections = shouldShowStoreDiscoverySections(
         searchActive = state.catalogSearch.isNotBlank(),
         filterActive = state.catalogFilterIds.isNotEmpty(),
@@ -1767,7 +1745,6 @@ private fun StoreGameGrid(
     ) {
         storeStartRailGroups(games, state.libraryGames, favoriteIds, state.queuedGameKeys, state.dismissedContinuePlaying)
     }
-    val adsAccess = catalogAdAccess.takeIf { showDiscoverySections && !resultsOnly }
     val catalogScrolling by remember(gridState) {
         derivedStateOf { gridState.isScrollInProgress }
     }
@@ -1775,7 +1752,6 @@ private fun StoreGameGrid(
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val gridSpec = gameGridSpec(maxWidth, compact, landscapeLayout, settings, handheldLayout = !tvProfile)
-        val ads = rememberCatalogNativeAds(adsAccess, games.size, gridState)
         val cardRequestWidth = catalogGridCardImageRequestWidth(
             availableWidth = maxWidth,
             gridSpec = gridSpec,
@@ -1800,10 +1776,9 @@ private fun StoreGameGrid(
                 ) {
                     if (showControlsHeader) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            StoreScrollableControls(state, onSortChange, onFilterToggle, showToolbar, catalogAdAccess)
+                            StoreScrollableControls(state, onSortChange, onFilterToggle, showToolbar)
                         }
                     }
-                    catalogTopAdItem(adsAccess, AppPage.Home)
                     if (showDiscoverySections) {
                         item(
                             key = "store-start-rails",
@@ -1839,7 +1814,7 @@ private fun StoreGameGrid(
                             }
                         }
                     }
-                    catalogGameItems(games, ads, "store-game") { game ->
+                    gridItems(games, key = { it.id }, contentType = { "store-game" }) { game ->
                         GameCard(
                             game = game,
                             favorite = game.id in favoriteIdSet,

@@ -82,13 +82,7 @@ internal fun SettingsBackupPanel(viewModel: OpenNowViewModel) {
             onDismissRequest = { restoreCandidate = null },
             title = { Text(stringResource(R.string.settings_backup_restore_title)) },
             text = {
-                val current = viewModel.screenState.value
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.settings_backup_restore_confirm))
-                    if (!current.canCustomizeAppearance && candidate.withAppearanceFrom(current.settings) != candidate) {
-                        Text(stringResource(R.string.appearance_backup_locked))
-                    }
-                }
+                Text(stringResource(R.string.settings_backup_restore_confirm))
             },
             confirmButton = {
                 Button(onClick = {

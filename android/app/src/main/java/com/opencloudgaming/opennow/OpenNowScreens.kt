@@ -959,12 +959,7 @@ private fun OpenNowAppContent(
                         !state.pendingGfnMembershipActivation &&
                         state.pendingBatteryOptimizationLaunch == null && state.pendingLaunchRecovery == null &&
                         state.error == null && !state.loginToolsVisible) {
-                        if (!state.supportNoticeDismissed && !state.initializing &&
-                            !state.boosteroid.signingIn && state.boosteroid.error == null &&
-                            !spaceUiEnableConfirmationPending && !state.awaitingLaunchInputModeChoice
-                        ) {
-                            SupportNoticeDialog(onDismiss = viewModel::dismissSupportNotice)
-                        } else if (!showSetupFlow) state.appMessage?.let { message ->
+                        if (!showSetupFlow) state.appMessage?.let { message ->
                             AlertDialog(
                                 onDismissRequest = {},
                                 title = { Text(message.title) },
@@ -1023,21 +1018,6 @@ private fun MainShell(
     val spaceUi = shouldUseSpaceUi(state.settings.experimentalSpaceUi, state.page)
     val spaceUiStateHolder = rememberSaveableStateHolder()
     var visibleSearchTarget by remember { mutableStateOf<SearchTarget?>(null) }
-    val topAdPage = when (state.page) {
-        AppPage.Home -> AppPage.Home.takeIf {
-            !spaceUi && visibleSearchTarget != SearchTarget.Store &&
-                state.catalogSearch.isBlank() && state.catalogFilterIds.isEmpty()
-        }
-        AppPage.Library -> AppPage.Library.takeIf {
-            visibleSearchTarget != SearchTarget.Library && state.librarySearch.isBlank() &&
-                state.libraryFilterIds.isEmpty()
-        }
-        else -> null
-    }
-    val catalogAdAccess = rememberCatalogAdAccess(
-        enabled = canShowCatalogAds(state) && !tvProfile && (BuildConfig.DEBUG || !state.settings.demoMode),
-        topPage = topAdPage,
-    )
     val navAudioController = remember(context) { AndroidNerdAudioController(context.applicationContext) }
     var settingsSearchQuery by remember { mutableStateOf("") }
     var settingsDetailRouteOpen by remember { mutableStateOf(false) }
@@ -1235,7 +1215,6 @@ private fun MainShell(
                                         else viewModel.setCatalogSearch(query)
                                     },
                                     inputEnabled = state.selectedGame == null && !modalPickerOpen,
-                                    catalogAdAccess = catalogAdAccess,
                                     catalogControls = {
                                         if (state.page == AppPage.Library) {
                                             val touchLabel = stringResource(R.string.catalog_filter_touch_controls)
@@ -1444,7 +1423,6 @@ private fun MainShell(
                                                 storeControlsInTopBar
                                             },
                                             searchRequested = visibleSearchTarget == SearchTarget.Store,
-                                            catalogAdAccess = catalogAdAccess,
                                             onSearchDismissed = {
                                                 if (visibleSearchTarget == SearchTarget.Store) {
                                                     visibleSearchTarget = null
@@ -1462,7 +1440,6 @@ private fun MainShell(
                                                 libraryControlsInTopBar
                                             },
                                             searchRequested = visibleSearchTarget == SearchTarget.Library,
-                                            catalogAdAccess = catalogAdAccess,
                                             onSearchDismissed = {
                                                 if (visibleSearchTarget == SearchTarget.Library) {
                                                     visibleSearchTarget = null

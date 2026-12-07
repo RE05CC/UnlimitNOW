@@ -3,6 +3,7 @@ package com.opencloudgaming.opennow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -43,8 +44,6 @@ internal fun SpacePortraitCatalog(
     catalogControls: @Composable () -> Unit,
     libraryContent: @Composable () -> Unit,
     onResumeSession: () -> Unit,
-    ads: CatalogAdSlots? = null,
-    catalogAdAccess: CatalogAdAccess? = null,
 ) {
     val reduceMotion = LocalReduceForegroundMotion.current
     val library = state.page == AppPage.Library
@@ -75,8 +74,7 @@ internal fun SpacePortraitCatalog(
                 }
             }
         }
-        if (library) catalogTopAdItem(catalogAdAccess, AppPage.Library)
-        catalogGameItems(games, ads, "space-portrait-game") { game ->
+        gridItems(games, key = { it.id }, contentType = { "space-portrait-game" }) { game ->
             SpaceGameTile(game, selectedGame?.id == game.id, compact = false, reduceMotion = reduceMotion,
                 showPremiumMarker = state.settings.showPremiumMarker,
                 modifier = Modifier.fillMaxWidth().then(

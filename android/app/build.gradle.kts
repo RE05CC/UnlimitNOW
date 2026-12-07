@@ -46,14 +46,6 @@ val buildingPlayReleaseBundle =
             bundleRequest.matches(taskName.substringAfterLast(":"))
         }
 
-val liveAdsInDebug = providers.gradleProperty("adMobLive").map(String::toBooleanStrict).orElse(false).get()
-val liveAdMobAppId = "ca-app-pub-7122298728977161~1479293036"
-val liveCatalogTopAdUnit = "ca-app-pub-7122298728977161/6903384802"
-val liveCatalogInlineAdUnit = "ca-app-pub-7122298728977161/1978231300"
-val testCatalogAdUnit = "ca-app-pub-3940256099942544/2247696110"
-val liveColoursAdUnit = "ca-app-pub-7122298728977161/7896458732"
-val liveQueueBannerAdUnit = "ca-app-pub-7122298728977161/4335216154"
-
 android {
     namespace = "com.opencloudgaming.opennow"
     compileSdk = 37
@@ -68,8 +60,8 @@ android {
         // target changes are audited; LAN access is permission-gated at its feature boundary.
         //noinspection EditedTargetSdkVersion
         targetSdk = 37
-        versionCode = 216
-        versionName = "2.6.0"
+        versionCode = 217
+        versionName = "2.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val includeSideloadIntegration = !buildingPlayReleaseBundle && !unlimitnowBaseline
@@ -86,20 +78,6 @@ android {
     }
 
     buildTypes {
-        configureEach {
-            // Test ads exercise the original placements without attributing impressions to OpenNOW.
-            val useLiveAds = !unlimitnowBaseline && (name == "release" || liveAdsInDebug)
-            manifestPlaceholders["storeAdMobAppId"] =
-                if (useLiveAds) liveAdMobAppId else "ca-app-pub-3940256099942544~3347511713"
-            val topCatalogUnit = if (useLiveAds) liveCatalogTopAdUnit else testCatalogAdUnit
-            val inlineCatalogUnit = if (useLiveAds) liveCatalogInlineAdUnit else testCatalogAdUnit
-            val coloursUnit = if (useLiveAds) liveColoursAdUnit else "ca-app-pub-3940256099942544/5224354917"
-            val queueBannerUnit = if (useLiveAds) liveQueueBannerAdUnit else "ca-app-pub-3940256099942544/9214589741"
-            buildConfigField("String", "CATALOG_TOP_NATIVE_AD_UNIT_ID", "\"$topCatalogUnit\"")
-            buildConfigField("String", "CATALOG_INLINE_NATIVE_AD_UNIT_ID", "\"$inlineCatalogUnit\"")
-            buildConfigField("String", "COLOURS_REWARDED_AD_UNIT_ID", "\"$coloursUnit\"")
-            buildConfigField("String", "QUEUE_BANNER_AD_UNIT_ID", "\"$queueBannerUnit\"")
-        }
         debug {
             isMinifyEnabled = false
         }
@@ -183,7 +161,6 @@ val generateTouchButtonResources = tasks.register("generateTouchButtonResources"
             (source["androidQueueSelector"] as Map<*, *>) +
             (source["androidSetup"] as Map<*, *>) +
             (source["androidBoosteroid"] as Map<*, *>) +
-            (source["androidStoreAds"] as Map<*, *>) +
             (source["androidMonetization"] as Map<*, *>)
         fun xml(value: String) = value.replace("&", "&amp;").replace("<", "&lt;")
             .replace(">", "&gt;").replace("\"", "\\\"").replace("'", "\\'")
@@ -280,8 +257,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.google.android.play:app-update:2.1.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
-    implementation("com.google.android.gms:play-services-ads:25.5.0")
-    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     implementation("com.google.mlkit:language-id:17.0.6")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // Includes upstream Android AudioRecord restart and stopped-transceiver stats crash fixes.

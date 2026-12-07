@@ -30,7 +30,6 @@ internal fun wipeAppDataAndRelaunch(context: Context): Nothing {
         SystemClock.elapsedRealtime() + APP_DATA_RESET_RELAUNCH_DELAY_MS,
         relaunchPendingIntent,
     )
-    AppMonetizationPreferences(appContext).flushBeforeReset()
     clearAppDataDirectories(appContext)
     Process.killProcess(Process.myPid())
     exitProcess(0)
@@ -64,7 +63,6 @@ private fun clearAppDataDirectories(context: Context) {
     children.forEach { child ->
         when (child.name) {
             "lib" -> Unit
-            "shared_prefs" -> deleteResettablePreferences(child)
             else -> deleteAppDataPath(child)
         }
     }
@@ -78,15 +76,7 @@ private fun deleteKnownAppDataDirectories(context: Context) {
         context.noBackupFilesDir,
         File(context.appDataDirCompat, "databases"),
     ).forEach(::deleteAppDataPath)
-    deleteResettablePreferences(File(context.appDataDirCompat, "shared_prefs"))
-}
-
-private fun deleteResettablePreferences(directory: File) {
-    directory.listFiles().orEmpty().forEach { file ->
-        if (file.name != "$APP_MONETIZATION_PREFS_NAME.xml" && file.name != "$APP_MONETIZATION_PREFS_NAME.xml.bak") {
-            deleteAppDataPath(file)
-        }
-    }
+    deleteAppDataPath(File(context.appDataDirCompat, "shared_prefs"))
 }
 
 private fun deleteAppDataPath(path: File?) {

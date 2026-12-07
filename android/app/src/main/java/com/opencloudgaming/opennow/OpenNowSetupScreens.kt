@@ -247,7 +247,6 @@ internal fun SetupFlowScreen(state: OpenNowUiState, viewModel: OpenNowViewModel)
                                         SetupStep.Appearance -> SetupAppearanceStep(
                                             state = state,
                                             viewModel = viewModel,
-                                            isCurrentStep = { step == SetupStep.Appearance },
                                         )
                                         SetupStep.Streaming -> SetupStreamingStep(
                                             state = state,
@@ -512,7 +511,6 @@ private fun SetupExpandableSection(title: String, content: @Composable () -> Uni
 private fun SetupAppearanceStep(
     state: OpenNowUiState,
     viewModel: OpenNowViewModel,
-    isCurrentStep: () -> Boolean,
 ) {
     val settings = state.settings
     val onSettingsChange = viewModel::updateSettings
@@ -522,13 +520,7 @@ private fun SetupAppearanceStep(
     ) {
         SetupAppearancePreview(state)
 
-        if (!state.canCustomizeAppearance) {
-            AppearanceUnlockOffer(
-                onEarned = viewModel::unlockAppearanceCustomization,
-                isCurrentDestination = isCurrentStep,
-            )
-        }
-        SetupColourAndBackgroundControls(settings, onSettingsChange, enabled = state.canCustomizeAppearance)
+        SetupColourAndBackgroundControls(settings, onSettingsChange, enabled = true)
 
         SetupExpandableSection(stringResource(R.string.setup_appearance_layout)) {
             Column(verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm)) {

@@ -1535,22 +1535,16 @@ private fun SettingsContent(
                     checked = settings.experimentalSpaceUi,
                     onCheckedChange = viewModel::setSpaceUiEnabled,
                 )
-                if (!state.canCustomizeAppearance) {
-                    AppearanceUnlockOffer(
-                        onEarned = viewModel::unlockAppearanceCustomization,
-                        isCurrentDestination = { viewModel.screenState.value.page == AppPage.Settings },
-                    )
-                }
                 val accentOptions = selectableUiAccents().map { it to uiAccentLabel(it) }
                 SettingSwitch(
                     label = stringResource(R.string.settings_dynamic_color),
                     checked = settings.dynamicColor,
-                    enabled = state.canCustomizeAppearance,
+                    enabled = true,
                 ) { viewModel.updateSettings(settings.copy(dynamicColor = it)) }
                 SettingSwitch(
                     label = stringResource(R.string.settings_custom_navigation_background),
                     checked = settings.navigationRailBackgroundOpacity != null,
-                    enabled = state.canCustomizeAppearance,
+                    enabled = true,
                     description = stringResource(R.string.settings_custom_navigation_background_desc),
                 ) { enabled ->
                     viewModel.updateSettings(settings.copy(navigationRailBackgroundOpacity = if (enabled) 0.75f else null))
@@ -1562,12 +1556,12 @@ private fun SettingsContent(
                         min = 0f,
                         max = 1f,
                         step = 0.01f,
-                        enabled = state.canCustomizeAppearance,
+                        enabled = true,
                     ) { value -> viewModel.updateSettings(settings.copy(navigationRailBackgroundOpacity = value)) }
                 }
                 ChoiceRow(
                     label = stringResource(R.string.settings_accent),
-                    enabled = state.canCustomizeAppearance,
+                    enabled = true,
                     options = accentOptions.map { it.second },
                     selected = accentOptions.firstOrNull { it.first == settings.uiAccent }?.second ?: accentOptions.first().second,
                     activeOutlineColor = LocalActiveSelectionColor.current.takeIf { LocalActiveSelectionEnabled.current },
@@ -1596,7 +1590,7 @@ private fun SettingsContent(
                         ),
                     )
                 }
-                SelectionEffectColorSetting(settings, enabled = state.canCustomizeAppearance) { colors ->
+                SelectionEffectColorSetting(settings, enabled = true) { colors ->
                     viewModel.updateSettings(settings.copy(selectionEffectColors = colors))
                 }
                 SettingSwitch(
@@ -1651,7 +1645,7 @@ private fun SettingsContent(
                 CatalogBackgroundSettings(
                     settings = settings,
                     viewModel = viewModel,
-                    enabled = state.canCustomizeAppearance,
+                    enabled = true,
                 )
             }
     CategorySettingsSection(selectedCategory, SettingsCategory.Interface, searchQuery, stringResource(R.string.settings_section_library_navigation), "interface", "launch page", "default page", "store", "library", "compact", "cards", "titles", "favorites", "favourites", "save", "icon", "premium", "marker", "game card size", "server selector", "hero", "banner", "featured", "landscape", "new games") {
@@ -1915,7 +1909,7 @@ private fun SettingsContent(
                 ThanksPanel()
             }
     if (settings.developerOptionsUnlocked) {
-        CategorySettingsSection(selectedCategory, SettingsCategory.Developer, searchQuery, stringResource(R.string.settings_category_developer), "developer", "developer options", "demo", "mask", "screenshots", "debug", "reset", "wipe", "diagnostics", "runtime", "environment", "flows", "onboarding", "cache", "clear ad state", "reward") {
+        CategorySettingsSection(selectedCategory, SettingsCategory.Developer, searchQuery, stringResource(R.string.settings_category_developer), "developer", "developer options", "demo", "mask", "screenshots", "debug", "reset", "wipe", "diagnostics", "runtime", "environment", "flows", "onboarding", "cache") {
                     DeveloperOptionsPanel(state = state, viewModel = viewModel)
                 }
     }

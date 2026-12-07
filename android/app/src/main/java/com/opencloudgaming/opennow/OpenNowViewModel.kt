@@ -303,8 +303,6 @@ data class OpenNowUiState(
     val settingsRouteTarget: SettingsRouteTarget? = null,
     val settings: AppSettings = AppSettings(),
     val androidTvProfile: Boolean = false,
-    val appearanceCustomizationUnlocked: Boolean = false,
-    val supportNoticeDismissed: Boolean = false,
     val codecReport: RuntimeCodecReport? = null,
     val recommendedStreamSettings: StreamSettings? = null,
     val selectedGame: GameInfo? = null,
@@ -502,7 +500,6 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     private val openNowApplication = application as OpenNowApplication
     private val http: OkHttpClient = openNowApplication.httpClient
     private val settingsStore = SettingsStore(application)
-    private val monetizationPreferences = AppMonetizationPreferences(application)
     private val spaceUiEnablement = SpaceUiEnablement(
         hasConfirmed = settingsStore::hasConfirmedSpaceUiEnable,
         rememberConfirmation = settingsStore::confirmSpaceUiEnable,
@@ -607,8 +604,6 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             librarySortId = initialSettings.librarySortId,
             libraryFilterIds = initialSettings.libraryFilterIds,
             androidTvProfile = androidTvProfile,
-            appearanceCustomizationUnlocked = monetizationPreferences.customizationUnlocked,
-            supportNoticeDismissed = monetizationPreferences.supportNoticeDismissed,
             androidUpdate = appUpdater.state.value,
             dismissedAndroidUpdateNoticeKey = androidUpdateNoticeStore.dismissedKey(),
             queuedGameKeys = queuedGameStore.load(),
@@ -2428,26 +2423,9 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
 
     internal fun cancelSpaceUiEnable() = spaceUiEnablement.cancel()
 
-    internal fun unlockAppearanceCustomization() {
-        if (monetizationPreferences.customizationUnlocked) return
-        monetizationPreferences.unlockCustomization()
-        _state.update { it.copy(appearanceCustomizationUnlocked = true) }
-    }
-
-    internal fun resetAppearanceAdReward() {
-        monetizationPreferences.resetCustomizationUnlock()
-        _state.update { it.copy(appearanceCustomizationUnlocked = false) }
-    }
-
-    internal fun dismissSupportNotice() {
-        if (monetizationPreferences.supportNoticeDismissed) return
-        monetizationPreferences.dismissSupportNotice()
-        _state.update { it.copy(supportNoticeDismissed = true) }
-    }
-
     fun updateSettings(next: AppSettings) {
         val current = settingsStore.settings.value
-        val allowed = keepLockedAppearance(next.copy(gameTouchLayouts = current.gameTouchLayouts), current)
+        val allowed = next.copy(gameTouchLayouts = current.gameTouchLayouts)
         if (boosteroid?.active == true) {
             if (allowed.stream != screenState.value.settings.stream) boosteroid.updateStreamSettings(allowed.stream)
             settingsStore.replace(allowed.copy(stream = current.stream, streamPreset = current.streamPreset))
@@ -2492,11 +2470,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         settingsStore.update { it.copy(touchControlPresets = presets) }
     }
 
-    private fun keepLockedAppearance(next: AppSettings, current: AppSettings): AppSettings =
-        if (androidTvProfile || monetizationPreferences.customizationUnlocked) next else next.withAppearanceFrom(current)
-
     suspend fun restoreSettingsBackup(next: AppSettings): Boolean =
-        settingsStore.restore(keepLockedAppearance(next, settingsStore.settings.value))
+        settingsStore.restore(next)
 
     internal fun resetInterfaceSettings() = settingsStore.update(AppSettings::resettingInterface)
 

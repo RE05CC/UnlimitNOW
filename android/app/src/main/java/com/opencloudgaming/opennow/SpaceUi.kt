@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -107,7 +108,6 @@ internal fun SpaceUiScreen(
     inputEnabled: Boolean,
     settingsContent: @Composable () -> Unit,
     catalogControls: @Composable () -> Unit = {},
-    catalogAdAccess: CatalogAdAccess? = null,
     libraryContent: @Composable () -> Unit = {},
     queueContent: @Composable (compact: Boolean) -> Unit = {},
     onOpenLocalApps: () -> Unit = { onNavigate(AppPage.Settings) },
@@ -160,17 +160,6 @@ internal fun SpaceUiScreen(
     val keyboardNavigation = family != null || LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val pages = remember { listOf(AppPage.Home, AppPage.Library, AppPage.Settings) }
     val searchVisible = searchOpen || query.isNotBlank()
-    val showCatalogAds = !searchVisible && when (state.page) {
-        AppPage.Home -> state.catalogFilterIds.isEmpty()
-        AppPage.Library -> state.libraryFilterIds.isEmpty()
-        else -> false
-    }
-    val adsAccess = catalogAdAccess.takeIf { showCatalogAds }
-    val ads = rememberCatalogNativeAds(
-        adsAccess.takeIf { state.page == AppPage.Library || discoverCatalog }, games.size, gridState,
-    )
-    val adInterval by rememberUpdatedState(ads?.interval)
-    val hasLibraryTopAdSlot by rememberUpdatedState(adsAccess?.canShowAds == true && state.page == AppPage.Library)
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(state.page, games.isNotEmpty(), inputEnabled, windowFocused, portraitLayout, keyboardNavigation, discoverCatalog) {
         if (inputEnabled && windowFocused && (!portraitLayout || keyboardNavigation)) {
@@ -182,8 +171,7 @@ internal fun SpaceUiScreen(
                     if (keepLibraryStart) gridState.scrollToItem(0)
                     if (!keepLibraryStart || gridState.layoutInfo.visibleItemsInfo.none { it.key == game?.id }) {
                         val portraitHeader = if (state.page == AppPage.Library && portraitLayout) 1 else 0
-                        val adHeader = if (hasLibraryTopAdSlot) 1 else 0
-                        gridState.scrollToItem(catalogGameGridIndex(selectedIndex, adInterval, portraitHeader + adHeader))
+                        gridState.scrollToItem(selectedIndex + portraitHeader)
                     }
                     snapshotFlow { gridState.layoutInfo.visibleItemsInfo.any { it.key == game?.id } }.first { it }
                 } else {
@@ -261,7 +249,6 @@ internal fun SpaceUiScreen(
                 SpaceNavigationTabs(state.page, pages, true, navigationRequester, onNavigate,
                     Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), settingsEntryRequester)
             }
-            CatalogAdPrivacyOptions(catalogAdAccess)
             if (state.page == AppPage.Settings) {
                 Box(Modifier.weight(1f).spaceArrival(state.page).padding(top = 12.dp).clip(RoundedCornerShape(24.dp)).background(SpaceInk.copy(alpha = .85f))) {
                     CompositionLocalProvider(LocalSpaceSettingsEntry provides settingsEntryRequester) { settingsContent() }
@@ -278,7 +265,7 @@ internal fun SpaceUiScreen(
                         if (state.page == AppPage.Library) librarySelectedId = id else storeSelectedId = id
                     }, onSelectGame = onSelectGame, onRefresh = onRefresh,
                     catalogControls = catalogControls, libraryContent = libraryContent,
-                    onResumeSession = onResumeSession, ads = ads, catalogAdAccess = adsAccess)
+                    onResumeSession = onResumeSession)
             } else if (state.page == AppPage.Library) {
                 if (searchVisible) {
                     NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
@@ -289,8 +276,7 @@ internal fun SpaceUiScreen(
                     SpaceLibraryBody(state, games, game, gridState, selectedRequester,
                         compact = compact, portrait = portrait,
                         onFocused = { librarySelectedId = it }, onSelectGame = onSelectGame,
-                        onRefresh = onRefresh, catalogControls = catalogControls, libraryContent = libraryContent,
-                        ads = ads, catalogAdAccess = adsAccess)
+                        onRefresh = onRefresh, catalogControls = catalogControls, libraryContent = libraryContent)
                 }
             } else if (discoverCatalog) {
                 if (searchVisible) NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
@@ -298,8 +284,7 @@ internal fun SpaceUiScreen(
                     modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
                 SpaceDiscoverCatalog(games, game?.id, storeGridState, selectedRequester, compact, state.settings.showPremiumMarker,
                     Modifier.weight(1f), onFocused = { storeSelectedId = it }, onSelectGame = onSelectGame,
-                    onBack = { discoverCatalog = false }, catalogControls = catalogControls,
-                    ads = ads)
+                    onBack = { discoverCatalog = false }, catalogControls = catalogControls)
             } else {
                 if (searchVisible) {
                     NativeSearchField(query = query, onQueryChange = onSearchChange,
@@ -447,8 +432,6 @@ private fun SpaceLibraryBody(
     onRefresh: () -> Unit,
     catalogControls: @Composable () -> Unit,
     libraryContent: @Composable () -> Unit,
-    ads: CatalogAdSlots?,
-    catalogAdAccess: CatalogAdAccess?,
 ) {
     val reduceMotion = LocalReduceForegroundMotion.current
     val overview: @Composable () -> Unit = {
@@ -474,15 +457,13 @@ private fun SpaceLibraryBody(
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             if (games.isEmpty()) {
-                CatalogTopAdRow(catalogAdAccess, AppPage.Library)
                 Text(stringResource(R.string.no_games_loaded), color = SpaceWhite, fontSize = 20.sp)
                 Text(stringResource(R.string.space_ui_empty), color = SpaceMuted, fontSize = 13.sp)
                 SpaceControl(stringResource(R.string.space_ui_refresh), onClick = onRefresh)
             } else LazyVerticalGrid(columns = GridCells.Fixed(4), state = gridState,
                 contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp),
                 horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.weight(1f).testTag("space-library-grid")) {
-                catalogTopAdItem(catalogAdAccess, AppPage.Library)
-                catalogGameItems(games, ads, "space-library-game") { game ->
+                gridItems(games, key = { it.id }, contentType = { "space-library-game" }) { game ->
                     SpaceGameTile(game, selectedGame?.id == game.id, compact, reduceMotion,
                         showPremiumMarker = state.settings.showPremiumMarker,
                         modifier = Modifier.fillMaxWidth().then(

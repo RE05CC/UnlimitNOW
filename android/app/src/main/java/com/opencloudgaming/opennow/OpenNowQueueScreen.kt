@@ -100,21 +100,6 @@ import kotlin.math.sin
 
 @Composable
 internal fun QueueLoadingScreen(state: OpenNowUiState, viewModel: OpenNowViewModel) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            QueueLoadingContent(state, viewModel)
-        }
-        if (canShowQueueBanner(state)) {
-            QueueBannerAd(
-                sessionId = state.streamSession?.sessionId.orEmpty(),
-                containerColor = if (state.settings.experimentalSpaceUi) SpaceInk else Panel,
-            )
-        }
-    }
-}
-
-@Composable
-private fun QueueLoadingContent(state: OpenNowUiState, viewModel: OpenNowViewModel) {
     BackHandler(
         enabled = canMinimizeStreamLaunch(
             streamStatus = state.streamStatus,
