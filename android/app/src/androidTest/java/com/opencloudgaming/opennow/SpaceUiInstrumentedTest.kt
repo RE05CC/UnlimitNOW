@@ -96,11 +96,11 @@ class SpaceUiInstrumentedTest {
             compose.onNodeWithText("Space settings").assertIsDisplayed()
             compose.onNodeWithTag("space-ui").performKeyInput { pressKey(Key.ButtonR1) }
             compose.runOnIdle { assertEquals(AppPage.Home, state.page) }
+            if (isPortrait()) focusFirstGame("space-game-2") else awaitFocused("space-game-2")
         } finally {
             instrumentation.setInTouchMode(previousTouchMode)
         }
     }
-
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun mouseHoverPreviewsGameAndClickLaunchesOnlyOnce() {
