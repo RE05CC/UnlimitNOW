@@ -261,10 +261,7 @@ internal fun HomeScreen(
     )
     val showScrollActions by remember(gridState) {
         derivedStateOf {
-            (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 80) &&
-                gridState.layoutInfo.visibleItemsInfo.none {
-                    it.contentType == CATALOG_AD_CONTENT_TYPE && it.size.height > 0
-                }
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 80
         }
     }
     val scrolledAwayFromTop by remember(gridState) {
