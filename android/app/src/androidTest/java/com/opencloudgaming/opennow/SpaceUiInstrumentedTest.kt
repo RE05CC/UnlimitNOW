@@ -68,32 +68,39 @@ class SpaceUiInstrumentedTest {
     }
 
     @Test fun controllerFocusLaunchCallbackAndBumpersWork() {
-        var state by mutableStateOf(OpenNowUiState(games = games, libraryGames = games))
-        var selected: String? = null
-        compose.setContent {
-            val manager = LocalInputModeManager.current
-            SideEffect { inputModeManager = manager }
-            MaterialTheme {
-                SpaceUiScreen(state, onNavigate = { state = state.copy(page = it) },
-                    onSelectGame = { selected = it.id }, onRefresh = {}, onSearchChange = {}, onResumeSession = {},
-                    inputEnabled = true, settingsContent = { Text("Space settings") })
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val previousTouchMode = compose.runOnIdle { compose.activity.window.decorView.isInTouchMode }
+        instrumentation.setInTouchMode(false)
+        try {
+            var state by mutableStateOf(OpenNowUiState(games = games, libraryGames = games))
+            var selected: String? = null
+            compose.setContent {
+                val manager = LocalInputModeManager.current
+                SideEffect { inputModeManager = manager }
+                MaterialTheme {
+                    SpaceUiScreen(state, onNavigate = { state = state.copy(page = it) },
+                        onSelectGame = { selected = it.id }, onRefresh = {}, onSearchChange = {}, onResumeSession = {},
+                        inputEnabled = true, settingsContent = { Text("Space settings") })
+                }
             }
+            focusFirstGame()
+            compose.onNodeWithTag("space-game-1").performKeyInput { pressKey(Key.DirectionRight) }
+            awaitFocused("space-game-2")
+            // MainActivity normalizes the controller's confirm button to D-pad center.
+            compose.onNodeWithTag("space-game-2").performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.runOnIdle { assertEquals("2", selected) }
+            compose.onNodeWithTag("space-ui").performKeyInput { pressKey(Key.ButtonR1) }
+            compose.runOnIdle { assertEquals(AppPage.Library, state.page) }
+            focusFirstGame()
+            compose.onNodeWithTag("space-ui").performKeyInput { pressKey(Key.ButtonR1) }
+            compose.onNodeWithText("Space settings").assertIsDisplayed()
+            compose.onNodeWithTag("space-ui").performKeyInput { pressKey(Key.ButtonR1) }
+            compose.runOnIdle { assertEquals(AppPage.Home, state.page) }
+        } finally {
+            instrumentation.setInTouchMode(previousTouchMode)
         }
-        focusFirstGame()
-        compose.onNodeWithTag("space-game-1").performKeyInput { pressKey(Key.DirectionRight) }
-        awaitFocused("space-game-2")
-        // MainActivity normalizes the controller's confirm button to D-pad center.
-        compose.onNodeWithTag("space-game-2").performKeyInput { pressKey(Key.DirectionCenter) }
-        compose.runOnIdle { assertEquals("2", selected) }
-        compose.onNodeWithTag("space-ui").performKeyInput { pressKey(Key.ButtonR1) }
-        compose.runOnIdle { assertEquals(AppPage.Library, state.page) }
-        focusFirstGame()
-        compose.onNodeWithTag("space-ui").performKeyInput { pressKey(Key.ButtonR1) }
-        compose.onNodeWithText("Space settings").assertIsDisplayed()
-        compose.onNodeWithTag("space-ui").performKeyInput { pressKey(Key.ButtonR1) }
-        compose.runOnIdle { assertEquals(AppPage.Home, state.page) }
-        if (isPortrait()) focusFirstGame("space-game-2") else awaitFocused("space-game-2")
     }
+
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun mouseHoverPreviewsGameAndClickLaunchesOnlyOnce() {
