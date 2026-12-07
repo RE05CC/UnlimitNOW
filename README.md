@@ -6,6 +6,7 @@ Version code 217 · ARM64 · Android 7 or later
 - [SHA-256 checksums](SHA256SUMS.txt)
 - [UnlimitNOW signing certificate](unlimitnow-signing-cert.pem)
 - [Third-party notices](Third-Party-Notices.zip)
+- [Cloud verification and physical acceptance](VALIDATION.md)
 - [Exact application source](https://github.com/RE05CC/UnlimitNOW/tree/e807ea52e636740383066863cd6bac3c844297eb)
 - [Build and Galaxy S26 Ultra verification guide](https://github.com/RE05CC/UnlimitNOW/blob/e807ea52e636740383066863cd6bac3c844297eb/android/docs/2.7-validation.md)
 
