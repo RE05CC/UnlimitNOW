@@ -10,13 +10,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,11 +30,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.opencloudgaming.opennow.ui.theme.LocalReduceForegroundMotion
 import com.opencloudgaming.opennow.ui.theme.LocalReduceMotion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,16 +76,24 @@ class SpaceUiChromeInstrumentedTest {
             assertTouchTarget(toggle)
             save("landscape-account-menu", checkNotNull(instrumentation.uiAutomation.takeScreenshot()))
             toggle.performClick()
-            compose.runOnIdle { assertEquals(false, spaceEnabled) }
+            compose.runOnIdle { assertFalse(spaceEnabled) }
         } finally {
             instrumentation.setInTouchMode(previousTouchMode)
         }
     }
 
     @Test fun portraitCatalogControlsKeepTheirTouchTargets() {
-        openCatalog(landscape = false)
+        var refreshes = 0
+        openCatalog(landscape = false, onRefresh = { refreshes++ })
         checkCatalogLayout("portrait")
-        save("portrait-catalog", compose.onNodeWithTag("space-ui").captureToImage().asAndroidBitmap())
+        val scene = compose.onNodeWithTag("space-ui")
+        save("portrait-catalog", scene.captureToImage().asAndroidBitmap())
+        val refresh = control(R.string.space_ui_refresh).fetchSemanticsNode().boundsInRoot
+        val sceneOrigin = scene.fetchSemanticsNode().boundsInRoot.topLeft
+        scene.performTouchInput {
+            click(Offset(refresh.center.x, refresh.top - 2.dp.toPx()) - sceneOrigin)
+        }
+        compose.runOnIdle { assertEquals(1, refreshes) }
         control(R.string.catalog_sort_filter).performClick()
         compose.onNodeWithText(context.getString(R.string.catalog_sort_section)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.stream_panel_done)).performClick()
@@ -103,7 +119,13 @@ class SpaceUiChromeInstrumentedTest {
         }
         var page by mutableStateOf(AppPage.Home)
         compose.setContent {
-            CompositionLocalProvider(LocalReduceMotion provides true, LocalReduceForegroundMotion provides true) {
+            // The landscape case drives D-pad focus without a paired hardware controller.
+            val inputMode = if (landscape) KeyboardInput else LocalInputModeManager.current
+            CompositionLocalProvider(
+                LocalReduceMotion provides true,
+                LocalReduceForegroundMotion provides true,
+                LocalInputModeManager provides inputMode,
+            ) {
                 SpaceUiTheme {
                     SpaceUiScreen(
                         state = OpenNowUiState(page = page, games = games, libraryGames = games,
@@ -141,6 +163,11 @@ class SpaceUiChromeInstrumentedTest {
     }
 
     private fun control(id: Int) = compose.onNodeWithContentDescription(context.getString(id))
+
+    private object KeyboardInput : InputModeManager {
+        override val inputMode = InputMode.Keyboard
+        override fun requestInputMode(inputMode: InputMode): Boolean = inputMode == this.inputMode
+    }
 
     private fun assertTouchTarget(node: SemanticsNodeInteraction) {
         val bounds = node.assertIsDisplayed().fetchSemanticsNode().touchBoundsInRoot
