@@ -358,41 +358,44 @@ internal fun CatalogSortFilterMenu(
     } else {
         stringResource(R.string.catalog_sort_filter_active, selectedFilterIds.size)
     }
-    var focused by remember { mutableStateOf(false) }
+    val anchorFocus = Modifier
+        .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+        .then(leadingFocusRequester?.let { leading ->
+            Modifier.focusProperties {
+                left = leading
+                up = leading
+            }
+        } ?: Modifier)
     Box(modifier) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color.White.copy(alpha = 0.1f),
-            border = null,
-        ) {
-            IconButton(
-                onClick = { expanded = true },
-                modifier = Modifier
-                    .size(40.dp)
-                    .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                    .then(
-                        leadingFocusRequester?.let { leading ->
-                            Modifier.focusProperties {
-                                left = leading
-                                up = leading
-                            }
-                        } ?: Modifier,
-                    )
-                    .onFocusChanged { focused = it.isFocused },
-            ) {
+        if (LocalSpaceUiPresentation.current) {
+            SpaceControl(description, modifier = anchorFocus, active = selectedFilterIds.isNotEmpty(),
+                compact = true, onClick = { expanded = true }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_sort_filter),
-                    contentDescription = description,
-                    tint = if (selectedFilterIds.isEmpty()) TextPrimary else LocalSelectionTintColor.current,
-                    modifier = Modifier.size(22.dp),
+                    contentDescription = null,
+                    tint = if (selectedFilterIds.isEmpty()) SpaceWhite else SpaceIce,
+                    modifier = Modifier.size(18.dp),
                 )
             }
+        } else {
+            var focused by remember { mutableStateOf(false) }
+            Surface(shape = RoundedCornerShape(14.dp), color = Color.White.copy(alpha = 0.1f)) {
+                IconButton(onClick = { expanded = true },
+                    modifier = Modifier.size(40.dp).then(anchorFocus).onFocusChanged { focused = it.isFocused }) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sort_filter),
+                        contentDescription = description,
+                        tint = if (selectedFilterIds.isEmpty()) TextPrimary else LocalSelectionTintColor.current,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            InteractionFocusFrame(
+                visible = focused,
+                cornerRadius = 14.dp,
+                cinemaEffectEnabled = LocalAbsoluteCinemaEverywhere.current,
+            )
         }
-        InteractionFocusFrame(
-            visible = focused,
-            cornerRadius = 14.dp,
-            cinemaEffectEnabled = LocalAbsoluteCinemaEverywhere.current,
-        )
         if (expanded) {
             AlertDialog(
                 onDismissRequest = { expanded = false },

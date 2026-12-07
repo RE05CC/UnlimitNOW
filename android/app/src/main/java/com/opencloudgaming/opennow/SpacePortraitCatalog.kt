@@ -49,11 +49,11 @@ internal fun SpacePortraitCatalog(
     val library = state.page == AppPage.Library
     LazyVerticalGrid(columns = if (library) GridCells.Adaptive(132.dp) else GridCells.Fixed(2), state = gridState,
         modifier = modifier.fillMaxWidth().testTag(if (library) "space-library-grid" else "space-portrait-discover"),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 20.dp),
+        contentPadding = PaddingValues(start = 12.dp, top = SpaceChromeRowSpacing, end = 12.dp, bottom = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(if (library) 0.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(if (library) 0.dp else 16.dp)) {
         item(key = "portrait-heading", span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.activeSession != null) SpaceControl(stringResource(R.string.action_resume), onClick = onResumeSession)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

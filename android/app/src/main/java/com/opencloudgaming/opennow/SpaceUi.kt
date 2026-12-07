@@ -70,6 +70,9 @@ internal val SpaceInk = Color(0xFF080E18)
 internal val SpaceWhite = Color(0xFFF4F7FC)
 internal val SpaceMuted = Color(0xFFB0BCCC)
 internal val SpaceIce = Color(0xFFB8E6EF)
+internal val SpaceCompactControlHeight = 40.dp
+// Keep the platform's expanded touch targets apart when two compact rows are stacked.
+internal val SpaceChromeRowSpacing = 8.dp
 
 /** The experimental preference selects the shell; live video keeps its streaming surface. */
 internal fun shouldUseSpaceUi(enabled: Boolean, page: AppPage): Boolean =
@@ -224,40 +227,40 @@ internal fun SpaceUiScreen(
         val inset = if (compact) 22.dp else if (portrait) 20.dp else 36.dp
         SpaceSceneBackdrop(backdropUrl.takeUnless { portrait || state.page == AppPage.Settings })
         Column(Modifier.fillMaxSize().padding(safeAreaPadding).testTag("space-scene-content")
-            .padding(horizontal = inset, vertical = if (compact) 10.dp else 20.dp)) {
+            .padding(start = inset, top = 4.dp, end = inset, bottom = if (compact) 10.dp else 20.dp)) {
             Row(Modifier.fillMaxWidth().focusGroup().testTag("space-top-rail"), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (iconNavigation) 4.dp else 10.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(if (iconNavigation) 2.dp else 6.dp)) {
                 TopBarProfileMenu(
                     state = state, focusRequester = profileRequester, nextFocusRequester = navigationRequester,
                     onOpenSettings = { onNavigate(AppPage.Settings) }, onOpenLocalApps = onOpenLocalApps,
-                    onSpaceUiChange = onSpaceUiChange,
+                    onSpaceUiChange = onSpaceUiChange, nextFocusBelow = portrait,
                 )
                 if (portrait) Spacer(Modifier.weight(1f))
                 else SpaceNavigationTabs(state.page, pages, false, navigationRequester, onNavigate, Modifier.weight(1f), settingsEntryRequester,
                     iconsOnly = iconNavigation)
                 queueContent(compactQueue)
                 if (state.page != AppPage.Settings) {
-                    SpaceControl(stringResource(R.string.nav_search), horizontalPadding = 12.dp, onClick = { searchOpen = !searchOpen }) {
-                        Icon(Icons.Outlined.Search, null, Modifier.size(20.dp))
+                    SpaceControl(stringResource(R.string.nav_search), compact = true, onClick = { searchOpen = !searchOpen }) {
+                        Icon(Icons.Outlined.Search, null, Modifier.size(18.dp))
                     }
-                    SpaceControl(stringResource(R.string.space_ui_refresh), horizontalPadding = 12.dp, onClick = onRefresh) {
-                        Icon(Icons.Outlined.Refresh, null, Modifier.size(20.dp))
+                    SpaceControl(stringResource(R.string.space_ui_refresh), compact = true, onClick = onRefresh) {
+                        Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                     }
                 }
             }
             if (portrait) {
                 SpaceNavigationTabs(state.page, pages, true, navigationRequester, onNavigate,
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), settingsEntryRequester)
+                    Modifier.fillMaxWidth().padding(top = SpaceChromeRowSpacing), settingsEntryRequester)
             }
             if (state.page == AppPage.Settings) {
-                Box(Modifier.weight(1f).spaceArrival(state.page).padding(top = 12.dp).clip(RoundedCornerShape(24.dp)).background(SpaceInk.copy(alpha = .85f))) {
+                Box(Modifier.weight(1f).spaceArrival(state.page).padding(top = SpaceChromeRowSpacing).clip(RoundedCornerShape(24.dp)).background(SpaceInk.copy(alpha = .85f))) {
                     CompositionLocalProvider(LocalSpaceSettingsEntry provides settingsEntryRequester) { settingsContent() }
                 }
             } else if (portrait && state.page == AppPage.Library) {
                 if (searchVisible) {
                     NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
                         searching = state.loadingGames, focusRequester = searchRequester, gamepadImeMode = family != null,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
+                        modifier = Modifier.fillMaxWidth().padding(top = SpaceChromeRowSpacing))
                 }
                 SpacePortraitCatalog(state, games, game, gridState, selectedRequester,
                     modifier = Modifier.weight(1f).spaceArrival(state.page),
@@ -270,7 +273,7 @@ internal fun SpaceUiScreen(
                 if (searchVisible) {
                     NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
                         focusRequester = searchRequester, gamepadImeMode = true,
-                        modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
+                        modifier = Modifier.padding(top = SpaceChromeRowSpacing).fillMaxWidth())
                 }
                 Box(Modifier.weight(1f).spaceArrival(state.page)) {
                     SpaceLibraryBody(state, games, game, gridState, selectedRequester,
@@ -281,7 +284,7 @@ internal fun SpaceUiScreen(
             } else if (discoverCatalog) {
                 if (searchVisible) NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
                     searching = state.loadingGames, focusRequester = searchRequester, gamepadImeMode = family != null,
-                    modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
+                    modifier = Modifier.padding(top = SpaceChromeRowSpacing).fillMaxWidth())
                 SpaceDiscoverCatalog(games, game?.id, storeGridState, selectedRequester, compact, state.settings.showPremiumMarker,
                     Modifier.weight(1f), onFocused = { storeSelectedId = it }, onSelectGame = onSelectGame,
                     onBack = { discoverCatalog = false }, catalogControls = catalogControls)
@@ -290,7 +293,7 @@ internal fun SpaceUiScreen(
                     NativeSearchField(query = query, onQueryChange = onSearchChange,
                         placeholder = stringResource(R.string.nav_search), searching = state.loadingGames,
                         focusRequester = searchRequester, gamepadImeMode = true,
-                        modifier = Modifier.padding(top = 10.dp).fillMaxWidth(if (portrait) 1f else .6f))
+                        modifier = Modifier.padding(top = SpaceChromeRowSpacing).fillMaxWidth(if (portrait) 1f else .6f))
                 }
                 state.error?.takeIf { it.isNotBlank() }?.let { error ->
                     Text(error, color = Color(0xFFFFB5A9), fontSize = 12.sp, maxLines = 2,
@@ -370,14 +373,13 @@ internal fun SpaceUiScreen(
 private fun SpaceNavigationTabs(page: AppPage, pages: List<AppPage>, portrait: Boolean, requester: FocusRequester,
     onNavigate: (AppPage) -> Unit, modifier: Modifier = Modifier, settingsEntryRequester: FocusRequester, iconsOnly: Boolean = false) {
     Row(modifier.then(if (portrait) Modifier else Modifier.horizontalScroll(rememberScrollState())),
-        horizontalArrangement = Arrangement.spacedBy(if (portrait || iconsOnly) 4.dp else 14.dp)) {
+        horizontalArrangement = Arrangement.spacedBy(if (iconsOnly) 2.dp else 4.dp)) {
         pages.forEach { destination ->
             SpaceControl(stringResource(when (destination) {
                 AppPage.Home -> R.string.space_ui_discover
                 AppPage.Library -> R.string.nav_library
                 else -> R.string.nav_settings
-            }), active = page == destination, showFocusOutline = page != AppPage.Settings,
-                horizontalPadding = if (iconsOnly) 12.dp else 16.dp,
+            }), active = page == destination, compact = true,
                 modifier = (if (portrait) Modifier.weight(1f) else Modifier).then(
                     if (page == destination) Modifier.focusRequester(requester) else Modifier)
                     .onPreviewKeyEvent { event ->
@@ -391,7 +393,7 @@ private fun SpaceNavigationTabs(page: AppPage, pages: List<AppPage>, portrait: B
                             AppPage.Home -> Icons.Outlined.Explore
                             AppPage.Library -> Icons.Outlined.VideoLibrary
                             else -> Icons.Outlined.Settings
-                        }, contentDescription = null, modifier = Modifier.size(20.dp))
+                        }, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 } else null)
         }
@@ -449,7 +451,7 @@ private fun SpaceLibraryBody(
         }
     }
     val collection: @Composable () -> Unit = {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.library_count, games.size), color = SpaceMuted, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
@@ -473,10 +475,10 @@ private fun SpaceLibraryBody(
             }
         }
     }
-    if (portrait) Column(Modifier.fillMaxSize().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    if (portrait) Column(Modifier.fillMaxSize().padding(top = SpaceChromeRowSpacing), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         overview()
         Box(Modifier.weight(1f)) { collection() }
-    } else Row(Modifier.fillMaxSize().padding(top = if (compact) 16.dp else 40.dp)) {
+    } else Row(Modifier.fillMaxSize().padding(top = SpaceChromeRowSpacing)) {
         Box(Modifier.weight(.34f)) { overview() }
         Box(Modifier.weight(.66f)) { collection() }
     }
@@ -532,26 +534,30 @@ internal fun SpaceGameTile(game: GameInfo, selected: Boolean, compact: Boolean, 
 @Composable
 internal fun SpaceControl(label: String, modifier: Modifier = Modifier, active: Boolean = false,
     filled: Boolean = false, rectangular: Boolean = false, enabled: Boolean = true, showFocusOutline: Boolean = true,
-    minHeight: Dp = if (filled) 52.dp else 48.dp, horizontalPadding: Dp = if (filled) 24.dp else 16.dp,
+    compact: Boolean = false,
+    minHeight: Dp = if (filled) 52.dp else if (compact) SpaceCompactControlHeight else 48.dp,
+    horizontalPadding: Dp = if (filled) 24.dp else if (compact) 10.dp else 16.dp,
     onClick: () -> Unit, content: (@Composable RowScope.() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val interaction = rememberSpaceInteraction(focused, enabled = enabled, cornerRadius = if (rectangular) 4.dp else minHeight / 2,
-        showFocusOutline = showFocusOutline)
-    val shape = RoundedCornerShape(if (rectangular) 4.dp else 50.dp)
+        showFocusOutline = showFocusOutline && !compact)
+    val shape = RoundedCornerShape(if (rectangular) 4.dp else if (compact) 8.dp else 50.dp)
+    val surface = Modifier.clip(shape).spaceControlSurface(interaction.emphasis, shape, filled, active, showFocusOutline)
     val focusManager = LocalFocusManager.current
     Row(modifier.defaultMinSize(minHeight = minHeight, minWidth = if (filled) 132.dp else 48.dp)
         .then(interaction.modifier)
         .onFocusChanged { focused = it.isFocused }
         .hoverable(interaction.source, enabled = enabled)
         .graphicsLayer { alpha = if (enabled) 1f else .38f }
-        .clip(shape).spaceControlSurface(interaction.emphasis, shape, filled, active, showFocusOutline)
+        .then(if (compact) Modifier else surface)
         .onPreviewKeyEvent { event ->
             handleDpadFocusMove(event, focusManager)
         }
         .focusProperties { canFocus = enabled }
         .clickable(interactionSource = interaction.source, indication = null, enabled = enabled, onClick = onClick)
         .semantics { contentDescription = label; selected = active }
-        .padding(horizontal = horizontalPadding, vertical = 9.dp),
+        .then(if (compact) surface else Modifier)
+        .padding(horizontal = horizontalPadding, vertical = if (compact) 4.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (filled) SpaceInk else SpaceWhite) {
             if (content != null) content()

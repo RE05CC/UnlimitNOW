@@ -685,7 +685,7 @@ class SpaceUiInstrumentedTest {
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithContentDescription(context.getString(R.string.profile_menu_description)).performClick()
-        compose.onNodeWithText(context.getString(R.string.action_close_opennow)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.space_ui_exit_app)).assertIsDisplayed()
         compose.onAllNodesWithText(context.getString(R.string.nav_settings)).onLast().performClick()
         compose.runOnIdle { assertEquals(AppPage.Settings, page) }
         compose.onNodeWithText("Settings content").assertIsDisplayed()

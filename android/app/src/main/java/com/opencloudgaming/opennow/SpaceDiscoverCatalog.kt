@@ -7,8 +7,12 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -18,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.opencloudgaming.opennow.ui.theme.LocalReduceForegroundMotion
@@ -29,12 +34,15 @@ internal fun SpaceDiscoverCatalog(games: List<GameInfo>, selectedId: String?, gr
     selectedRequester: FocusRequester, compact: Boolean, showPremiumMarker: Boolean, modifier: Modifier, onFocused: (String) -> Unit,
     onSelectGame: (GameInfo) -> Unit, onBack: () -> Unit, catalogControls: @Composable () -> Unit) {
     val reduced = LocalReduceForegroundMotion.current
-    Column(modifier.fillMaxWidth().spaceArrival("discover-catalog")) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            SpaceBackButton(Modifier.testTag("space-catalog-back"), onClick = onBack)
-            Text(stringResource(R.string.library_count, games.size), color = SpaceMuted, fontSize = 13.sp)
-            Spacer(Modifier.weight(1f))
+    Column(modifier.fillMaxWidth().spaceArrival("discover-catalog").padding(top = SpaceChromeRowSpacing)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            SpaceControl(stringResource(R.string.space_ui_back), modifier = Modifier.testTag("space-catalog-back"),
+                compact = true, onClick = onBack) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            Text(stringResource(R.string.library_count, games.size), modifier = Modifier.weight(1f),
+                color = SpaceMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             catalogControls()
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {

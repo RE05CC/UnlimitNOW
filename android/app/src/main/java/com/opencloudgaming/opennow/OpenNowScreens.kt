@@ -131,6 +131,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Settings as SettingsIcon
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -140,6 +143,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -218,6 +222,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -2208,8 +2213,10 @@ internal fun TopBarProfileMenu(
     onOpenSettings: () -> Unit,
     onOpenLocalApps: () -> Unit,
     onSpaceUiChange: (Boolean) -> Unit,
+    nextFocusBelow: Boolean = false,
 ) {
     val activity = LocalContext.current as? Activity
+    val space = LocalSpaceUiPresentation.current
     var expanded by remember { mutableStateOf(false) }
     BackHandler(enabled = expanded) { expanded = false }
     var focused by remember { mutableStateOf(false) }
@@ -2218,9 +2225,7 @@ internal fun TopBarProfileMenu(
         ?: stringResource(R.string.profile_not_available)
     val tier = state.subscriptionInfo?.membershipTier?.takeIf { it.isNotBlank() }
         ?: account?.membershipTier?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.profile_not_available)
     val email = account?.email?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.profile_not_available)
     val profileDescription = stringResource(R.string.profile_menu_description)
     val haptics = LocalOpenNowHaptics.current
     val launcherControl = rememberDefaultLauncherControl()
@@ -2228,11 +2233,13 @@ internal fun TopBarProfileMenu(
     Box {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(width = if (space) 48.dp else 40.dp, height = SpaceCompactControlHeight)
                 .focusRequester(focusRequester)
                 .then(
                     nextFocusRequester?.let { next ->
-                        Modifier.focusProperties { right = next }
+                        Modifier.focusProperties {
+                            if (nextFocusBelow) down = next else right = next
+                        }
                     } ?: Modifier,
                 )
                 .onFocusChanged { focused = it.isFocused }
@@ -2248,7 +2255,7 @@ internal fun TopBarProfileMenu(
             contentAlignment = Alignment.Center,
         ) {
             OpenNowAppIcon(
-                size = 32.dp,
+                size = if (space) 28.dp else 32.dp,
                 boosteroid = state.boosteroid.active,
                 animate = shouldAnimateOpenNowAppIcon(
                     codecReport = state.codecReport,
@@ -2268,30 +2275,38 @@ internal fun TopBarProfileMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier
-                .widthIn(min = 250.dp, max = 300.dp),
+                .widthIn(min = if (space) 228.dp else 250.dp, max = if (space) 264.dp else 300.dp),
             // Popups must stay readable over custom wallpaper. Effects Bonanza belongs on each
             // focused item; only the landscape navigation rail is allowed to become transparent.
-            containerColor = ProfileMenuContainerColor,
+            shape = if (space) RoundedCornerShape(14.dp) else MenuDefaults.shape,
+            containerColor = if (space) MaterialTheme.colorScheme.surface else ProfileMenuContainerColor,
+            border = if (space) BorderStroke(1.dp, SpaceWhite.copy(alpha = .12f)) else null,
         ) {
             Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = if (space) 6.dp else 10.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(
-                    stringResource(R.string.profile_identity, displayName, tier),
-                    color = TextPrimary,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    email,
-                    color = TextMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (space) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(displayName, modifier = Modifier.weight(1f), color = SpaceWhite,
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (tier != null) {
+                            Text(tier, modifier = Modifier.widthIn(max = 82.dp), color = SpaceIce,
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else {
+                    Text(stringResource(R.string.profile_identity, displayName, tier ?: stringResource(R.string.profile_not_available)),
+                        color = TextPrimary, style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val accountEmail = email ?: if (space) null else stringResource(R.string.profile_not_available)
+                if (accountEmail != null) {
+                    Text(accountEmail, color = if (space) SpaceMuted else TextMuted, style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (BuildConfig.LOCAL_APP_LAUNCHER_SUPPORTED) {
                 ProfileDropdownMenuItem(
@@ -2326,11 +2341,13 @@ internal fun TopBarProfileMenu(
                     )
                 }
             }
-            if (shouldShowProfileMenuDivider(LocalGameCardBordersEnabled.current)) {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            if (space || shouldShowProfileMenuDivider(LocalGameCardBordersEnabled.current)) {
+                HorizontalDivider(modifier = Modifier.padding(horizontal = if (space) 16.dp else 0.dp),
+                    color = Color.White.copy(alpha = 0.10f))
             }
             ProfileDropdownMenuItem(
                 text = { Text(stringResource(R.string.space_ui_name), fontWeight = FontWeight.SemiBold) },
+                icon = Icons.Outlined.GridView,
                 trailingIcon = { Switch(checked = state.settings.experimentalSpaceUi, onCheckedChange = null) },
                 modifier = Modifier.semantics {
                     role = Role.Switch
@@ -2343,11 +2360,12 @@ internal fun TopBarProfileMenu(
                 },
             )
             ProfileDropdownMenuItem(
+                icon = Icons.Outlined.SettingsIcon,
                 text = {
                     Text(
                         stringResource(R.string.nav_settings),
-                        color = LocalSelectionTintColor.current,
-                        fontWeight = FontWeight.Bold,
+                        color = if (space) SpaceWhite else LocalSelectionTintColor.current,
+                        fontWeight = if (space) FontWeight.Medium else FontWeight.Bold,
                     )
                 },
                 onClick = {
@@ -2357,8 +2375,10 @@ internal fun TopBarProfileMenu(
                 },
             )
             ProfileDropdownMenuItem(
+                icon = Icons.Outlined.Close,
                 text = {
-                    Text(stringResource(R.string.action_close_opennow), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(if (space) R.string.space_ui_exit_app else R.string.action_close_opennow),
+                        fontWeight = if (space) FontWeight.Medium else FontWeight.SemiBold)
                 },
                 onClick = {
                     expanded = false
@@ -2376,18 +2396,25 @@ private fun ProfileDropdownMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailingIcon: (@Composable () -> Unit)? = null,
+    icon: ImageVector? = null,
 ) {
+    val space = LocalSpaceUiPresentation.current
     var focused by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = if (space) 6.dp else 0.dp)) {
         DropdownMenuItem(
             text = text,
             onClick = onClick,
-            modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus },
+            modifier = modifier.onFocusChanged { focused = it.isFocused || it.hasFocus }
+                .then(if (space) Modifier.clip(RoundedCornerShape(8.dp)) else Modifier),
+            leadingIcon = if (space && icon != null) {
+                { Icon(icon, contentDescription = null, tint = SpaceMuted, modifier = Modifier.size(18.dp)) }
+            } else null,
             trailingIcon = trailingIcon,
+            contentPadding = if (space) PaddingValues(horizontal = 10.dp) else MenuDefaults.DropdownMenuItemContentPadding,
         )
         InteractionFocusFrame(
             visible = focused,
-            cornerRadius = 4.dp,
+            cornerRadius = if (space) 8.dp else 4.dp,
             cinemaEffectEnabled = LocalAbsoluteCinemaEverywhere.current,
         )
     }
