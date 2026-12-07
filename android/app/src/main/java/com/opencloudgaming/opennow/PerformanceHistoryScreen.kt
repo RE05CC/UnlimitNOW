@@ -97,6 +97,7 @@ internal fun PerformanceHistoryDialog(
         value = historyIo { HistoryIndex(store.entries(), store.retention()) }
     }
     var detailId by rememberSaveable(initialId) { mutableStateOf(initialId) }
+    var openedFromReport by rememberSaveable(initialId) { mutableStateOf(initialId != null) }
     var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var compareOpen by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -106,7 +107,7 @@ internal fun PerformanceHistoryDialog(
     val navigateBack = {
         when {
             compareOpen -> compareOpen = false
-            detailId != null && initialId == null -> detailId = null
+            detailId != null && !openedFromReport -> detailId = null
             else -> onClose()
         }
     }
@@ -143,8 +144,11 @@ internal fun PerformanceHistoryDialog(
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
                         }
                         Text(stringResource(title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        if (initialId != null && detailId != null) {
-                            TextButton(onClick = { detailId = null }) {
+                        if (openedFromReport && detailId != null) {
+                            TextButton(onClick = {
+                                openedFromReport = false
+                                detailId = null
+                            }) {
                                 Text(stringResource(R.string.performance_history))
                             }
                         }

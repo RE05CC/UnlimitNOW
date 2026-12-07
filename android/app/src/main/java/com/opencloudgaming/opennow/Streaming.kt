@@ -4262,8 +4262,9 @@ class NativeStreamClient(
     private fun dispatchGamepadKey(event: KeyEvent, keyCode: Int): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
         val pressed = event.action == KeyEvent.ACTION_DOWN
-        val mapping = physicalInputSettings.mappedGamepadButton(event.device?.descriptor, keyCode)
         val numbered = keyCode in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16
+        val descriptor = if (numbered) event.device?.descriptor else null
+        val mapping = physicalInputSettings.mappedGamepadButton(descriptor, keyCode)
         if (mapping != null || numbered) {
             // An unbound extra button cannot materialize a host controller or fall through to Android's A fallback.
             if (numbered && mapping == null && event.deviceId !in controllerSlots) return true

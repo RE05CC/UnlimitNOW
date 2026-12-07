@@ -3615,11 +3615,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     activeSessionDecision = null,
                     page = returnPage,
                     sessionPerformanceId = completedPerformanceId.takeIf { shouldShowCompletedSessionReport },
-                    sessionReport = if (shouldShowCompletedSessionReport) {
-                        completedSessionReport ?: it.sessionReport
-                    } else {
-                        null
-                    },
+                    sessionReport = completedSessionReport.takeIf { shouldShowCompletedSessionReport },
                 )
             }
             refreshActiveSession()

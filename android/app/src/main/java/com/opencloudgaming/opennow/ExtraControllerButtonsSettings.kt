@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -110,6 +111,10 @@ private fun ExtraControllerBindingDialog(onDismiss: () -> Unit, onBind: (ExtraCo
                 }.focusable().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                LaunchedEffect(focus) {
+                    withFrameNanos { }
+                    focus.requestFocus()
+                }
                 val key = captured
                 if (key == null) {
                     Text(stringResource(R.string.extra_controller_listen))
@@ -138,7 +143,6 @@ private fun ExtraControllerBindingDialog(onDismiss: () -> Unit, onBind: (ExtraCo
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
-    LaunchedEffect(focus) { focus.requestFocus() }
 }
 
 private val controllerActions = listOf(
