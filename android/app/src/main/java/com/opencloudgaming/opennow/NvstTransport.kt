@@ -204,6 +204,7 @@ internal class NvstTransport(
     private val receivedFrames = AtomicInteger()
     private val receivedBytes = AtomicLong()
     private var statsAt = SystemClock.elapsedRealtime()
+    private var attachmentRttReported = false
     @Volatile private var codecName: String? = null
     @Volatile private var decodedResolution: String? = null
     @Volatile private var decodeTimeMs: Double? = null
@@ -276,6 +277,7 @@ internal class NvstTransport(
         }
         if (kind == "connected") {
             statsAt = SystemClock.elapsedRealtime()
+            attachmentRttReported = false
             lastDecodedAt.set(statsAt)
         }
         if (kind == "network") {
@@ -292,6 +294,8 @@ internal class NvstTransport(
                     "NVST ping source=ice-first-response duplicateResponsesIgnored=$duplicates",
                 )
             }
+            val attachmentRttMs = network.pingMs.takeUnless { attachmentRttReported }
+            if (attachmentRttMs != null) attachmentRttReported = true
             val decodedCount = decodedFrames.getAndSet(0)
             val decodedFps = (decodedCount / seconds).roundToInt()
             stats(StreamRuntimeStats(
@@ -305,6 +309,7 @@ internal class NvstTransport(
                 jitterMs = network.jitterMs,
                 packetLossPct = network.lossPct,
                 pingMs = network.pingMs,
+                nvstAttachmentRttMs = attachmentRttMs,
                 resolution = decodedResolution,
             ))
             statsAt = now

@@ -174,7 +174,7 @@ internal fun buildAndroidBugReportRequest(
     androidBugReportTitleError(title)?.let { error -> throw IllegalArgumentException(error) }
     androidBugReportDescriptionError(description)?.let { error -> throw IllegalArgumentException(error) }
     require(androidAppLocaleIsEnglish(report.appLanguageSelectionTag)) {
-        "Set the OpenNOW or device language to English before sending a bug report"
+        "Set the UnlimitNOW or device language to English before sending a bug report"
     }
     androidBugReportLanguageError(
         listOf(

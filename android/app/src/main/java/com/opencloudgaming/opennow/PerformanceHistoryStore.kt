@@ -4,6 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerializationException
 
 internal data class SessionHistoryEntry(
@@ -13,6 +16,9 @@ internal data class SessionHistoryEntry(
 /** Call on IO. The summary, graph and retention delete commit in a single transaction. */
 internal class PerformanceHistoryStore(context: Context, name: String = "stream-performance.db") :
     SQLiteOpenHelper(context.applicationContext, name, null, 1) {
+
+    private val mutableChanges = MutableStateFlow(0L)
+    val changes = mutableChanges.asStateFlow()
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE sessions (
@@ -47,7 +53,10 @@ internal class PerformanceHistoryStore(context: Context, name: String = "stream-
             }
             prune(db)
             db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
+        mutableChanges.update { it + 1 }
     }
 
     fun retention(): Int = readableDatabase.rawQuery("SELECT max_sessions FROM policy", null).use {
@@ -63,7 +72,15 @@ internal class PerformanceHistoryStore(context: Context, name: String = "stream-
             db.execSQL("UPDATE policy SET max_sessions = ?", arrayOf(limit))
             prune(db)
             db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
+        mutableChanges.update { it + 1 }
+    }
+
+    fun clear() {
+        writableDatabase.delete("sessions", null, null)
+        mutableChanges.update { it + 1 }
     }
 
     private fun prune(db: SQLiteDatabase) {

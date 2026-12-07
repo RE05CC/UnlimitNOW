@@ -62,7 +62,7 @@ class AndroidStreamKeepAliveNotifier(context: Context) {
         }
         cancellationApplied = false
 
-        val title = state.streamGame?.title ?: "OpenNOW"
+        val title = state.streamGame?.title ?: "UnlimitNOW"
         val microphoneCaptureActive = shouldPrepareAndroidStreamMicrophone(
             state = state,
             permissionGranted = appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
@@ -160,7 +160,7 @@ class AndroidStreamKeepAliveService : AndroidForegroundService() {
     override fun foregroundNotification(intent: Intent?): Notification {
         return buildStreamNotification(
             this,
-            intent?.getStringExtra(STREAM_SERVICE_EXTRA_TITLE) ?: "OpenNOW",
+            intent?.getStringExtra(STREAM_SERVICE_EXTRA_TITLE) ?: "UnlimitNOW",
             intent?.getStringExtra(STREAM_SERVICE_EXTRA_TEXT) ?: getString(R.string.stream_background_notification),
         )
     }
@@ -200,7 +200,7 @@ private fun ensureStreamNotificationChannel(context: Context) {
         "Active stream",
         NotificationManager.IMPORTANCE_LOW,
     ).apply {
-        description = "Keeps an active OpenNOW stream connected while the screen is off."
+        description = "Keeps an active UnlimitNOW stream connected while the screen is off."
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         setShowBadge(false)
     }
@@ -230,7 +230,7 @@ private fun buildStreamNotification(context: Context, title: String, text: Strin
         .setSmallIcon(R.drawable.ic_tab_stream)
         .setContentTitle(title)
         .setContentText(text)
-        .setSubText("OpenNOW")
+        .setSubText("UnlimitNOW")
         .setCategory(Notification.CATEGORY_TRANSPORT)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
         .setOngoing(true)

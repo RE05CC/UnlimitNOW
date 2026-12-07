@@ -1,0 +1,485 @@
+package com.opencloudgaming.opennow
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opencloudgaming.opennow.ui.controls.ControlNavigationRow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.text.NumberFormat
+import java.util.Date
+
+@Composable
+internal fun PerformanceHistorySettings(
+    settings: AppSettings,
+    store: PerformanceHistoryStore,
+    onSettingsChange: (AppSettings) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    ControlNavigationRow(stringResource(R.string.performance_history_open), onClick = { open = true })
+    SettingSwitch(
+        label = stringResource(R.string.performance_history_record),
+        description = stringResource(R.string.performance_history_record_description),
+        checked = settings.recordPerformanceHistory,
+    ) { onSettingsChange(settings.copy(recordPerformanceHistory = it)) }
+    SettingSwitch(
+        label = stringResource(R.string.settings_show_session_report),
+        checked = settings.showSessionReportAfterStream,
+    ) { onSettingsChange(settings.copy(showSessionReportAfterStream = it)) }
+    if (open) PerformanceHistoryDialog(store, onClose = { open = false })
+}
+
+private data class HistoryIndex(val entries: List<SessionHistoryEntry>, val retention: Int)
+
+@Composable
+internal fun PerformanceHistoryDialog(
+    store: PerformanceHistoryStore,
+    onClose: () -> Unit,
+    initialId: String? = null,
+) {
+    val change by store.changes.collectAsStateWithLifecycle()
+    val index by produceState<Result<HistoryIndex>?>(null, store, change) {
+        value = historyIo { HistoryIndex(store.entries(), store.retention()) }
+    }
+    var detailId by rememberSaveable(initialId) { mutableStateOf(initialId) }
+    var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var compareOpen by rememberSaveable { mutableStateOf(false) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var updateFailed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val navigateBack = {
+        when {
+            compareOpen -> compareOpen = false
+            detailId != null && initialId == null -> detailId = null
+            else -> onClose()
+        }
+    }
+    val ids = if (compareOpen) selected.toList() else listOfNotNull(detailId)
+    val title = when {
+        compareOpen -> R.string.performance_compare
+        detailId != null -> R.string.session_report_title
+        else -> R.string.performance_history
+    }
+
+    fun updateHistory(action: () -> Unit) {
+        scope.launch {
+            busy = true
+            updateFailed = historyIo(action).isFailure
+            busy = false
+        }
+    }
+
+    Dialog(
+        onDismissRequest = navigateBack,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().weight(1f)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = navigateBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        }
+                        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        if (initialId != null && detailId != null) {
+                            TextButton(onClick = { detailId = null }) {
+                                Text(stringResource(R.string.performance_history))
+                            }
+                        }
+                    }
+                    if (ids.isNotEmpty()) {
+                        key(ids) {
+                            val reports by produceState<Result<List<SessionPerformance>>?>(null, store, change) {
+                                value = historyIo { ids.map { requireNotNull(store.read(it)) } }
+                            }
+                            when {
+                                reports == null -> HistoryLoading()
+                                reports?.isFailure == true -> HistoryStatus(R.string.performance_report_unavailable)
+                                else -> PerformanceReports(checkNotNull(reports?.getOrNull()))
+                            }
+                        }
+                    } else {
+                        val data = index?.getOrNull()
+                        when {
+                            index == null -> HistoryLoading()
+                            data == null -> HistoryStatus(R.string.performance_history_unavailable)
+                            else -> {
+                                val available = selected.filter { id -> data.entries.any { it.id == id } }
+                                if (data.entries.size >= 2) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(stringResource(R.string.performance_compare_select), Modifier.weight(1f))
+                                        Button(
+                                            enabled = available.size == 2,
+                                            onClick = {
+                                                selected = ArrayList(available)
+                                                compareOpen = true
+                                            },
+                                        ) { Text(stringResource(R.string.performance_compare)) }
+                                    }
+                                }
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f).testTag("performance-history-list"),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (data.entries.isEmpty()) item {
+                                        Text(stringResource(R.string.performance_history_empty), style = MaterialTheme.typography.bodyLarge)
+                                    }
+                                    items(data.entries, key = { it.id }) { entry ->
+                                        HistoryRow(entry, available, data.entries.size >= 2, onOpen = { detailId = entry.id }) {
+                                            selected = ArrayList(
+                                                if (entry.id in available) available - entry.id
+                                                else if (available.size < 2) available + entry.id
+                                                else available,
+                                            )
+                                        }
+                                    }
+                                    item {
+                                        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            val limits = listOf(10, 30, 60, 100)
+                                            ChoiceOptionRow(
+                                                label = stringResource(R.string.performance_history_limit),
+                                                options = limits.map {
+                                                    SettingsChoiceOption(it.toString(), stringResource(R.string.performance_history_count, it))
+                                                },
+                                                selectedValue = data.retention.toString(),
+                                                onSelect = { limit -> if (!busy) updateHistory { store.setRetention(limit.toInt()) } },
+                                            )
+                                            TextButton(
+                                                onClick = { confirmClear = true },
+                                                enabled = !busy && data.entries.isNotEmpty(),
+                                            ) { Text(stringResource(R.string.performance_history_clear)) }
+                                            if (updateFailed) Text(
+                                                stringResource(R.string.performance_history_update_failed),
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.performance_history_clear)) },
+            text = { Text(stringResource(R.string.performance_history_clear_confirm)) },
+            confirmButton = {
+                Button(onClick = {
+                    confirmClear = false
+                    selected = arrayListOf()
+                    updateHistory(store::clear)
+                }) { Text(stringResource(R.string.performance_history_clear)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
+private suspend fun <T> historyIo(action: () -> T): Result<T> = withContext(Dispatchers.IO) {
+    try {
+        Result.success(action())
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+}
+
+@Composable
+private fun HistoryLoading() {
+    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun HistoryStatus(@StringRes message: Int) {
+    Text(stringResource(message), Modifier.padding(20.dp))
+}
+
+@Composable
+private fun HistoryRow(
+    entry: SessionHistoryEntry,
+    selected: List<String>,
+    canCompare: Boolean,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+) {
+    val game = entry.game.ifBlank { stringResource(R.string.performance_cloud_session) }
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.weight(1f).clickable(onClick = onOpen, role = Role.Button).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(game, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.performance_date_duration, historyDate(entry.startEpochMs), performanceDuration(entry.elapsedMs)),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (entry.end == null) Text(stringResource(R.string.performance_partial), style = MaterialTheme.typography.labelMedium)
+            }
+            if (canCompare) {
+                val checked = entry.id in selected
+                val enabled = checked || selected.size < 2
+                Box(
+                    Modifier.toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() })
+                        .semantics { contentDescription = game }.padding(14.dp),
+                ) {
+                    Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                }
+            }
+        }
+    }
+}
+
+private data class HistorySeries(
+    @StringRes val label: Int,
+    val metric: PerformanceMetric,
+    val multiplier: Double = 1.0,
+)
+
+private val primarySeries = listOf(
+    HistorySeries(R.string.performance_fps, PerformanceMetric.StreamFps),
+    HistorySeries(R.string.performance_rtt, PerformanceMetric.RttMs),
+    HistorySeries(R.string.performance_bitrate, PerformanceMetric.VideoKbps, 0.001),
+    HistorySeries(R.string.performance_packet_loss, PerformanceMetric.LossPercent),
+    HistorySeries(R.string.performance_nvst_loss, PerformanceMetric.NvstCumulativeLossPercent),
+    HistorySeries(R.string.performance_decode, PerformanceMetric.DecodeMs),
+    HistorySeries(R.string.performance_frame_interval, PerformanceMetric.InterFrameMs),
+    HistorySeries(R.string.performance_temperature, PerformanceMetric.BatteryC),
+    HistorySeries(R.string.performance_battery, PerformanceMetric.BatteryPercent),
+)
+
+@Composable
+private fun PerformanceReports(sessions: List<SessionPerformance>) {
+    val reports = remember(sessions) { sessions.map(::PerformanceHistorySummary) }
+    val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag("performance-report"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                reports.forEachIndexed { index, report ->
+                    PerformanceConfig(report.session, colors[index], Modifier.weight(1f))
+                }
+            }
+        }
+        items(primarySeries) { series -> HistoryChartCard(reports, colors, series) }
+        item {
+            ReportCard(stringResource(R.string.performance_session_events)) {
+                reports.forEachIndexed { i, report ->
+                    val session = report.session
+                    MetricReadout(reportCountLabel(R.string.performance_recoveries, session.observedRecoveryAttempts.toString()), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_dropped, report.range(PerformanceMetric.DroppedFrames)?.total?.toLong()?.toString()), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_freezes, report.range(PerformanceMetric.Freezes)?.total?.toLong()?.toString()), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_high_rtt, report.range(PerformanceMetric.HighRttSamples)?.total?.toLong()?.toString()), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_nvst_rtt, report.range(PerformanceMetric.NvstAttachmentRttMs)?.average?.let(::historyNumber)), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_jitter, report.range(PerformanceMetric.JitterMs)?.average?.let(::historyNumber)), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_frame_deviation, report.range(PerformanceMetric.InterFrameDeviationMs)?.average?.let(::historyNumber)), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_loss_total, report.webRtcLossPercent?.let(::historyNumber)), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_battery_drop, report.batteryDropPoints?.toString()), colors[i])
+                    MetricReadout(reportCountLabel(R.string.performance_thermal, session.worstThermal?.logValue), colors[i])
+                }
+            }
+        }
+        item {
+            Text(
+                stringResource(R.string.performance_measurement_notes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PerformanceConfig(session: SessionPerformance, color: Color, modifier: Modifier) {
+    val unavailable = stringResource(R.string.common_unavailable)
+    ReportCard(session.game.ifBlank { stringResource(R.string.performance_cloud_session) }, modifier) {
+        Text(historyDate(session.startedAtEpochMs), color = color, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.performance_version_duration, session.appVersion, performanceDuration(session.elapsedMs)))
+        Text(stringResource(R.string.performance_transport, session.transports.joinToString().ifEmpty { unavailable }))
+        Text(stringResource(R.string.performance_requested, session.configuredResolution, session.configuredFps, session.configuredCodec.name, session.configuredBitrateMbps))
+        Text(stringResource(
+            R.string.performance_delivered,
+            session.resolutions.joinToString().ifEmpty { unavailable },
+            session.codecs.joinToString().ifEmpty { unavailable },
+        ))
+        session.zone?.let { Text(stringResource(R.string.performance_zone, it)) }
+        val ending = when (session.end) {
+            null -> R.string.performance_partial
+            "stopped" -> null
+            "stream error", "recovery failed" -> R.string.performance_stream_error
+            else -> R.string.performance_client_closed
+        }
+        ending?.let { Text(stringResource(it), style = MaterialTheme.typography.labelMedium) }
+    }
+}
+
+@Composable
+private fun ReportCard(title: String, modifier: Modifier = Modifier, body: @Composable () -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            body()
+        }
+    }
+}
+
+@Composable
+private fun reportCountLabel(@StringRes label: Int, value: String?): String =
+    stringResource(label, value ?: stringResource(R.string.common_unavailable))
+
+@Composable
+private fun MetricReadout(text: String, color: Color) {
+    Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun HistoryChartCard(reports: List<PerformanceHistorySummary>, colors: List<Color>, series: HistorySeries) {
+    val title = stringResource(series.label)
+    val data = remember(reports, series) {
+        reports.map { report ->
+            report.session.buckets.mapNotNull { bucket ->
+                bucket.metrics[series.metric]?.let { bucket.offsetMs.toDouble() to it.average * series.multiplier }
+            }
+        }
+    }
+    ReportCard(title) {
+        reports.forEachIndexed { index, report ->
+            val value = report.range(series.metric)
+            val summary = if (value == null) stringResource(R.string.common_unavailable) else stringResource(
+                R.string.performance_range,
+                historyNumber(value.average * series.multiplier),
+                historyNumber(value.minimum * series.multiplier),
+                historyNumber(value.maximum * series.multiplier),
+            )
+            MetricReadout(summary, colors[index])
+        }
+        if (data.any { it.isNotEmpty() }) {
+            val minimum = data.mapNotNull { points -> points.minOfOrNull { it.second } }.minOrNull()!!
+            val maximum = data.mapNotNull { points -> points.maxOfOrNull { it.second } }.maxOrNull()!!
+            val duration = reports.maxOf { it.session.elapsedMs }.coerceAtLeast(1).toDouble()
+            val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .22f)
+            Canvas(Modifier.fillMaxWidth().height(88.dp).semantics { contentDescription = title }) {
+                val inset = 4.dp.toPx()
+                val chartWidth = size.width - inset * 2
+                val chartHeight = size.height - inset * 2
+                for (fraction in listOf(0f, 0.5f, 1f)) {
+                    val y = inset + chartHeight * fraction
+                    drawLine(outline, Offset(inset, y), Offset(size.width - inset, y))
+                }
+                data.forEachIndexed { index, points ->
+                    var previous: Offset? = null
+                    var previousTime: Double? = null
+                    for ((time, measurement) in points) {
+                        val position = if (maximum > minimum) (measurement - minimum) / (maximum - minimum) else .5
+                        val point = Offset(
+                            inset + (time / duration).coerceIn(0.0, 1.0).toFloat() * chartWidth,
+                            inset + (1 - position).toFloat() * chartHeight,
+                        )
+                        if (previous != null && previousTime != null &&
+                            time - previousTime <= reports[index].session.bucketWidthMs
+                        ) {
+                            drawLine(colors[index], previous, point, strokeWidth = 2.dp.toPx())
+                        }
+                        drawCircle(colors[index], 2.dp.toPx(), point)
+                        previous = point
+                        previousTime = time
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(performanceDuration(0), style = MaterialTheme.typography.labelSmall)
+                Text(performanceDuration(duration.toLong()), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun historyDate(epochMs: Long): String =
+    remember(epochMs) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(epochMs)) }
+
+private fun historyNumber(value: Double): String = NumberFormat.getNumberInstance().apply {
+    maximumFractionDigits = 1
+}.format(value)
+
+private fun performanceDuration(ms: Long): String =
+    android.text.format.DateUtils.formatElapsedTime(ms.coerceAtLeast(0) / 1000)

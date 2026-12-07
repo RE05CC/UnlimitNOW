@@ -23,9 +23,15 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -119,7 +125,14 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize().background(Color(0xFF05070B)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = Color(0xFF69E6FF))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        OpenNowMark(62.dp)
+                        Text(stringResource(R.string.app_name), color = Color.White)
+                        CircularProgressIndicator(Modifier.size(22.dp), color = Color(0xFF69E6FF), strokeWidth = 2.dp)
+                    }
                 }
             }
         }

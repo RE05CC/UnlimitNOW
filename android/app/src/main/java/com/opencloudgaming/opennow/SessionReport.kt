@@ -448,7 +448,7 @@ private fun buildSessionDowngrades(
                 reasonCode = "safe_video_recovery",
                 title = "Safe video recovery",
                 detail = buildString {
-                    append("OpenNOW changed the live transport from ${profileSummary(initial)} to ${profileSummary(finalSettings)} to keep the session connected")
+                    append("UnlimitNOW changed the live transport from ${profileSummary(initial)} to ${profileSummary(finalSettings)} to keep the session connected")
                     recoveryReason?.let { append(". Reason: ${it.trimEnd('.')}.") } ?: append(".")
                 },
                 kind = SessionReportFindingKind.Warning,

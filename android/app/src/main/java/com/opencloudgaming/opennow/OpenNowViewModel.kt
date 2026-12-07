@@ -352,6 +352,7 @@ data class OpenNowUiState(
     val remoteStreamMenuRequestToken: Int = 0,
     val remoteStatsToggleRequestToken: Int = 0,
     val sessionReport: SessionReport? = null,
+    val sessionPerformanceId: String? = null,
 )
 
 internal fun OpenNowUiState.isAndroidUpdateCheckBlockedByStream(): Boolean =
@@ -498,6 +499,7 @@ internal fun shouldHydrateGameDetails(game: GameInfo): Boolean =
 
 class OpenNowViewModel(application: Application) : AndroidViewModel(application) {
     private val openNowApplication = application as OpenNowApplication
+    internal val performanceHistory get() = openNowApplication.performanceHistory
     private val http: OkHttpClient = openNowApplication.httpClient
     private val settingsStore = SettingsStore(application)
     private val spaceUiEnablement = SpaceUiEnablement(
@@ -1181,7 +1183,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun dismissSessionReport() {
-        _state.update { it.copy(sessionReport = null) }
+        _state.update { it.copy(sessionReport = null, sessionPerformanceId = null) }
     }
 
     fun requestDiagnosticShare() {
@@ -1442,7 +1444,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         val validationError = when {
             versionBlock != null -> versionBlock
             !appLocale.bugReportsAllowed ->
-                "Set the OpenNOW or device language to English before sending a bug report"
+                "Set the UnlimitNOW or device language to English before sending a bug report"
             contentError != null -> contentError
             else -> null
         }
@@ -3188,6 +3190,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     activeSessionDecision = null,
                     printedWastePings = emptyMap(),
                     sessionReport = null,
+                    sessionPerformanceId = null,
                 )
             }
             runCatching {
@@ -3445,23 +3448,33 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
 
     private var performanceCollector: SessionPerformanceCollector? = null
 
-    private fun activePerformanceCollector(): SessionPerformanceCollector? {
+    private fun beginPerformance() {
+        if (performanceCollector != null) return
         val current = state.value
-        val session = current.streamSession ?: return null
+        val session = current.streamSession ?: return
         if (!current.settings.recordPerformanceHistory || sessionReportFinalizedForStop ||
-            current.streamStatus !in setOf("connecting", "streaming")) return null
-        val settings = current.activeStreamSettings ?: return null
-        return performanceCollector ?: SessionPerformanceCollector(
-            current.streamGame?.title ?: streamReportLaunchProfile?.gameTitle.orEmpty(),
-            settings, session.zone.takeIf(String::isNotBlank), BuildConfig.VERSION_NAME,
-            System.currentTimeMillis(), SystemClock.elapsedRealtime(),
-        ).also { performanceCollector = it }
+            (current.streamStatus != "connecting" && current.streamStatus != "streaming")) return
+        val settings = current.activeStreamSettings ?: return
+        performanceCollector = SessionPerformanceCollector(
+            game = current.streamGame?.title ?: streamReportLaunchProfile?.gameTitle.orEmpty(),
+            settings = streamReportLaunchProfile?.selectedSettings ?: settings,
+            zone = session.reportedServerZone().takeIf { it.matches(PERFORMANCE_ZONE_CODE) },
+            version = BuildConfig.VERSION_NAME,
+            wallStart = System.currentTimeMillis(),
+            elapsedStart = SystemClock.elapsedRealtime(),
+        )
     }
 
-    private fun finishPerformance(end: String) {
-        val collector = performanceCollector ?: return
+    private fun finishPerformance(end: String): String? {
+        val collector = performanceCollector ?: return null
         performanceCollector = null
-        collector.snapshotIfDue(SystemClock.elapsedRealtime(), end)?.let(openNowApplication::savePerformance)
+        val record = collector.snapshotIfDue(SystemClock.elapsedRealtime(), end) ?: return null
+        openNowApplication.savePerformance(record)
+        return record.id
+    }
+
+    internal fun recordLocalTransportRestart() {
+        performanceCollector?.recoveryAttempt()
     }
 
     override fun onCleared() {
@@ -3539,7 +3552,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         if (beforeStop.streamStatus == "stopping") return
         streamSessionRecoveryTracker.reset()
         nvstAttachmentResumeGate.reset()
-        finishPerformance("stopped")
+        val completedPerformanceId = finishPerformance("stopped")
         val completedSessionReport = finishSessionReport()
         val shouldShowCompletedSessionReport = beforeStop.settings.showSessionReportAfterStream
         recordDebugEvent(
@@ -3601,6 +3614,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     pendingStoreChoiceGame = null,
                     activeSessionDecision = null,
                     page = returnPage,
+                    sessionPerformanceId = completedPerformanceId.takeIf { shouldShowCompletedSessionReport },
                     sessionReport = if (shouldShowCompletedSessionReport) {
                         completedSessionReport ?: it.sessionReport
                     } else {
@@ -3693,6 +3707,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     queuePosition = null,
                     queueAdActiveId = null,
                     sessionReport = null,
+                    sessionPerformanceId = null,
                 )
             }
             var settings = pending.settings
@@ -3795,6 +3810,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     queuePosition = null,
                     queueAdActiveId = null,
                     sessionReport = null,
+                    sessionPerformanceId = null,
                 )
             }
             runCatching {
@@ -3888,6 +3904,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     queuePosition = queueDisplayPosition(pendingSession),
                     queueAdActiveId = null,
                     sessionReport = null,
+                    sessionPerformanceId = null,
                 )
             }
             runCatching {
@@ -4143,7 +4160,6 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     fun markStreamConnected() {
         if (state.value.streamStatus !in setOf("connecting", "streaming")) return
         ensureSessionReportAccumulator()
-        activePerformanceCollector()
         if (state.value.streamStatus == "streaming") return
         recordDebugEvent("stream", "Native stream connected session=${state.value.streamSession?.shortDebugId().orEmpty()} game=${state.value.streamGame?.title.orEmpty()}")
         _state.update { it.copy(streamStatus = "streaming", launchPhase = "") }
@@ -4151,6 +4167,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     internal fun markStreamVideoRecovered() {
+        beginPerformance()
         if (state.value.isNativeStreamReady()) streamSessionRecoveryTracker.reset()
     }
 
@@ -4161,15 +4178,15 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateStreamRuntimeStats(stats: StreamRuntimeStats) {
-        if (!stats.hasDebugValues()) return
-        val now = System.currentTimeMillis()
-        ensureSessionReportAccumulator()
-        val collector = if (stats.transport != null) activePerformanceCollector() else null
+        val collector = performanceCollector.takeIf { stats.transport != null }
         if (collector != null) {
             val elapsed = SystemClock.elapsedRealtime()
             collector.record(elapsed, stats)
             collector.snapshotIfDue(elapsed)?.let(openNowApplication::savePerformance)
         }
+        if (!stats.hasDebugValues()) return
+        val now = System.currentTimeMillis()
+        ensureSessionReportAccumulator()
         val accumulator = streamSessionReportAccumulator
         // Record every media sample immediately. Binder diagnostics must not delay input/UI work
         // or reorder the consecutive samples used to detect decoder overload.
@@ -5959,3 +5976,5 @@ private fun StreamingFeatures.debugSummary(): String =
 
 private fun Double?.diagnosticMetric(): String =
     this?.takeIf(Double::isFinite)?.let { (kotlin.math.round(it * 10.0) / 10.0).toString() } ?: "unknown"
+
+private val PERFORMANCE_ZONE_CODE = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,79}")

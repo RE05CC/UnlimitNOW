@@ -47,7 +47,7 @@ private data class SharedTouchPreset(
 private val touchPresetJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 private val touchPresetYamlLoader = Load(
     LoadSettings.builder()
-        .setLabel("OpenNOW touch preset")
+        .setLabel("UnlimitNOW touch preset")
         .setSchema(JsonSchema())
         .setAllowDuplicateKeys(false)
         .setAllowRecursiveKeys(false)

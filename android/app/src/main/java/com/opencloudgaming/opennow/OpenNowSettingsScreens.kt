@@ -207,6 +207,7 @@ private enum class SettingsCategory(
 ) {
     General(R.string.settings_category_general, R.string.settings_category_general_summary, Icons.Outlined.Tune),
     Stream(R.string.settings_category_stream, R.string.settings_category_stream_summary, Icons.Outlined.Monitor),
+    Performance(R.string.performance_history, R.string.performance_history_summary, Icons.Outlined.History),
     Recording(R.string.settings_category_recording, R.string.settings_category_recording_summary, Icons.Outlined.Movie),
     OnScreenControls(R.string.controls_title, R.string.controls_summary, Icons.Outlined.TouchApp),
     Input(R.string.settings_category_input, R.string.settings_category_input_summary, Icons.Outlined.SportsEsports),
@@ -585,9 +586,6 @@ private fun SpaceSettingsLayout(
         onSelect = { id -> onSelectCategory(SettingsCategory.valueOf(id)) }) {
         Column(Modifier.fillMaxWidth().focusRequester(detailFocusRequester).focusGroup(),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (selectedCategory == SettingsCategory.General) {
-                SettingsDonationBanner()
-            }
             SettingsContent(state, viewModel, searchQuery = "", selectedCategory = selectedCategory,
                 onSelectCategory = onSelectCategory, showSessionProxyWarning = showSessionProxyWarning)
         }
@@ -841,6 +839,12 @@ private fun SettingsContent(
     CategorySettingsSection(selectedCategory, SettingsCategory.Advanced, searchQuery, stringResource(R.string.settings_nerd_mode), "advanced", "advanced options", "nerd", "experimental", "diagnostics") {
                 AdvancedOptionsSettings(settings = settings, viewModel = viewModel)
             }
+    CategorySettingsSection(
+        selectedCategory, SettingsCategory.Performance, searchQuery, stringResource(R.string.performance_history),
+        "stream", "performance", "history", "reports", "fps", "latency", "packet loss", "temperature",
+    ) {
+        PerformanceHistorySettings(settings, viewModel.performanceHistory, viewModel::updateSettings)
+    }
     CategorySettingsSection(selectedCategory, SettingsCategory.Stream, searchQuery, stringResource(R.string.settings_section_stream_quality), "stream", "quality", "preset", "data saver", "low", "medium", "high", "custom", "resolution", "aspect ratio", "fps", "bitrate") {
                 ChoiceMenuRow(
                     label = stringResource(R.string.settings_stream_preset),
@@ -1376,6 +1380,9 @@ private fun SettingsContent(
                 ) { enabled ->
                     viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(swapWASDAndArrows = enabled)))
                 }
+                ExtraControllerButtonsSettings(settings.physicalInput) { physical ->
+                    viewModel.updateSettings(settings.copy(physicalInput = physical))
+                }
                 ControlActionRow(
                     label = stringResource(R.string.settings_physical_reset),
                     actionLabel = stringResource(R.string.action_reset),
@@ -1743,13 +1750,6 @@ private fun SettingsContent(
                     viewModel.updateSettings(settings.copy(controllerUiSounds = enabled))
                 }
                 SettingSwitch(stringResource(R.string.settings_session_counter), settings.sessionCounterEnabled) { viewModel.updateSettings(settings.copy(sessionCounterEnabled = it)) }
-                SettingSwitch(
-                    label = stringResource(R.string.settings_show_session_report),
-                    checked = settings.showSessionReportAfterStream,
-                    description = stringResource(R.string.settings_show_session_report_desc),
-                ) { enabled ->
-                    viewModel.updateSettings(settings.copy(showSessionReportAfterStream = enabled))
-                }
                 SettingSwitch(stringResource(R.string.settings_stream_intro_music), settings.streamIntroMusic) { enabled ->
                     viewModel.updateSettings(settings.copy(streamIntroMusic = enabled))
                 }
@@ -1905,7 +1905,7 @@ private fun SettingsContent(
                 )
         }
     }
-    CategorySettingsSection(selectedCategory, SettingsCategory.About, searchQuery, stringResource(R.string.settings_section_thanks), "thanks", "credits", "contributors", "darkevilpt", "discord", "community", "support", "donate", "donation", "paypal", "printedwaste") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.About, searchQuery, stringResource(R.string.settings_section_thanks), "thanks", "credits", "contributors", "darkevilpt", "discord", "community", "support", "printedwaste") {
                 ThanksPanel()
             }
     if (settings.developerOptionsUnlocked) {
@@ -1963,7 +1963,6 @@ private fun SettingsCategoryLanding(
     onSelectCategory: (SettingsCategory) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SettingsDonationBanner()
         SettingsAccountCard(
             state = state,
             onClick = { onSelectCategory(SettingsCategory.Account) },

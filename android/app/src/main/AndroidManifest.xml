@@ -67,12 +67,12 @@
         android:allowBackup="false"
         android:banner="@drawable/opennow_banner"
         android:hardwareAccelerated="true"
-        android:icon="@drawable/opennow_icon"
+        android:icon="@mipmap/unlimitnow_launcher"
         android:label="${appLauncherLabel}"
         android:localeConfig="@xml/locale_config"
         android:networkSecurityConfig="@xml/network_security_config"
         android:resizeableActivity="true"
-        android:roundIcon="@drawable/opennow_icon"
+        android:roundIcon="@mipmap/unlimitnow_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.OpenNOW">
         <meta-data

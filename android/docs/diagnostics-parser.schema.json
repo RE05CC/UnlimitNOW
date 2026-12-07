@@ -1105,15 +1105,29 @@
                     "type": "string"
                 },
                 "score": {
-                    "type": "integer"
+                    "anyOf": [
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
                 },
                 "rating": {
-                    "type": "string",
-                    "enum": [
-                        "Excellent",
-                        "Good",
-                        "Fair",
-                        "Poor"
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "enum": [
+                                "Excellent",
+                                "Good",
+                                "Fair",
+                                "Poor"
+                            ]
+                        },
+                        {
+                            "type": "null"
+                        }
                     ]
                 },
                 "durationSeconds": {
@@ -1284,8 +1298,6 @@
             },
             "required": [
                 "gameTitle",
-                "score",
-                "rating",
                 "durationSeconds",
                 "sampleCount",
                 "limitedData",
@@ -1921,6 +1933,80 @@
                     ]
                 },
                 "cpuLogicalCoreCount": {
+                    "anyOf": [
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "transport": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "enum": [
+                                "WebRTC",
+                                "NVST"
+                            ]
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "nvstAttachmentRttMs": {
+                    "anyOf": [
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "interFrameMs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "interFrameDeviationMs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "jitterBufferMs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "droppedFramesDelta": {
+                    "anyOf": [
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "freezeCountDelta": {
                     "anyOf": [
                         {
                             "type": "integer"

@@ -7,14 +7,14 @@ import java.util.UUID
 
 @Serializable
 internal enum class PerformanceMetric {
-    StreamFps, ReceivedFps, DecodedFps, RttMs, VideoKbps, DecodeMs, JitterMs, BufferMs, InterFrameMs,
+    StreamFps, ReceivedFps, DecodedFps, RttMs, NvstAttachmentRttMs, VideoKbps, DecodeMs, JitterMs, BufferMs, InterFrameMs, InterFrameDeviationMs,
     LossPercent, NvstCumulativeLossPercent, HighRttSamples, LostPackets, ReceivedPackets, DroppedFrames, Freezes, BatteryPercent, BatteryC,
 }
 
 /** Across observation intervals, with independent coverage for each metric. */
 @Serializable
 internal data class PerformanceRange(
-    val count: Long, val total: Double, val minimum: Double, val maximum: Double,
+    val count: Long, val total: Double, val minimum: Double, val maximum: Double, val last: Double? = null,
 ) {
     val average: Double get() = total / count
 }
@@ -24,10 +24,12 @@ private class RangeBuilder {
     var sum = 0.0
     var minimum = Double.POSITIVE_INFINITY
     var maximum = Double.NEGATIVE_INFINITY
+    var last = 0.0
 
     fun add(value: Double) {
         count++
         sum += value
+        last = value
         minimum = minOf(minimum, value)
         maximum = maxOf(maximum, value)
     }
@@ -35,11 +37,12 @@ private class RangeBuilder {
     fun merge(other: RangeBuilder) {
         count += other.count
         sum += other.sum
+        last = other.last
         minimum = minOf(minimum, other.minimum)
         maximum = maxOf(maximum, other.maximum)
     }
 
-    fun snapshot() = PerformanceRange(count, sum, minimum, maximum)
+    fun snapshot() = PerformanceRange(count, sum, minimum, maximum, last)
 }
 
 @Serializable
@@ -96,7 +99,8 @@ internal class SessionPerformanceCollector(
     }
 
     private fun MutableMap<PerformanceMetric, RangeBuilder>.observe(metric: PerformanceMetric, number: Number?) {
-        val value = number?.toDouble()?.takeIf(Double::isFinite) ?: return
+        val value = number?.toDouble()?.takeIf { it.isFinite() && (it >= 0 || metric == PerformanceMetric.BatteryC) }
+            ?: return
         getOrPut(metric, ::RangeBuilder).add(value)
     }
 
@@ -109,16 +113,20 @@ internal class SessionPerformanceCollector(
             observe(PerformanceMetric.StreamFps, stats.fps)
             observe(PerformanceMetric.ReceivedFps, stats.receivedFps)
             observe(PerformanceMetric.DecodedFps, stats.decodedFps)
-            observe(PerformanceMetric.RttMs, stats.pingMs)
+            if (stats.transport == PerformanceTransport.WebRTC) {
+                observe(PerformanceMetric.RttMs, stats.pingMs)
+                stats.pingMs?.takeIf { it >= 0 }?.let { observe(PerformanceMetric.HighRttSamples, if (it >= 100) 1 else 0) }
+            }
+            observe(PerformanceMetric.NvstAttachmentRttMs, stats.nvstAttachmentRttMs)
             observe(PerformanceMetric.VideoKbps, stats.bitrateKbps)
             observe(PerformanceMetric.DecodeMs, stats.decodeMs)
             observe(PerformanceMetric.JitterMs, stats.jitterMs)
             observe(PerformanceMetric.BufferMs, stats.jitterBufferMs)
             observe(PerformanceMetric.InterFrameMs, stats.interFrameMs)
+            observe(PerformanceMetric.InterFrameDeviationMs, stats.interFrameDeviationMs)
             val lossMetric = if (stats.transport == PerformanceTransport.NVST)
                 PerformanceMetric.NvstCumulativeLossPercent else PerformanceMetric.LossPercent
             observe(lossMetric, stats.packetLossPct)
-            stats.pingMs?.let { observe(PerformanceMetric.HighRttSamples, if (it >= 100) 1 else 0) }
             observe(PerformanceMetric.LostPackets, stats.packetsLostDelta)
             observe(PerformanceMetric.ReceivedPackets, stats.packetsReceivedDelta)
             observe(PerformanceMetric.DroppedFrames, stats.droppedFramesDelta)

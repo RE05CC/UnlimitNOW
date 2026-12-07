@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenNOW</string>
-    <string name="status_starting_opennow">OpenNOW 시작 중</string>
+    <string name="app_name">UnlimitNOW</string>
+    <string name="status_starting_opennow">UnlimitNOW 시작 중</string>
     <string name="login_with_provider">%1$s 계정으로 로그인</string>
     <string name="login_tv_start">다른 기기에서 %1$s 계정으로 로그인</string>
     <string name="login_tv_title">이 코드로 로그인하세요</string>
@@ -101,8 +101,8 @@
     <string name="stream_panel_direct_click">직접 클릭</string>
     <string name="stream_panel_touch_controller">터치 컨트롤러</string>
     <string name="stream_touch_builtin_title">게임 내장 터치 조작 감지됨</string>
-    <string name="stream_touch_builtin_available">이 게임은 내장 터치 조작을 지원합니다. 원한다면 아래에서 OpenNOW 터치 컨트롤러를 켤 수도 있습니다.</string>
-    <string name="stream_touch_builtin_overridden">이 게임은 내장 터치 조작을 지원합니다. 이 세션에서는 OpenNOW 터치 컨트롤러가 활성화되어 있습니다.</string>
+    <string name="stream_touch_builtin_available">이 게임은 내장 터치 조작을 지원합니다. 원한다면 아래에서 UnlimitNOW 터치 컨트롤러를 켤 수도 있습니다.</string>
+    <string name="stream_touch_builtin_overridden">이 게임은 내장 터치 조작을 지원합니다. 이 세션에서는 UnlimitNOW 터치 컨트롤러가 활성화되어 있습니다.</string>
     <string name="stream_touch_builtin_active">내장 조작 활성화</string>
     <string name="stream_panel_joysticks">조이스틱</string>
     <string name="stream_panel_joystick_fixed">고정</string>
@@ -240,7 +240,7 @@
     <string name="settings_color">색상</string>
     <string name="settings_av1_ten_bit_badge">H.264/H.265 전용</string>
     <string name="settings_av1_ten_bit_hint">AV1은 8비트 색상을 사용합니다. 10비트는 H.265를 선택하세요. HDR은 호환되는 Android TV 모드에서만 사용할 수 있습니다.</string>
-    <string name="settings_av1_ten_bit_downgraded">OpenNOW의 AV1은 8비트 색상을 사용합니다. 8비트로 전환하고 HDR을 비활성화했습니다. 10비트를 사용하려면 H.265 또는 H.264를 선택하세요.</string>
+    <string name="settings_av1_ten_bit_downgraded">UnlimitNOW의 AV1은 8비트 색상을 사용합니다. 8비트로 전환하고 HDR을 비활성화했습니다. 10비트를 사용하려면 H.265 또는 H.264를 선택하세요.</string>
     <string name="settings_hdr">HDR(Performance &amp; Ultimate)</string>
     <string name="settings_hdr_android_handheld_hint">Android 휴대용 기기에서는 HDR 스트리밍을 사용할 수 없습니다. H.265에서는 10비트 SDR을 계속 사용할 수 있습니다.</string>
     <string name="settings_hdr_android_tv_compatibility_hint">Android TV의 HDR에는 60 FPS 이하의 H.265와 최대 3840 × 2160 해상도가 필요합니다.</string>
@@ -264,7 +264,7 @@
     <string name="settings_cloud_gsync_desc">기기, 디스플레이, 요금제 및 GFN 세션이 지원할 때 클라우드 세션에서 가변 화면 재생 빈도를 사용하도록 요청합니다.</string>
     <string name="settings_microphone">마이크</string>
     <string name="settings_microphone_desc">기본 Android 마이크를 스트리밍 게임으로 보냅니다. 스트림 제어에서 음소거할 수 있습니다.</string>
-    <string name="settings_microphone_permission_denied">마이크 권한이 허용되지 않았습니다. OpenNOW는 마이크 스트리밍을 꺼 둡니다.</string>
+    <string name="settings_microphone_permission_denied">마이크 권한이 허용되지 않았습니다. UnlimitNOW는 마이크 스트리밍을 꺼 둡니다.</string>
     <string name="settings_dynamic_color">시스템 색상 사용</string>
     <string name="settings_accent">강조 색상</string>
     <string name="settings_launch_page">시작 페이지</string>
@@ -281,7 +281,7 @@
     <string name="settings_catalog_background_image_custom">사용자 지정 이미지</string>
     <string name="settings_catalog_background_built_in">내장 배경</string>
     <string name="catalog_background_colorful_abstract">다채로운 추상화(기본값)</string>
-    <string name="catalog_background_original">원본 OpenNOW</string>
+    <string name="catalog_background_original">원본 UnlimitNOW</string>
     <string name="catalog_background_absolute_cinema">Absolute Cinema</string>
     <string name="action_choose_image">이미지 선택</string>
     <string name="action_use_default">기본값 사용</string>
@@ -305,12 +305,12 @@
     <string name="action_mute_music">음악 음소거</string>
     <string name="settings_stretch_stream_to_fit">스트림을 화면에 맞게 늘리기</string>
     <string name="settings_session_counter">스마트 세션 타이머</string>
-    <string name="settings_thanks_body">모두를 위해 OpenNOW를 개선하는 데 도움을 주신 분들께 감사드립니다.</string>
+    <string name="settings_thanks_body">모두를 위해 UnlimitNOW를 개선하는 데 도움을 주신 분들께 감사드립니다.</string>
     <string name="settings_thanks_darkevilpt">DarkevilPT</string>
     <string name="settings_thanks_darkevilpt_note">커뮤니티 지원</string>
     <string name="settings_donate">후원</string>
     <string name="settings_donate_link_copied">후원 링크를 복사했습니다</string>
-    <string name="accent_opennow">OpenNOW</string>
+    <string name="accent_opennow">UnlimitNOW</string>
     <string name="accent_pixel">Pixel 블루</string>
     <string name="accent_hot_pink">핫 핑크</string>
     <string name="accent_lime">라임</string>
@@ -383,8 +383,8 @@
     <string name="stream_controller_hidden">물리 컨트롤러가 연결되어 화면 컨트롤러를 숨겼습니다.</string>
     <string name="common_dont_show_again">다시 표시 안 함</string>
     <string name="tv_pair_starting">휴대전화 페어링을 시작하는 중…</string>
-    <string name="tv_pair_start">OpenNOW 휴대전화 앱과 페어링</string>
-    <string name="tv_pair_instructions">먼저 Android 휴대전화에 OpenNOW를 설치하고 여세요. 휴대전화와 TV를 같은 Wi‑Fi에 연결한 다음 휴대전화 카메라로 이 QR 코드를 스캔하세요. 링크는 5분 후 만료됩니다.</string>
+    <string name="tv_pair_start">UnlimitNOW 휴대전화 앱과 페어링</string>
+    <string name="tv_pair_instructions">먼저 Android 휴대전화에 UnlimitNOW를 설치하고 여세요. 휴대전화와 TV를 같은 Wi‑Fi에 연결한 다음 휴대전화 카메라로 이 QR 코드를 스캔하세요. 링크는 5분 후 만료됩니다.</string>
     <string name="tv_pair_settings_title">TV 페어링</string>
     <string name="tv_pair_phone_title">TV와 페어링</string>
     <string name="tv_pair_phone_instructions">휴대전화와 TV를 같은 Wi‑Fi에 연결하세요. 여기서 TV의 QR 코드를 스캔하거나 TV를 찾은 뒤 4자리 코드를 입력하세요.</string>
@@ -420,7 +420,7 @@
     <string name="settings_category_developer">개발자 옵션</string>
     <string name="settings_category_developer_summary">흐름 초기화, 런타임 확인, 로컬 상태 재구성</string>
     <string name="dev_notice_title">개발 및 지원용</string>
-    <string name="dev_notice_body">이 작업들은 OpenNOW 자체의 로컬 상태만 초기화하며, 진단 내보내기에 이미 포함된 정보를 표시합니다. 파괴적인 작업은 먼저 확인을 요청합니다. 목록 맨 아래에서 이 페이지를 다시 숨길 수 있습니다.</string>
+    <string name="dev_notice_body">이 작업들은 UnlimitNOW 자체의 로컬 상태만 초기화하며, 진단 내보내기에 이미 포함된 정보를 표시합니다. 파괴적인 작업은 먼저 확인을 요청합니다. 목록 맨 아래에서 이 페이지를 다시 숨길 수 있습니다.</string>
     <string name="dev_section_flows">흐름 및 안내</string>
     <string name="dev_section_catalog">카탈로그 및 스토어</string>
     <string name="dev_section_stream">스트림</string>
@@ -475,10 +475,10 @@
     <string name="dev_check_update_desc">업데이트 확인을 즉시 실행합니다</string>
     <string name="dev_sign_out_all">모든 계정에서 로그아웃</string>
     <string name="dev_sign_out_all_desc">%1$d개 저장됨</string>
-    <string name="dev_sign_out_all_confirm">저장된 모든 계정이 이 기기에서 제거되고 OpenNOW가 로그인 화면으로 돌아갑니다.</string>
+    <string name="dev_sign_out_all_confirm">저장된 모든 계정이 이 기기에서 제거되고 UnlimitNOW가 로그인 화면으로 돌아갑니다.</string>
     <string name="dev_wipe_app_data">앱 데이터 삭제 후 다시 시작</string>
-    <string name="dev_wipe_app_data_desc">OpenNOW를 새로 설치한 상태로 되돌립니다</string>
-    <string name="dev_wipe_app_data_confirm">계정, 설정, 캐시된 게임, 로컬 파일이 삭제되고 OpenNOW가 새로 설치한 것처럼 다시 시작됩니다. 되돌릴 수 없습니다.</string>
+    <string name="dev_wipe_app_data_desc">UnlimitNOW를 새로 설치한 상태로 되돌립니다</string>
+    <string name="dev_wipe_app_data_confirm">계정, 설정, 캐시된 게임, 로컬 파일이 삭제되고 UnlimitNOW가 새로 설치한 것처럼 다시 시작됩니다. 되돌릴 수 없습니다.</string>
     <string name="dev_lock">개발자 옵션 숨기기</string>
     <string name="dev_lock_desc">정보 화면에서 빌드 번호를 열 번 눌러 다시 표시할 수 있습니다</string>
     <string name="dev_env_build">빌드</string>
@@ -553,9 +553,9 @@
     <string name="settings_local_apps">내 앱 추가</string>
     <string name="settings_local_apps_desc">설치된 Android 앱과 게임을 추가, 실행, 제거할 수 있는 선반을 라이브러리에 표시합니다.</string>
     <string name="settings_default_launcher">기본 실행기로 설정</string>
-    <string name="settings_default_launcher_desc">OpenNOW가 홈 화면이 될 수 있도록 Android의 실행기 선택 화면을 엽니다. Android 설정에서 다시 변경할 수 있습니다.</string>
+    <string name="settings_default_launcher_desc">UnlimitNOW가 홈 화면이 될 수 있도록 Android의 실행기 선택 화면을 엽니다. Android 설정에서 다시 변경할 수 있습니다.</string>
     <string name="settings_default_launcher_action">실행기 선택</string>
-    <string name="settings_default_launcher_selected">OpenNOW가 기본입니다</string>
+    <string name="settings_default_launcher_selected">UnlimitNOW가 기본입니다</string>
     <string name="settings_default_launcher_manage">관리</string>
     <string name="library_local_apps">내 앱</string>
     <string name="library_add_local_app">앱 추가</string>
@@ -654,7 +654,7 @@
     <string name="setup_streaming_custom_desc">아래에서 해상도, 프레임 속도, 비트레이트를 선택하세요</string>
     <string name="setup_streaming_membership">%1$s 멤버십</string>
     <string name="setup_streaming_membership_ceiling">현재 요금제는 최대 %1$s, %2$d FPS로 스트리밍합니다. 더 높은 옵션은 잠금을 해제하는 등급과 함께 표시됩니다.</string>
-    <string name="setup_streaming_membership_upgrade">GeForce NOW 멤버십을 상향하면 이 한도가 올라갑니다. OpenNOW가 제한하는 것이 아닙니다.</string>
+    <string name="setup_streaming_membership_upgrade">GeForce NOW 멤버십을 상향하면 이 한도가 올라갑니다. UnlimitNOW가 제한하는 것이 아닙니다.</string>
     <string name="setup_play_title">플레이 중</string>
     <string name="setup_play_subtitle">스트림의 조작감을 선택하세요.</string>
     <string name="setup_play_preview">미리보기</string>
@@ -696,7 +696,7 @@
     <string name="settings_run_setup_again_desc">외관, 스트림 품질, 플레이 조작, 상태 표시줄, 버그 신고를 다시 살펴봅니다</string>
     <string name="membership_gate_title">%1$s 필요</string>
     <string name="membership_gate_body">GeForce NOW는 %1$s을(를) %2$s 전용으로 표시하며, 이 계정은 %3$s입니다. 세션이 거부되거나 더 낮은 프로필로 낮아질 가능성이 큽니다.</string>
-    <string name="membership_gate_hint">이용 자격은 OpenNOW가 아니라 GeForce NOW가 결정하며 카탈로그가 오래된 경우도 있어, 그래도 시도해 볼 수 있습니다.</string>
+    <string name="membership_gate_hint">이용 자격은 UnlimitNOW가 아니라 GeForce NOW가 결정하며 카탈로그가 오래된 경우도 있어, 그래도 시도해 볼 수 있습니다.</string>
     <string name="membership_gate_continue">그래도 시도</string>
     <string name="action_copy_error">오류 복사</string>
     <string name="action_disconnect">연결 해제</string>
@@ -725,9 +725,9 @@
     <string name="bug_report_description_label">무슨 일이 있었나요?</string>
     <string name="bug_report_description_placeholder">무엇을 하고 있었고, 무엇이 잘못되었으며, 다시 재현할 수 있나요?</string>
     <string name="bug_report_english_required">영어가 필요합니다</string>
-    <string name="bug_report_english_required_body">신고하기 전에 OpenNOW 또는 기기 언어를 영어로 설정하세요.</string>
+    <string name="bug_report_english_required_body">신고하기 전에 UnlimitNOW 또는 기기 언어를 영어로 설정하세요.</string>
     <string name="bug_report_inline_subtitle">게임을 떠나지 않고 문제를 설명하세요.</string>
-    <string name="bug_report_known_issue_override">OpenNOW가 유력한 원인을 찾았다는 점을 이해합니다. 그래도 보냅니다. 앞으로 신고 권한을 잃을 수 있습니다.</string>
+    <string name="bug_report_known_issue_override">UnlimitNOW가 유력한 원인을 찾았다는 점을 이해합니다. 그래도 보냅니다. 앞으로 신고 권한을 잃을 수 있습니다.</string>
     <string name="bug_report_matched_suggestions">관련 제안</string>
     <string name="bug_report_no_suggestions">이 점검과 무관한 해결책은 제안하지 않습니다.</string>
     <string name="bug_report_preflight_subtitle">이 기기와 이 세션의 실시간 점검</string>
@@ -745,7 +745,7 @@
     <string name="bug_report_upload_action">신고 업로드</string>
     <string name="bug_report_upload_confirm_title">버그 신고를 업로드할까요?</string>
     <string name="bug_report_uploading">신고를 업로드하는 중…</string>
-    <string name="bug_report_use_english">OpenNOW를 영어로 사용</string>
+    <string name="bug_report_use_english">UnlimitNOW를 영어로 사용</string>
     <string name="catalog_checking_queues">PrintedWaste 대기열과 지연을 확인하는 중</string>
     <string name="catalog_description">설명</string>
     <string name="catalog_filters">필터</string>
@@ -755,7 +755,7 @@
     <string name="common_details">세부 정보</string>
     <string name="diagnostics_clipboard_body">기기, 계정 유형, 스트림 프로필, 현재 상태, 임시 URL을 클립보드에 복사했습니다.</string>
     <string name="diagnostics_copied_title">진단 정보를 복사했습니다</string>
-    <string name="diagnostics_create_body">OpenNOW는 업로드 전에 토큰, 계정 식별자, 이메일 주소, 세션 ID, 네트워크 주소를 제거합니다.</string>
+    <string name="diagnostics_create_body">UnlimitNOW는 업로드 전에 토큰, 계정 식별자, 이메일 주소, 세션 ID, 네트워크 주소를 제거합니다.</string>
     <string name="diagnostics_create_caveat">무작위 링크는 목록에 공개되지 않지만 암호화되지는 않으며, 서비스가 24시간 이내에 업로드를 삭제합니다.</string>
     <string name="diagnostics_create_title">임시 진단 링크를 만들까요?</string>
     <string name="diagnostics_preparing_body">민감한 값을 제거하고 임시 링크를 만드는 중…</string>
@@ -773,7 +773,7 @@
     <string name="login_logs_exported">로그를 내보냈습니다</string>
     <string name="login_pairing_code">페어링 코드</string>
     <string name="login_tagline">Android 네이티브 GeForce NOW 클라이언트</string>
-    <string name="login_token_body">NVIDIA 액세스 토큰 또는 토큰 응답 JSON을 붙여넣으세요. OpenNOW는 계정을 저장하기 전에 액세스 토큰을 확인합니다.</string>
+    <string name="login_token_body">NVIDIA 액세스 토큰 또는 토큰 응답 JSON을 붙여넣으세요. UnlimitNOW는 계정을 저장하기 전에 액세스 토큰을 확인합니다.</string>
     <string name="login_token_title">토큰으로 로그인</string>
     <string name="login_token_warning">본인이 관리하는 계정의 자격 증명만 사용하세요.</string>
     <string name="login_tools_body">브라우저 없이 토큰으로 로그인하거나, 로그인 전에 진단 정보를 내보냅니다.</string>
@@ -802,8 +802,8 @@
     <string name="settings_developer_label">개발자</string>
     <string name="settings_no_storage_addon">이 계정에는 영구 저장소 부가 기능이 활성화되어 있지 않습니다.</string>
     <string name="settings_release_notes">릴리스 노트</string>
-    <string name="settings_reset_body">계정, 설정, 캐시된 게임, 튜토리얼 상태, 로컬 앱 파일이 삭제됩니다. OpenNOW는 새로 설치한 것처럼 다시 시작됩니다.</string>
-    <string name="settings_reset_explainer">‘튜토리얼 초기화’는 스트림 가이드를 다시 보이게 할 뿐입니다. ‘설정 초기화’는 파괴적이며, 로컬 앱 데이터를 지우고 OpenNOW를 다시 시작합니다.</string>
+    <string name="settings_reset_body">계정, 설정, 캐시된 게임, 튜토리얼 상태, 로컬 앱 파일이 삭제됩니다. UnlimitNOW는 새로 설치한 것처럼 다시 시작됩니다.</string>
+    <string name="settings_reset_explainer">‘튜토리얼 초기화’는 스트림 가이드를 다시 보이게 할 뿐입니다. ‘설정 초기화’는 파괴적이며, 로컬 앱 데이터를 지우고 UnlimitNOW를 다시 시작합니다.</string>
     <string name="settings_reset_title">설정과 앱 데이터를 초기화할까요?</string>
     <string name="settings_select_provider">새 계정에 사용할 GeForce NOW 공급자를 선택하세요.</string>
     <string name="settings_storage_usage">저장소 사용량</string>
@@ -813,7 +813,7 @@
     <string name="stream_diag_confirm_body">프로필 변경 요약과 추정 원인을 조사할 수 있도록 PrintedWaste와 OpenNOW 관리자에게 보냅니다.</string>
     <string name="stream_diag_confirm_title">스트림 진단 정보를 보낼까요?</string>
     <string name="stream_diag_send">진단 정보 보내기</string>
-    <string name="stream_no_local_stream">지금 OpenNOW에 연결된 로컬 스트림이 없습니다.</string>
+    <string name="stream_no_local_stream">지금 UnlimitNOW에 연결된 로컬 스트림이 없습니다.</string>
     <string name="stream_profile_changed_title">스트림 프로필이 변경되었습니다</string>
     <string name="stream_profile_changed_why">이렇게 된 이유</string>
     <string name="stream_profile_sending">신고와 정리된 진단 정보를 보내는 중…</string>
@@ -823,7 +823,7 @@
     <string name="stream_text_placeholder">스트림에 보낼 텍스트 입력 또는 편집</string>
     <string name="toast_cache_already_clear">게임 캐시가 이미 비어 있었습니다</string>
     <string name="toast_cache_cleared">게임 캐시를 지웠습니다</string>
-    <string name="toast_clearing_app_data">앱 데이터를 지우고 OpenNOW를 다시 시작하는 중</string>
+    <string name="toast_clearing_app_data">앱 데이터를 지우고 UnlimitNOW를 다시 시작하는 중</string>
     <string name="toast_signed_in_from_phone">휴대폰에서 안전하게 로그인했습니다</string>
     <string name="toast_store_disconnected">스토어 연결을 해제했습니다</string>
     <string name="toast_tutorial_reset">다음 스트림에서 튜토리얼이 표시됩니다</string>
@@ -834,7 +834,7 @@
     </plurals>
 
     <!-- Additional Android features -->
-    <string name="action_close_opennow">OpenNOW 닫기</string>
+    <string name="action_close_opennow">UnlimitNOW 닫기</string>
     <string name="settings_show_controller_prompt_again">컨트롤러 안내 다시 표시</string>
     <string name="settings_show_controller_prompt_again_desc">다음 스트리밍에서 터치 조작 안내를 다시 표시합니다. 컨트롤러 입력에는 영향을 주지 않습니다.</string>
     <string name="store_remove_from_continue_playing">계속 플레이에서 %1$s 제거</string>
@@ -875,7 +875,7 @@
     <string name="settings_multi_controller">여러 컨트롤러</string>
     <string name="settings_multi_controller_description">GeForce NOW에 별도의 컨트롤러 슬롯 4개를 요청합니다. 설정 변경 후 새 세션을 시작하세요.</string>
     <string name="stream_touch_controller_requires_new_session">이 세션은 기본 터치를 사용합니다. 화면 컨트롤러를 사용하려면 기본 터치를 끄고 새 세션을 시작하세요.</string>
-    <string name="settings_native_touch_mode_desc">기본 터치는 손가락 터치를 스트리밍 게임에 직접 전달합니다. OpenNOW 화면 컨트롤러를 사용하려면 세션 시작 전에 끄세요.</string>
+    <string name="settings_native_touch_mode_desc">기본 터치는 손가락 터치를 스트리밍 게임에 직접 전달합니다. UnlimitNOW 화면 컨트롤러를 사용하려면 세션 시작 전에 끄세요.</string>
     <string name="settings_browser_client_mode">웹 클라이언트 모드</string>
     <string name="settings_browser_client_mode_desc">새 NVIDIA 세션에 GeForce NOW 브라우저 식별 정보를 사용합니다. Fortnite Save the World 같은 게임에서 웹 플랫폼을 시도합니다. 기본 터치는 사용할 수 없습니다. 화면 컨트롤러나 키보드와 마우스를 사용하세요. 일부 스트리밍 설정은 GeForce NOW에서 거부될 수 있습니다.</string>
     <string name="stream_joysticks_aim_zone_scale">조준 영역 크기</string>
@@ -915,12 +915,12 @@
     <string name="settings_dynamic_minimum_bitrate">요청할 최소 비트레이트</string>
     <string name="settings_dynamic_minimum_bitrate_desc">낮은 값은 혼잡 시 더 큰 비트레이트 감소를 허용합니다. 높은 값은 세부 표현을 우선하지만 끊김이 늘 수 있습니다. 선택한 스트리밍 비트레이트가 상한입니다. 서버가 자체 비트레이트를 선택할 수도 있습니다.</string>
     <string name="settings_hdr_ten_bit_badge">HDR 사용 시 이용 불가</string>
-    <string name="settings_hdr_ten_bit_warning">GFN 서버는 HDR이 켜져 있으면 10비트 색상을 처리할 수 없습니다. OpenNOW는 HDR 세션에 8비트 4:2:0을 강제 적용합니다.</string>
+    <string name="settings_hdr_ten_bit_warning">GFN 서버는 HDR이 켜져 있으면 10비트 색상을 처리할 수 없습니다. UnlimitNOW는 HDR 세션에 8비트 4:2:0을 강제 적용합니다.</string>
     <string name="settings_advanced_controller_customization">고급 컨트롤러 사용자 지정</string>
     <string name="settings_advanced_controller_customization_desc">버튼 매핑, 표시 여부, 자이로, 크기, 불투명도 및 배치 설정을 표시합니다.</string>
     <string name="settings_battery_optimization_title">배터리 최적화</string>
     <string name="battery_queue_prompt_title">백그라운드 스트리밍을 허용할까요?</string>
-    <string name="battery_queue_prompt_body">배터리 최적화로 인해 대기 또는 스트리밍 중 %1$s이(가) 중단될 수 있습니다. 계속하기 전에 OpenNOW가 배터리 제한 없이 실행되도록 허용할까요?</string>
+    <string name="battery_queue_prompt_body">배터리 최적화로 인해 대기 또는 스트리밍 중 %1$s이(가) 중단될 수 있습니다. 계속하기 전에 UnlimitNOW가 배터리 제한 없이 실행되도록 허용할까요?</string>
     <string name="battery_queue_prompt_continue">아니요, 계속</string>
     <string name="launch_recovery_title">세션을 시작하지 못했습니다</string>
     <string name="launch_recovery_lower_settings_body">게임 시작 전에 GFN이 이 스트리밍 프로필을 거부했습니다. 1080p, 60 FPS, H.264, 8비트 SDR 및 실험적 전송 기능 끄기 설정으로 한 번 재시도할 수 있습니다.</string>
@@ -1113,8 +1113,8 @@
     <string name="touch_preset_delete">삭제</string>
     <string name="touch_preset_import">가져오기</string>
     <string name="touch_preset_code">YAML 사전 설정</string>
-    <string name="touch_preset_code_hint">이 YAML을 .yaml 파일에 복사하거나 텍스트로 공유하세요. 가져오기 전에 지원되는 값을 수정할 수 있습니다. 기존 OpenNOW JSON 코드도 계속 지원됩니다.</string>
-    <string name="touch_preset_invalid">지원되지 않는 OpenNOW 터치 사전 설정 코드입니다.</string>
+    <string name="touch_preset_code_hint">이 YAML을 .yaml 파일에 복사하거나 텍스트로 공유하세요. 가져오기 전에 지원되는 값을 수정할 수 있습니다. 기존 UnlimitNOW JSON 코드도 계속 지원됩니다.</string>
+    <string name="touch_preset_invalid">지원되지 않는 UnlimitNOW 터치 사전 설정 코드입니다.</string>
     <string name="touch_preset_applied">현재 조작에 적용했습니다.</string>
     <string name="touch_preset_saved">사전 설정을 저장했습니다.</string>
     <string name="touch_preset_deleted">사전 설정을 삭제했습니다.</string>
@@ -1280,10 +1280,10 @@
     <string name="setup_gfn_action_acknowledge">알겠습니다</string>
     <string name="setup_gfn_title">GeForce NOW 정보</string>
     <string name="setup_gfn_subtitle">이 앱의 서비스를 운영하는 곳</string>
-    <string name="setup_gfn_boundaries_title">OpenNOW와 NVIDIA</string>
-    <string name="setup_gfn_client_point">OpenNOW는 GeForce NOW 카탈로그와 스트리밍을 표시하는 독립 앱입니다. NVIDIA와 제휴 관계가 없으며 NVIDIA의 승인을 받지 않았습니다.</string>
+    <string name="setup_gfn_boundaries_title">UnlimitNOW와 NVIDIA</string>
+    <string name="setup_gfn_client_point">UnlimitNOW는 GeForce NOW 카탈로그와 스트리밍을 표시하는 독립 앱입니다. NVIDIA와 제휴 관계가 없으며 NVIDIA의 승인을 받지 않았습니다.</string>
     <string name="setup_gfn_servers_point">NVIDIA 또는 지역 GeForce NOW Alliance 파트너가 게임 서버를 운영하고 사용 가능한 게임을 결정합니다.</string>
-    <string name="setup_gfn_queues_point">대기열, 대기 시간, 서버 용량, 세션과 멤버십 혜택은 그들이 관리합니다. OpenNOW는 서버나 게임을 추가하거나 대기열을 단축·우회하거나 제한을 변경할 수 없습니다.</string>
+    <string name="setup_gfn_queues_point">대기열, 대기 시간, 서버 용량, 세션과 멤버십 혜택은 그들이 관리합니다. UnlimitNOW는 서버나 게임을 추가하거나 대기열을 단축·우회하거나 제한을 변경할 수 없습니다.</string>
     <string name="setup_gfn_membership_check_title">GFN 멤버십 확인</string>
     <string name="setup_gfn_checking_title">계정 확인 중…</string>
     <string name="setup_gfn_checking_body">NVIDIA 또는 제공업체 계정만으로는 부족합니다. 최소한 GFN 무료 멤버십을 활성화해야 합니다.</string>
@@ -1298,7 +1298,7 @@
     <string name="setup_gfn_action_membership">멤버십 선택</string>
     <string name="setup_gfn_action_recheck">다시 확인</string>
     <string name="launch_no_gfn_plan_title">GeForce NOW가 실행을 거부했습니다</string>
-    <string name="launch_no_gfn_plan_body">로그인한 계정의 멤버십을 확인하지 못했습니다. 무료 플랜이 활성화되어 있다면 같은 NVIDIA 계정인지 확인하고 OpenNOW에서 로그아웃한 뒤 다시 로그인하세요.</string>
+    <string name="launch_no_gfn_plan_body">로그인한 계정의 멤버십을 확인하지 못했습니다. 무료 플랜이 활성화되어 있다면 같은 NVIDIA 계정인지 확인하고 UnlimitNOW에서 로그아웃한 뒤 다시 로그인하세요.</string>
     <string name="launch_no_gfn_plan_action">멤버십 열기</string>
     <string name="settings_static_outlines">고정 윤곽선</string>
     <string name="settings_static_outlines_desc">게임 이미지, 상단 표시줄, 가로 탐색에 얇은 선을 추가합니다. 끄면 움직이는 테두리는 유지하면서 더 가벼운 유리 효과를 사용합니다.</string>
@@ -1316,7 +1316,7 @@
     <string name="bug_report_inbox_back_to_list">보고서 목록으로</string>
     <string name="bug_report_inbox_expand">보고서 열기</string>
     <string name="bug_report_inbox_collapse">보고서 닫기</string>
-    <string name="bug_report_inbox_version">OpenNOW %1$s (%2$s)</string>
+    <string name="bug_report_inbox_version">UnlimitNOW %1$s (%2$s)</string>
     <string name="bug_report_inbox_attachments">첨부 파일</string>
     <string name="bug_report_inbox_original_report">원본 보고서</string>
     <string name="bug_report_inbox_conversation">대화</string>

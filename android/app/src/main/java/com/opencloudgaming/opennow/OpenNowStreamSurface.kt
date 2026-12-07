@@ -143,7 +143,7 @@ internal fun StreamScreen(
     var streamGuideStep by remember(session?.sessionId) { mutableStateOf(StreamGuideStep.OpenControls) }
     var statsVisible by remember(state.settings.showStatsOnLaunch) { mutableStateOf(state.settings.showStatsOnLaunch) }
     val touchControlsShortcutEnabled = StreamStatusItem.TouchControls.enabledIn(state.settings)
-    var touchControlsHidden by remember(session?.sessionId, statsVisible, touchControlsShortcutEnabled) { mutableStateOf(false) }
+    var touchControlsHidden by remember(session?.sessionId) { mutableStateOf(false) }
     var streamStats by remember { mutableStateOf(StreamRuntimeStats()) }
     var networkNotice by remember(session?.sessionId) { mutableStateOf<StreamNetworkWarning?>(null) }
     var networkNoticeSequence by remember(session?.sessionId) { mutableIntStateOf(0) }
@@ -218,7 +218,8 @@ internal fun StreamScreen(
         physicalMouseConnected = physicalMouseConnected,
         allowWithPhysicalMouse = showTouchControlsWithPhysicalMouse || keyboardModeEnabled,
     ) && !nativeTouchActive && (!nativeTouchProvisionedForSession || keyboardModeEnabled)
-    val touchOverlayVisible = touchControlsVisible && (!touchControlsHidden || touchLayoutEditing)
+    val touchOverlayVisible = touchControlsVisible &&
+        (!touchControlsHidden || !touchControlsShortcutEnabled || touchLayoutEditing)
     val touchControlsShortcutAvailable = touchControlsShortcutEnabled && touchControlsVisible
     // Hiding the overlay releases its inputs while keeping the virtual gamepad connected.
     val virtualGamepadVisible = touchControlsVisible && !keyboardModeEnabled
@@ -400,6 +401,7 @@ internal fun StreamScreen(
                 viewModel.markStreamVideoRecovered()
                 markInitialVideoFrameRendered()
             },
+            onTransportRestarted = viewModel::recordLocalTransportRestart,
             onStats = {
                 streamStats = it
                 viewModel.updateStreamRuntimeStats(it)
@@ -644,6 +646,7 @@ internal fun StreamScreen(
             inputModePromptOpen == null &&
             pendingInputModePrompt == null
         ) {
+            physicalControllerPromptHandled = true
             physicalControllerPromptOpen = true
         }
     }
@@ -967,7 +970,8 @@ internal fun StreamScreen(
                     sessionNowMs = timerNowMs,
                     backgroundAlpha = state.settings.streamStatsBackgroundAlpha(),
                     serverLocation = session.reportedServerZone(),
-                    keyboardButtonEnabled = !state.settings.hideStreamButtons,
+                    keyboardButtonEnabled = !state.settings.hideStreamButtons && !physicalControllerConnected &&
+                        !physicalKeyboardMouse.keyboardConnected && !keyboardModeEnabled,
                     onKeyboardOpen = openStreamKeyboard,
                     touchControlsHidden = touchControlsHidden,
                     onTouchControlsToggle = if (touchControlsShortcutAvailable) {
@@ -1117,7 +1121,6 @@ internal fun StreamScreen(
                     doNotShowAgain = physicalControllerPromptDoNotShowAgain,
                     onDoNotShowAgainChange = { physicalControllerPromptDoNotShowAgain = it },
                     onOk = {
-                        physicalControllerPromptHandled = true
                         physicalControllerPromptOpen = false
                         showTouchControlsWithPhysicalController = false
                         if (physicalControllerPromptDoNotShowAgain) {
@@ -1127,7 +1130,6 @@ internal fun StreamScreen(
                         }
                     },
                     onUndo = {
-                        physicalControllerPromptHandled = true
                         physicalControllerPromptOpen = false
                         showTouchControlsWithPhysicalController = true
                         if (physicalMouseConnected) {

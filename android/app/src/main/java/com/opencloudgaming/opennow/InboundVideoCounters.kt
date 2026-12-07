@@ -17,6 +17,8 @@ internal data class InboundVideoCounters(
     val interFrameSeconds: Double?,
     val bufferSeconds: Double?,
     val emitted: Long?,
+    val rendered: Long?,
+    val squaredInterFrameSeconds: Double?,
 ) {
     fun interval(previous: InboundVideoCounters?): StreamRuntimeStats {
         if (previous == null || id == null || id != previous.id || !isNewerStreamStatsSample(atMs, previous.atMs)) {
@@ -27,13 +29,17 @@ internal data class InboundVideoCounters(
         val packets = if (lostPackets != null && receivedPackets != null &&
             previous.lostPackets != null && previous.receivedPackets != null
         ) streamPacketDelta(lostPackets, receivedPackets, previous.lostPackets, previous.receivedPackets) else null
+        val renderedFrames = delta(rendered, previous.rendered)?.takeIf { (previous.rendered ?: 0) > 0 }
+        val interFrameMs = averageMs(interFrameSeconds, previous.interFrameSeconds, renderedFrames)
+        val meanSquaredMs = averageMs(squaredInterFrameSeconds, previous.squaredInterFrameSeconds, renderedFrames)?.times(1000.0)
         return StreamRuntimeStats(
             bitrateKbps = delta(bytes, previous.bytes)?.let { (it * 0.008 / seconds).roundToInt() },
             receivedFps = delta(received, previous.received)?.let { (it / seconds).roundToInt() },
             decodedFps = frames?.let { (it / seconds).roundToInt() },
             decodeMs = averageMs(decodeSeconds, previous.decodeSeconds, frames),
-            // The first decoded frame has no preceding frame in this RTP stream.
-            interFrameMs = if ((previous.decoded ?: 0) > 0) averageMs(interFrameSeconds, previous.interFrameSeconds, frames) else null,
+            interFrameMs = interFrameMs,
+            interFrameDeviationMs = if (meanSquaredMs != null && interFrameMs != null)
+                kotlin.math.sqrt((meanSquaredMs - interFrameMs * interFrameMs).coerceAtLeast(0.0)) else null,
             jitterBufferMs = averageMs(bufferSeconds, previous.bufferSeconds, delta(emitted, previous.emitted)),
             packetsLostDelta = packets?.lost,
             packetsReceivedDelta = packets?.received,

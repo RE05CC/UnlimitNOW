@@ -27,17 +27,9 @@ private fun InputDevice.isConnectedPhysicalInputDevice(): Boolean =
         isExternal = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || isExternal,
     )
 
-internal fun isPhysicalMouseDevice(device: InputDevice?): Boolean =
-    device != null && device.isConnectedPhysicalInputDevice() && isMouseInputSource(device.sources)
-
 internal fun isKeyboardInputSource(sources: Int, keyboardType: Int): Boolean =
     (sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD &&
         keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
-
-internal fun isPhysicalKeyboardDevice(device: InputDevice?): Boolean =
-    device != null &&
-        device.isConnectedPhysicalInputDevice() &&
-        isKeyboardInputSource(device.sources, device.keyboardType)
 
 internal data class PhysicalKeyboardMouseConnection(
     val mouseConnected: Boolean,
@@ -47,12 +39,20 @@ internal data class PhysicalKeyboardMouseConnection(
         get() = mouseConnected || keyboardConnected
 }
 
+/** A pad's integrated pointer/keyboard collection must not select keyboard/mouse launch mode. */
+internal fun keyboardMouseCapabilities(sources: Int, keyboardType: Int, name: String?): PhysicalKeyboardMouseConnection {
+    val controller = AndroidControllerInput.isControllerDevice(sources, name)
+    return PhysicalKeyboardMouseConnection(
+        mouseConnected = !controller && isMouseInputSource(sources),
+        keyboardConnected = !controller && isKeyboardInputSource(sources, keyboardType),
+    )
+}
+
 internal fun connectedPhysicalKeyboardMouse(): PhysicalKeyboardMouseConnection = runCatching {
     val devices = InputDevice.getDeviceIds().map(InputDevice::getDevice).filterNotNull()
-    PhysicalKeyboardMouseConnection(
-        mouseConnected = devices.any(::isPhysicalMouseDevice),
-        keyboardConnected = devices.any(::isPhysicalKeyboardDevice),
-    )
+        .filter { it.isConnectedPhysicalInputDevice() }
+        .map { keyboardMouseCapabilities(it.sources, it.keyboardType, it.name) }
+    PhysicalKeyboardMouseConnection(devices.any { it.mouseConnected }, devices.any { it.keyboardConnected })
 }.getOrDefault(PhysicalKeyboardMouseConnection(mouseConnected = false, keyboardConnected = false))
 
 internal fun hasConnectedPhysicalKeyboardOrMouse(): Boolean = connectedPhysicalKeyboardMouse().connected

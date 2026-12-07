@@ -137,7 +137,7 @@ internal fun diagnosticSessionScore(report: SessionReport?, phase: String, showA
     if (report == null) {
         put("unavailableReason", "No measured stream samples for this session; launch failures may have no score.")
     } else {
-        put("gaugeFraction", report.score?.let { JsonPrimitive(it.coerceIn(0, 100) / 100.0) } ?: JsonNull)
+        report.score?.let { put("gaugeFraction", it.coerceIn(0, 100) / 100.0) }
         put("report", OpenNowJson.encodeToJsonElement(report))
         put("components", buildJsonObject {
             fun component(name: String, score: Int?, weight: Int) {

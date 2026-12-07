@@ -79,7 +79,6 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.opencloudgaming.opennow.ui.controls.ControlActionRow
 import com.opencloudgaming.opennow.ui.controls.ControlNavigationRow
 
-private const val DONATE_URL = "https://printedwaste.com/donate"
 
 @Composable
 internal fun AppDataSettingsPanel(viewModel: OpenNowViewModel) {
@@ -1395,16 +1394,7 @@ private const val GFN_STORAGE_RESET_URL = "https://gfn.link/resetstorage"
 private const val GFN_ADD_STORAGE_URL = "https://gfn.link/addstorage"
 private const val GFN_ACCOUNT_HELP_URL = "https://gfn.link/5399"
 private const val OPENNOW_GITHUB_URL = "https://github.com/OpenCloudGaming/OpenNOW"
-
-private data class DeveloperCredit(
-    val name: String,
-    val githubUrl: String,
-)
-
-private val DEVELOPER_CREDITS = listOf(
-    DeveloperCredit("Kiefer", "https://github.com/Kief5555"),
-    DeveloperCredit("Zortos", "https://github.com/zortos293"),
-)
+private const val UNLIMITNOW_GITHUB_URL = "https://github.com/RE05CC/UnlimitNOW"
 
 private fun formatStorageGb(value: Double): String =
     if (value % 1.0 == 0.0) "${value.toInt()} GB" else "%.1f GB".format(Locale.US, value)
@@ -1638,7 +1628,7 @@ internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: (AppSettin
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("OpenNOW Android", color = SettingsText, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.app_name), color = SettingsText, fontWeight = FontWeight.SemiBold)
             Text("Version ${BuildConfig.VERSION_NAME}", color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall)
         }
         Text("Build ${BuildConfig.VERSION_CODE}", color = SettingsTextMuted, style = MaterialTheme.typography.labelMedium)
@@ -1660,11 +1650,11 @@ internal fun OpenNowGitHubPanel() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("OpenNOW Repository", color = SettingsText, fontWeight = FontWeight.SemiBold)
-            Text("OpenCloudGaming/OpenNOW", color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.settings_project_repository), color = SettingsText, fontWeight = FontWeight.SemiBold)
+            Text("RE05CC/UnlimitNOW", color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         OutlinedButton(onClick = {
-            scope.launch { openExternalUrlOrCopy(context, clipboard, OPENNOW_GITHUB_URL, "GitHub link copied") }
+            scope.launch { openExternalUrlOrCopy(context, clipboard, UNLIMITNOW_GITHUB_URL, "GitHub link copied") }
         }) {
             Text("GitHub", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -1677,34 +1667,10 @@ internal fun DeveloperPanel() {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DEVELOPER_CREDITS.forEach { developer ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(SettingsPanelAlt)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    modifier = Modifier.size(52.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    UrlImage("${developer.githubUrl}.png?size=160", Modifier.fillMaxSize().clip(CircleShape))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(developer.name, color = SettingsText, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.settings_developer_label), color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(onClick = {
-                    scope.launch { openExternalUrlOrCopy(context, clipboard, developer.githubUrl, "GitHub link copied") }
-                }) {
-                    Text("GitHub", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
+        Text(stringResource(R.string.settings_upstream_credit), color = SettingsTextMuted)
+        TextButton(onClick = {
+            scope.launch { openExternalUrlOrCopy(context, clipboard, OPENNOW_GITHUB_URL, "GitHub link copied") }
+        }) { Text(stringResource(R.string.settings_upstream_repository)) }
     }
 }
 
@@ -1728,58 +1694,6 @@ internal fun ThanksPanel() {
             Text(stringResource(R.string.settings_thanks_darkevilpt), color = SettingsText, fontWeight = FontWeight.SemiBold)
             Text(stringResource(R.string.settings_thanks_darkevilpt_note), color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall)
         }
-    }
-    DiscordCommunityLink(
-        summary = stringResource(R.string.discord_community_credits_summary),
-    )
-    DonateButton(modifier = Modifier.fillMaxWidth())
-}
-
-@Composable
-internal fun SettingsDonationBanner() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.settings_donation_banner),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            DonateButton(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
-        }
-    }
-}
-
-@Composable
-private fun DonateButton(
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
-) {
-    val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    Button(
-        onClick = {
-            scope.launch {
-                openExternalUrlOrCopy(
-                    context,
-                    clipboard,
-                    DONATE_URL,
-                    context.getString(R.string.settings_donate_link_copied),
-                )
-            }
-        },
-        modifier = modifier,
-        contentPadding = contentPadding,
-    ) {
-        Text(stringResource(R.string.settings_donate), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

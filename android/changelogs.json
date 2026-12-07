@@ -1,4 +1,13 @@
 {
+  "217": {
+    "version": "2.7.0",
+    "notes": [
+      "Removed app advertising and opened appearance customization to every installation.",
+      "Added local performance reports, session graphs and comparisons.",
+      "Fixed gamepad input ownership across stream controls and added per-controller bindings for numbered buttons.",
+      "Added the UnlimitNOW launcher icon and splash."
+    ]
+  },
     "212": {
     "version": "2.5.6",
     "notes": [

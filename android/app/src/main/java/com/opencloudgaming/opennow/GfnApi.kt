@@ -1812,7 +1812,7 @@ class GfnAuthRepository(
                         }
                         val code = authorizationCodeFromParams(params)
                         if (code != null) {
-                            writeCallbackResponse(callbackSocket, "Login complete. Return to OpenNOW.")
+                            writeCallbackResponse(callbackSocket, "Login complete. Return to UnlimitNOW.")
                             return@withContext code
                         }
                         writeCallbackResponse(callbackSocket, "Waiting for NVIDIA to finish sign-in.")

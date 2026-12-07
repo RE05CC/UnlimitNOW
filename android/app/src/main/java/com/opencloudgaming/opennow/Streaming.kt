@@ -243,6 +243,7 @@ class NativeStreamClient(
     private val onError: (String) -> Unit,
     private val onSessionRecoveryRequired: (StreamSessionRecoveryRequest) -> Unit = {},
     private val onFirstVideoFrameRendered: () -> Unit = {},
+    private val onTransportRestarted: () -> Unit = {},
     private val onStats: (StreamRuntimeStats) -> Unit = {},
     private val onControllerMouseAssistChanged: (Boolean) -> Unit = {},
 ) : TouchOverlayInput {
@@ -1179,14 +1180,13 @@ class NativeStreamClient(
             if (controllerInput) recordControllerKey(event, controllerKeyCode, receivedAtMs, ready = false, routed = false, handled = false)
             return false
         }
-        if (NativeStreamInputRouter.shouldRouteKeyAsGamepad(controllerInput, controllerKeyCode)) {
+        val numberedButton = NativeStreamInputRouter.shouldConsumeUnmappedGamepadButton(controllerInput, controllerKeyCode)
+        if (NativeStreamInputRouter.shouldRouteKeyAsGamepad(controllerInput, controllerKeyCode) || numberedButton) {
             val handled = dispatchGamepadKey(event, controllerKeyCode)
             recordControllerKey(event, controllerKeyCode, receivedAtMs, ready = true, routed = true, handled = handled)
-            if (handled) return true
+            if (handled || numberedButton) return true
         } else if (controllerInput) {
-            val consume = NativeStreamInputRouter.shouldConsumeUnmappedGamepadButton(controllerInput, event.keyCode)
-            recordControllerKey(event, controllerKeyCode, receivedAtMs, ready = true, routed = false, handled = consume)
-            if (consume) return true
+            recordControllerKey(event, controllerKeyCode, receivedAtMs, ready = true, routed = false, handled = false)
         }
         val hardwareKeyboard = event.isHardwareKeyboardSource()
         val remappedKeyCode = if (hardwareKeyboard) physicalInputSettings.keyboardKeyCode(event.keyCode) else event.keyCode
@@ -1680,6 +1680,16 @@ class NativeStreamClient(
     /** Releases input whose platform UP event can be lost when a desktop window loses focus. */
     fun releasePhysicalInputForLifecycle(reason: String) {
         textFallbackKeys.clear()
+        resetGamepadStateBurstLimiter()
+        physicalLeftStickX = 0f
+        physicalLeftStickY = 0f
+        physicalRightStickX = 0f
+        physicalRightStickY = 0f
+        controllerScrollAccumulator = 0f
+        releaseControllerMouseButtons()
+        physicalGamepadStates.forEachIndexed { slot, pad ->
+            if (pad.releaseForUi()) sendCurrentGamepadState(slot, reliable = true)
+        }
         val pressed = forwardedPhysicalInput.takeReleaseSnapshot()
         if (pressed.isEmpty) return
         flushPendingMouseMove()
@@ -3459,6 +3469,7 @@ class NativeStreamClient(
             return
         }
         if (consumeReconnectAttempt) reconnectAttempts += 1
+        onTransportRestarted()
         transportGeneration += 1
         val generation = transportGeneration
         recordStreamDiagnostic(
@@ -3832,11 +3843,13 @@ class NativeStreamClient(
             stat.type == "inbound-rtp" &&
                 (members["kind"] == "video" || members["mediaType"] == "video")
         }
-        val activePair = stats.firstOrNull { stat ->
-            val members = stat.members
-            stat.type == "candidate-pair" &&
-                members["state"] == "succeeded" &&
-                members["nominated"] == true
+        val transportId = inboundVideo?.members?.get("transportId") as? String
+        val pairId = stats.firstOrNull { it.type == "transport" && it.id == transportId }
+            ?.members?.get("selectedCandidatePairId") as? String
+        val activePair = if (pairId != null) {
+            stats.firstOrNull { it.type == "candidate-pair" && it.id == pairId && it.members["state"] == "succeeded" }
+        } else {
+            stats.singleOrNull { it.type == "candidate-pair" && it.members["state"] == "succeeded" && it.members["nominated"] == true }
         }
         val codecId = inboundVideo?.members?.get("codecId") as? String
         val codec = codecId
@@ -3858,6 +3871,8 @@ class NativeStreamClient(
             lostPackets = members["packetsLost"].statsLong(), receivedPackets = members["packetsReceived"].statsLong(),
             dropped = members["framesDropped"].statsLong(), freezes = members["freezeCount"].statsLong(),
             interFrameSeconds = members["totalInterFrameDelay"].statsDouble(),
+            squaredInterFrameSeconds = members["totalSquaredInterFrameDelay"].statsDouble(),
+            rendered = members["framesRendered"].statsLong(),
             bufferSeconds = members["jitterBufferDelay"].statsDouble(), emitted = members["jitterBufferEmittedCount"].statsLong(),
         )
         val interval = counters.interval(lastStatsSample)
@@ -4223,7 +4238,7 @@ class NativeStreamClient(
             history = true,
         ) {
             val baseMask = GamepadButtonMapping.maskForKeyCode(controllerKeyCode, controllerActivation = true)
-            val mappedMask = baseMask?.let(physicalInputSettings::buttonMask)
+            val mappedMask = physicalInputSettings.mappedGamepadButton(event.device?.descriptor, controllerKeyCode)
             val trigger = when (controllerKeyCode) {
                 KeyEvent.KEYCODE_BUTTON_L2 -> "left"
                 KeyEvent.KEYCODE_BUTTON_R2 -> "right"
@@ -4247,10 +4262,14 @@ class NativeStreamClient(
     private fun dispatchGamepadKey(event: KeyEvent, keyCode: Int): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
         val pressed = event.action == KeyEvent.ACTION_DOWN
-        val mask = GamepadButtonMapping.maskForKeyCode(keyCode, controllerActivation = true)
-            ?.let(physicalInputSettings::buttonMask)
-        if (mask != null) {
+        val mapping = physicalInputSettings.mappedGamepadButton(event.device?.descriptor, keyCode)
+        val numbered = keyCode in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16
+        if (mapping != null || numbered) {
+            // An unbound extra button cannot materialize a host controller or fall through to Android's A fallback.
+            if (numbered && mapping == null && event.deviceId !in controllerSlots) return true
             activeControllerId = controllerIdFor(event)
+            val mask = activePhysicalGamepadState.buttonEdge(event.deviceId, keyCode, pressed, mapping, event.scanCode)
+                ?: return true
             if (!physicalControllerActive) {
                 NativeInputDiagnostics.add("physical gamepad key source=${event.source} device=${event.deviceId} slot=$activeControllerId key=${event.keyCode}")
             }
@@ -4395,7 +4414,7 @@ class NativeStreamClient(
             }
             immediate
         }
-        return immediateControllerId?.let(::sendCurrentGamepadState) ?: true
+        return immediateControllerId?.let { sendCurrentGamepadState(it) } ?: true
     }
 
     /** Must be called with [gamepadStateBurstLock] held. */
@@ -4415,14 +4434,14 @@ class NativeStreamClient(
                         gamepadStateBurstFlushJobs[slot] = null
                     }
                 }
-                controllerId?.let(::sendCurrentGamepadState)
+                controllerId?.let { sendCurrentGamepadState(it) }
                 return@launch
             }
         }
     }
 
-    private fun sendCurrentGamepadState(controllerId: Int = if (settings.multiControllerEnabled) 0 else activeControllerId): Boolean {
-        val partiallyReliable = canSendGamepadPartiallyReliable(controllerId)
+    private fun sendCurrentGamepadState(controllerId: Int = if (settings.multiControllerEnabled) 0 else activeControllerId, reliable: Boolean = false): Boolean {
+        val partiallyReliable = !reliable && canSendGamepadPartiallyReliable(controllerId)
         val physical = physicalGamepadStates[controllerId]
         val includeVirtual = !settings.multiControllerEnabled || controllerId == 0
         val buttons =

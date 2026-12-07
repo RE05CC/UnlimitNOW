@@ -7,9 +7,9 @@
     <string name="profile_account_options">Opsi akun</string>
     <string name="profile_identity">%1$s • %2$s</string>
     <string name="profile_not_available">Tidak tersedia</string>
-    <string name="app_name">OpenNOW</string>
-    <string name="action_close_opennow">Tutup OpenNOW</string>
-    <string name="status_starting_opennow">Mulai OpenNOW</string>
+    <string name="app_name">UnlimitNOW</string>
+    <string name="action_close_opennow">Tutup UnlimitNOW</string>
+    <string name="status_starting_opennow">Mulai UnlimitNOW</string>
     <string name="login_with_provider">Login dengan %1$s</string>
     <string name="login_tv_start">Login di perangkat lain dengan %1$s</string>
     <string name="login_tv_title">Pakai kode ini untuk Login</string>
@@ -17,8 +17,8 @@
     <string name="login_tv_waiting">Menunggu Login</string>
     <string name="login_tv_expires">Kode kedaluwarsa dalam %1$d:%2$02d</string>
     <string name="tv_pair_starting">Memulai penyambungan ponsel…</string>
-    <string name="tv_pair_start">Sambungkan dengan aplikasi OpenNOW di ponsel</string>
-    <string name="tv_pair_instructions">Pasang dan buka OpenNOW di ponsel Android dulu. Sambungkan ponsel dan TV ke Wi-Fi yang sama, lalu pindai QR ini dengan kamera ponsel. Android membuka tautan penyambungan di OpenNOW; tautan kedaluwarsa setelah 5 menit.</string>
+    <string name="tv_pair_start">Sambungkan dengan aplikasi UnlimitNOW di ponsel</string>
+    <string name="tv_pair_instructions">Pasang dan buka UnlimitNOW di ponsel Android dulu. Sambungkan ponsel dan TV ke Wi-Fi yang sama, lalu pindai QR ini dengan kamera ponsel. Android membuka tautan penyambungan di UnlimitNOW; tautan kedaluwarsa setelah 5 menit.</string>
     <string name="tv_pair_settings_title">Penyambungan TV</string>
     <string name="tv_pair_phone_title">Sambungkan dengan TV</string>
     <string name="tv_pair_phone_instructions">Pastikan ponsel dan TV di Wi-Fi yang sama. Pindai QR TV di sini, atau temukan TV lalu masukkan kode 4 digit.</string>
@@ -78,7 +78,7 @@
     <string name="settings_category_developer_summary">Reset alur, periksa runtime, bangun ulang data lokal</string>
 
     <string name="dev_notice_title">Untuk pengembangan dan dukungan</string>
-    <string name="dev_notice_body">Tindakan ini hanya mereset data lokal OpenNOW dan menampilkan info yang sudah ada di ekspor diagnostik. Tindakan berbahaya akan minta konfirmasi dulu. Anda bisa sembunyikan halaman ini lagi dari bagian bawah daftar.</string>
+    <string name="dev_notice_body">Tindakan ini hanya mereset data lokal UnlimitNOW dan menampilkan info yang sudah ada di ekspor diagnostik. Tindakan berbahaya akan minta konfirmasi dulu. Anda bisa sembunyikan halaman ini lagi dari bagian bawah daftar.</string>
     <string name="dev_section_flows">Alur dan prompt</string>
     <string name="dev_section_catalog">Katalog dan Store</string>
     <string name="dev_section_stream">Streaming</string>
@@ -135,10 +135,10 @@
     <string name="dev_check_update_desc">Menjalankan pemeriksaan pembaruan sekarang</string>
     <string name="dev_sign_out_all">Keluar dari semua akun</string>
     <string name="dev_sign_out_all_desc">%1$d tersimpan</string>
-    <string name="dev_sign_out_all_confirm">Semua akun tersimpan dihapus dari perangkat ini dan OpenNOW kembali ke layar masuk.</string>
+    <string name="dev_sign_out_all_confirm">Semua akun tersimpan dihapus dari perangkat ini dan UnlimitNOW kembali ke layar masuk.</string>
     <string name="dev_wipe_app_data">Hapus data aplikasi dan mulai ulang</string>
-    <string name="dev_wipe_app_data_desc">Mengembalikan OpenNOW ke kondisi instalasi baru</string>
-    <string name="dev_wipe_app_data_confirm">Akun, pengaturan, cache game, dan file lokal dihapus, lalu OpenNOW dibuka ulang seperti instalasi baru. Tidak bisa dibatalkan.</string>
+    <string name="dev_wipe_app_data_desc">Mengembalikan UnlimitNOW ke kondisi instalasi baru</string>
+    <string name="dev_wipe_app_data_confirm">Akun, pengaturan, cache game, dan file lokal dihapus, lalu UnlimitNOW dibuka ulang seperti instalasi baru. Tidak bisa dibatalkan.</string>
     <string name="dev_lock">Sembunyikan opsi developer</string>
     <string name="dev_lock_desc">Ketuk nomor build di Tentang sepuluh kali untuk memunculkannya lagi</string>
     <string name="dev_env_build">Build</string>
@@ -345,12 +345,12 @@
     <string name="stream_panel_direct_click">Klik langsung</string>
     <string name="stream_panel_touch_controller">Controller sentuh</string>
     <string name="stream_touch_controller_requires_new_session">Sesi ini pakai sentuhan native. Untuk pakai controller di layar, atur Sentuhan native ke Nonaktif lalu mulai sesi baru.</string>
-    <string name="settings_native_touch_mode_desc">Sentuhan native mengirim jari langsung ke game. Untuk controller di layar OpenNOW, pilih Nonaktif sebelum mulai sesi.</string>
+    <string name="settings_native_touch_mode_desc">Sentuhan native mengirim jari langsung ke game. Untuk controller di layar UnlimitNOW, pilih Nonaktif sebelum mulai sesi.</string>
     <string name="settings_browser_client_mode">Mode Website Client</string>
     <string name="settings_browser_client_mode_desc">Pakai identitas browser GeForce NOW untuk sesi NVIDIA baru. Mencoba platform web untuk game seperti Fortnite Save the World. Sentuhan native tidak tersedia; pakai controller di layar atau keyboard dan mouse. Beberapa pengaturan stream bisa ditolak GeForce NOW.</string>
     <string name="stream_touch_builtin_title">Sentuhan bawaan game terdeteksi</string>
-    <string name="stream_touch_builtin_available">Game ini mendukung kontrol sentuh bawaan. Anda tetap bisa mengaktifkan controller sentuh OpenNOW di bawah kalau mau.</string>
-    <string name="stream_touch_builtin_overridden">Game ini mendukung kontrol sentuh bawaan. Controller sentuh OpenNOW diaktifkan untuk sesi ini.</string>
+    <string name="stream_touch_builtin_available">Game ini mendukung kontrol sentuh bawaan. Anda tetap bisa mengaktifkan controller sentuh UnlimitNOW di bawah kalau mau.</string>
+    <string name="stream_touch_builtin_overridden">Game ini mendukung kontrol sentuh bawaan. Controller sentuh UnlimitNOW diaktifkan untuk sesi ini.</string>
     <string name="stream_touch_builtin_active">Bawaan aktif</string>
     <string name="stream_panel_joysticks">Stik</string>
     <string name="stream_panel_joystick_fixed">Tetap</string>
@@ -571,7 +571,7 @@
     <string name="settings_color_desc">8-bit 4:2:0 paling ringan dan kompatibel. 10-bit memperbaiki gradien tapi menambah kebutuhan decoder dan bandwidth. Android menormalkan kombinasi yang tidak didukung secara otomatis.</string>
     <string name="settings_av1_ten_bit_badge">Hanya H.264/H.265</string>
     <string name="settings_av1_ten_bit_hint">AV1 pakai warna 8-bit. Pilih H.265 untuk 10-bit dan HDR di layar yang kompatibel.</string>
-    <string name="settings_av1_ten_bit_downgraded">AV1 pakai warna 8-bit di OpenNOW. Beralih ke 8-bit dan menonaktifkan HDR. Pilih H.265 atau H.264 untuk pakai 10-bit.</string>
+    <string name="settings_av1_ten_bit_downgraded">AV1 pakai warna 8-bit di UnlimitNOW. Beralih ke 8-bit dan menonaktifkan HDR. Pilih H.265 atau H.264 untuk pakai 10-bit.</string>
     <string name="settings_hdr">HDR (Performa &amp; Ultimate)</string>
     <string name="settings_hdr_desc">HDR10 butuh layar yang kompatibel dan decoder hardware H.265, maksimal 4K pada 60 FPS, dan Membership yang didukung. Video memakai pemrosesan HDR layar; ketajaman tidak tersedia di HDR.</string>
     <string name="settings_hdr_android_handheld_hint">HDR butuh layar HDR10 yang melaporkan rentang luminansinya dan decoder hardware H.265 Main10 untuk resolusi dan FPS yang dipilih.</string>
@@ -597,12 +597,12 @@
     <string name="settings_dynamic_minimum_bitrate">Bitrate minimum yang diminta</string>
     <string name="settings_dynamic_minimum_bitrate_desc">Nilai lebih rendah memungkinkan lebih banyak penurunan bitrate saat kongesti; nilai lebih tinggi mengutamakan detail tapi bisa menambah stutter. Bitrate Stream yang dipilih tetap jadi maksimum. Server boleh memilih laju sendiri.</string>
     <string name="settings_hdr_ten_bit_badge">Tidak tersedia dengan HDR</string>
-    <string name="settings_hdr_ten_bit_warning">Server GFN tidak bisa memproses warna 10-bit saat HDR aktif. OpenNOW memaksa 8-bit 4:2:0 untuk sesi HDR.</string>
+    <string name="settings_hdr_ten_bit_warning">Server GFN tidak bisa memproses warna 10-bit saat HDR aktif. UnlimitNOW memaksa 8-bit 4:2:0 untuk sesi HDR.</string>
     <string name="settings_advanced_controller_customization">Kustomisasi controller lanjutan</string>
     <string name="settings_advanced_controller_customization_desc">Tampilkan pemetaan tombol, visibilitas, giroskop, ukuran, opasitas, dan kontrol layout.</string>
     <string name="settings_battery_optimization_title">Optimasi baterai</string>
     <string name="battery_queue_prompt_title">Izinkan streaming latar belakang?</string>
-    <string name="battery_queue_prompt_body">Optimasi baterai bisa mengganggu %1$s saat Anda mengantre atau streaming. Izinkan OpenNOW berjalan tanpa batasan baterai sebelum lanjut?</string>
+    <string name="battery_queue_prompt_body">Optimasi baterai bisa mengganggu %1$s saat Anda mengantre atau streaming. Izinkan UnlimitNOW berjalan tanpa batasan baterai sebelum lanjut?</string>
     <string name="battery_queue_prompt_continue">Tidak, lanjutkan</string>
     <string name="launch_recovery_title">Sesi gagal dimulai</string>
     <string name="launch_recovery_lower_settings_body">GFN menolak profil stream ini sebelum gameplay mulai. Anda bisa coba sekali lagi dengan 1080p, 60 FPS, H.264, 8-bit SDR, dan fitur transport eksperimental dimatikan.</string>
@@ -611,15 +611,15 @@
     <string name="settings_l4s_desc">Meminta jalur transport latensi rendah dan loss rendah NVIDIA saat server dan jaringan mendukung. Biarkan nonaktif kalau jaringan jadi tidak stabil.</string>
     <string name="settings_microphone">Mikrofon</string>
     <string name="settings_microphone_desc">Mengirim mikrofon Android default ke game yang di-stream. Anda bisa membisukannya dari Kontrol Stream.</string>
-    <string name="settings_microphone_permission_denied">Izin mikrofon tidak diberikan. OpenNOW akan mematikan streaming mikrofon.</string>
+    <string name="settings_microphone_permission_denied">Izin mikrofon tidak diberikan. UnlimitNOW akan mematikan streaming mikrofon.</string>
     <string name="settings_dynamic_color">Pakai warna sistem</string>
     <string name="settings_accent">Aksen</string>
     <string name="settings_local_apps">Tambahkan aplikasi sendiri</string>
     <string name="settings_local_apps_desc">Tampilkan rak Pustaka untuk menambah, meluncurkan, dan menghapus aplikasi serta game Android yang terpasang.</string>
     <string name="settings_default_launcher">Jadikan launcher default</string>
-    <string name="settings_default_launcher_desc">Buka pemilih launcher Android agar OpenNOW bisa jadi layar Beranda. Bisa diubah lagi di pengaturan Android.</string>
+    <string name="settings_default_launcher_desc">Buka pemilih launcher Android agar UnlimitNOW bisa jadi layar Beranda. Bisa diubah lagi di pengaturan Android.</string>
     <string name="settings_default_launcher_action">Pilih launcher</string>
-    <string name="settings_default_launcher_selected">OpenNOW adalah default</string>
+    <string name="settings_default_launcher_selected">UnlimitNOW adalah default</string>
     <string name="settings_default_launcher_manage">Kelola</string>
     <string name="library_local_apps">Aplikasi sendiri</string>
     <string name="library_add_local_app">Tambah aplikasi</string>
@@ -696,7 +696,7 @@
     <string name="settings_catalog_background_image_custom">Gambar kustom</string>
     <string name="settings_catalog_background_built_in">Latar bawaan</string>
     <string name="catalog_background_colorful_abstract">Abstrak berwarna (default)</string>
-    <string name="catalog_background_original">OpenNOW asli</string>
+    <string name="catalog_background_original">UnlimitNOW asli</string>
     <string name="catalog_background_absolute_cinema">Absolute Cinema</string>
     <string name="action_choose_image">Pilih gambar</string>
     <string name="action_use_default">Pakai default</string>
@@ -729,12 +729,12 @@
     <string name="settings_stream_sharpening_desc">Menerapkan filter GPU tambahan setelah decoding. Bisa meningkatkan detail yang terasa, tapi menambah beban render di perangkat lambat.</string>
     <string name="settings_stream_sharpening_amount_desc">Mengatur kekuatan filter penajaman pasca-proses. Tidak mengubah resolusi stream sumber.</string>
     <string name="settings_session_counter">Timer sesi pintar</string>
-    <string name="settings_thanks_body">Terima kasih yang telah memilih aplikasi OpenNOW ini</string>
+    <string name="settings_thanks_body">Terima kasih yang telah memilih aplikasi UnlimitNOW ini</string>
     <string name="settings_thanks_darkevilpt">DarkevilPT</string>
     <string name="settings_thanks_darkevilpt_note">Dukungan komunitas</string>
     <string name="settings_donate">Donasi</string>
     <string name="settings_donate_link_copied">Tautan disalin</string>
-    <string name="accent_opennow">OpenNOW</string>
+    <string name="accent_opennow">UnlimitNOW</string>
     <string name="accent_pixel">Biru piksel</string>
     <string name="accent_hot_pink">Merah muda terang</string>
     <string name="accent_lime">Hijau limau</string>
@@ -799,7 +799,7 @@
     <string name="setup_streaming_custom_desc">Pilih resolusi, codec, frame rate, dan bitrate di bawah</string>
     <string name="setup_streaming_membership">Membership %1$s</string>
     <string name="setup_streaming_membership_ceiling">Paket Anda stream hingga %1$s pada %2$d FPS. Opsi lebih tinggi ditampilkan dengan tier yang membukanya.</string>
-    <string name="setup_streaming_membership_upgrade">Upgrade Membership GeForce NOW akan menaikkan batas ini, OpenNOW tidak membatasinya.</string>
+    <string name="setup_streaming_membership_upgrade">Upgrade Membership GeForce NOW akan menaikkan batas ini, UnlimitNOW tidak membatasinya.</string>
     <string name="setup_play_title">Saat bermain</string>
     <string name="setup_play_subtitle">Pilih kontrol dan status yang Anda mau selama stream.</string>
     <string name="setup_play_preview">Pratinjau</string>
@@ -888,7 +888,7 @@
     </plurals>
     <string name="membership_gate_title">Butuh %1$s</string>
     <string name="membership_gate_body">GeForce NOW mencantumkan %1$s hanya sebagai %2$s, dan akun ini di %3$s. Sesi kemungkinan besar akan ditolak atau diturunkan ke profil lebih rendah.</string>
-    <string name="membership_gate_hint">Hak akses ditentukan oleh GeForce NOW, bukan OpenNOW, dan katalog kadang tidak akurat, jadi Anda tetap bisa coba.</string>
+    <string name="membership_gate_hint">Hak akses ditentukan oleh GeForce NOW, bukan UnlimitNOW, dan katalog kadang tidak akurat, jadi Anda tetap bisa coba.</string>
     <string name="membership_gate_continue">Tetap coba</string>
 
     <string name="action_copy_error">Salin error</string>
@@ -918,9 +918,9 @@
     <string name="bug_report_description_label">Apa yang terjadi?</string>
     <string name="bug_report_description_placeholder">Anda sedang apa, apa yang salah, dan bisa diulang?</string>
     <string name="bug_report_english_required">Wajib bahasa Inggris</string>
-    <string name="bug_report_english_required_body">Atur bahasa OpenNOW atau perangkat ke Inggris sebelum melapor.</string>
+    <string name="bug_report_english_required_body">Atur bahasa UnlimitNOW atau perangkat ke Inggris sebelum melapor.</string>
     <string name="bug_report_inline_subtitle">Jelaskan masalahnya tanpa keluar dari game.</string>
-    <string name="bug_report_known_issue_override">Saya paham OpenNOW menemukan kemungkinan penyebab. Tetap kirim; saya mungkin Loss akses pelaporan ke depannya.</string>
+    <string name="bug_report_known_issue_override">Saya paham UnlimitNOW menemukan kemungkinan penyebab. Tetap kirim; saya mungkin Loss akses pelaporan ke depannya.</string>
     <string name="bug_report_matched_suggestions">SARAN YANG COCOK</string>
     <string name="bug_report_no_suggestions">Tidak ada saran perbaikan yang relevan untuk pemeriksaan ini.</string>
     <string name="bug_report_preflight_subtitle">Pemeriksaan langsung dari perangkat dan sesi ini</string>
@@ -941,7 +941,7 @@
     <string name="bug_report_upload_action">Unggah laporan</string>
     <string name="bug_report_upload_confirm_title">Unggah laporan bug?</string>
     <string name="bug_report_uploading">Mengunggah laporan…</string>
-    <string name="bug_report_use_english">Pakai bahasa Inggris untuk OpenNOW</string>
+    <string name="bug_report_use_english">Pakai bahasa Inggris untuk UnlimitNOW</string>
     <string name="catalog_checking_queues">Memeriksa Antrian dan latensi PrintedWaste</string>
     <string name="catalog_description">Deskripsi</string>
     <string name="catalog_filters">Filter</string>
@@ -951,7 +951,7 @@
     <string name="common_details">Detail</string>
     <string name="diagnostics_clipboard_body">Perangkat, tipe akun, profil stream, status saat ini, dan URL paste sementara disalin ke clipboard.</string>
     <string name="diagnostics_copied_title">Diagnostik disalin</string>
-    <string name="diagnostics_create_body">OpenNOW akan menghapus token, pengenal akun, alamat email, ID sesi, dan alamat jaringan sebelum upload.</string>
+    <string name="diagnostics_create_body">UnlimitNOW akan menghapus token, pengenal akun, alamat email, ID sesi, dan alamat jaringan sebelum upload.</string>
     <string name="diagnostics_create_caveat">Tautan acak tidak terdaftar tapi tidak terenkripsi, dan layanan paste menghapus unggahan dalam 24 jam.</string>
     <string name="diagnostics_create_title">Buat paste diagnostik sementara?</string>
     <string name="diagnostics_preparing_body">Menghapus nilai sensitif dan membuat paste sementara…</string>
@@ -969,7 +969,7 @@
     <string name="login_logs_exported">Log diekspor</string>
     <string name="login_pairing_code">KODE PENYAMBUNGAN</string>
     <string name="login_tagline">Klien GeForce NOW native untuk Android</string>
-    <string name="login_token_body">Tempel access token NVIDIA atau JSON respons token. OpenNOW memverifikasi access token sebelum menyimpan akun.</string>
+    <string name="login_token_body">Tempel access token NVIDIA atau JSON respons token. UnlimitNOW memverifikasi access token sebelum menyimpan akun.</string>
     <string name="login_token_title">Masuk dengan token</string>
     <string name="login_token_warning">Hanya pakai kredensial untuk akun yang Anda kendalikan.</string>
     <string name="login_tools_body">Pakai token untuk masuk tanpa browser, atau ekspor diagnostik sebelum masuk.</string>
@@ -1003,8 +1003,8 @@
     <string name="settings_developer_label">Pengembang</string>
     <string name="settings_no_storage_addon">Tidak ada add-on penyimpanan persisten yang aktif untuk akun ini.</string>
     <string name="settings_release_notes">Catatan rilis</string>
-    <string name="settings_reset_body">Akun, pengaturan, cache game, status tutorial, dan file lokal aplikasi akan dihapus. OpenNOW akan dibuka ulang seperti instalasi baru.</string>
-    <string name="settings_reset_explainer">Reset tutorial hanya membuat panduan stream muncul lagi. Reset pengaturan bersifat destruktif: menghapus data lokal aplikasi dan membuka ulang OpenNOW.</string>
+    <string name="settings_reset_body">Akun, pengaturan, cache game, status tutorial, dan file lokal aplikasi akan dihapus. UnlimitNOW akan dibuka ulang seperti instalasi baru.</string>
+    <string name="settings_reset_explainer">Reset tutorial hanya membuat panduan stream muncul lagi. Reset pengaturan bersifat destruktif: menghapus data lokal aplikasi dan membuka ulang UnlimitNOW.</string>
     <string name="settings_reset_title">Reset pengaturan dan data aplikasi?</string>
     <string name="settings_select_provider">Pilih provider GeForce NOW untuk akun baru.</string>
     <string name="settings_storage_usage">Penggunaan penyimpanan</string>
@@ -1014,7 +1014,7 @@
     <string name="stream_diag_confirm_body">Ini mengirim ringkasan perubahan profil dan kemungkinan penyebab ke PrintedWaste dan maintainer OpenNOW agar bisa diselidiki.</string>
     <string name="stream_diag_confirm_title">Kirim diagnostik stream?</string>
     <string name="stream_diag_send">Kirim diagnostik</string>
-    <string name="stream_no_local_stream">OpenNOW tidak punya stream lokal yang terpasang sekarang.</string>
+    <string name="stream_no_local_stream">UnlimitNOW tidak punya stream lokal yang terpasang sekarang.</string>
     <string name="stream_profile_changed_title">Profil stream berubah</string>
     <string name="stream_profile_changed_why">Kenapa terjadi</string>
     <string name="stream_profile_sending">Mengirim laporan dan diagnostik tersensor…</string>
@@ -1024,7 +1024,7 @@
     <string name="stream_text_placeholder">Ketik atau edit teks stream</string>
     <string name="toast_cache_already_clear">Cache game sudah bersih</string>
     <string name="toast_cache_cleared">Cache game dihapus</string>
-    <string name="toast_clearing_app_data">Menghapus data aplikasi dan membuka ulang OpenNOW</string>
+    <string name="toast_clearing_app_data">Menghapus data aplikasi dan membuka ulang UnlimitNOW</string>
     <string name="toast_signed_in_from_phone">Berhasil masuk aman dari ponsel</string>
     <string name="toast_store_disconnected">Store terputus</string>
     <string name="toast_tutorial_reset">Tutorial akan muncul di stream berikutnya</string>
@@ -1145,8 +1145,8 @@
     <string name="touch_preset_delete">Hapus</string>
     <string name="touch_preset_import">Impor</string>
     <string name="touch_preset_code">Preset YAML</string>
-    <string name="touch_preset_code_hint">Salin YAML ini ke berkas .yaml atau bagikan sebagai teks. Nilai yang didukung bisa diedit sebelum diimpor. Kode preset JSON OpenNOW lama tetap didukung.</string>
-    <string name="touch_preset_invalid">Kode preset sentuh OpenNOW ini tidak didukung.</string>
+    <string name="touch_preset_code_hint">Salin YAML ini ke berkas .yaml atau bagikan sebagai teks. Nilai yang didukung bisa diedit sebelum diimpor. Kode preset JSON UnlimitNOW lama tetap didukung.</string>
+    <string name="touch_preset_invalid">Kode preset sentuh UnlimitNOW ini tidak didukung.</string>
     <string name="touch_preset_applied">Diterapkan ke kontrol saat ini.</string>
     <string name="touch_preset_saved">Preset disimpan.</string>
     <string name="touch_preset_deleted">Preset dihapus.</string>
@@ -1312,10 +1312,10 @@
     <string name="setup_gfn_action_acknowledge">Mengerti</string>
     <string name="setup_gfn_title">Tentang GeForce NOW</string>
     <string name="setup_gfn_subtitle">Siapa yang mengelola layanan di balik aplikasi ini</string>
-    <string name="setup_gfn_boundaries_title">OpenNOW dan NVIDIA</string>
-    <string name="setup_gfn_client_point">OpenNOW adalah aplikasi independen untuk katalog dan stream GeForce NOW. Kami tidak berafiliasi dengan atau didukung NVIDIA.</string>
+    <string name="setup_gfn_boundaries_title">UnlimitNOW dan NVIDIA</string>
+    <string name="setup_gfn_client_point">UnlimitNOW adalah aplikasi independen untuk katalog dan stream GeForce NOW. Kami tidak berafiliasi dengan atau didukung NVIDIA.</string>
     <string name="setup_gfn_servers_point">NVIDIA atau mitra regional GeForce NOW Alliance mengelola server dan menentukan game yang tersedia.</string>
-    <string name="setup_gfn_queues_point">Mereka mengatur antrean, waktu tunggu, kapasitas, sesi, dan manfaat keanggotaan. OpenNOW tidak bisa menambah server atau game, mempersingkat atau melewati antrean, maupun mengubah batas tersebut.</string>
+    <string name="setup_gfn_queues_point">Mereka mengatur antrean, waktu tunggu, kapasitas, sesi, dan manfaat keanggotaan. UnlimitNOW tidak bisa menambah server atau game, mempersingkat atau melewati antrean, maupun mengubah batas tersebut.</string>
     <string name="setup_gfn_membership_check_title">Pemeriksaan keanggotaan GFN</string>
     <string name="setup_gfn_checking_title">Memeriksa akun…</string>
     <string name="setup_gfn_checking_body">Akun NVIDIA atau penyedia saja tidak cukup. Aktifkan setidaknya keanggotaan GFN Gratis untuk bermain.</string>
@@ -1330,7 +1330,7 @@
     <string name="setup_gfn_action_membership">Pilih keanggotaan</string>
     <string name="setup_gfn_action_recheck">Periksa lagi</string>
     <string name="launch_no_gfn_plan_title">GeForce NOW menolak peluncuran</string>
-    <string name="launch_no_gfn_plan_body">Keanggotaan akun yang masuk tidak bisa diverifikasi. Jika paket Gratis aktif, pastikan akun NVIDIA yang sama, lalu keluar dari OpenNOW dan masuk lagi.</string>
+    <string name="launch_no_gfn_plan_body">Keanggotaan akun yang masuk tidak bisa diverifikasi. Jika paket Gratis aktif, pastikan akun NVIDIA yang sama, lalu keluar dari UnlimitNOW dan masuk lagi.</string>
     <string name="launch_no_gfn_plan_action">Buka keanggotaan</string>
     <string name="settings_static_outlines">Garis tepi statis</string>
     <string name="settings_static_outlines_desc">Tambahkan garis tipis pada gambar game, bilah atas, dan navigasi horizontal. Matikan untuk efek kaca lebih ringan tanpa menonaktifkan tepi animasi.</string>
@@ -1348,7 +1348,7 @@
     <string name="bug_report_inbox_back_to_list">Kembali ke laporan</string>
     <string name="bug_report_inbox_expand">Buka laporan</string>
     <string name="bug_report_inbox_collapse">Tutup laporan</string>
-    <string name="bug_report_inbox_version">OpenNOW %1$s (%2$s)</string>
+    <string name="bug_report_inbox_version">UnlimitNOW %1$s (%2$s)</string>
     <string name="bug_report_inbox_attachments">Lampiran</string>
     <string name="bug_report_inbox_original_report">Laporan asli</string>
     <string name="bug_report_inbox_conversation">Percakapan</string>

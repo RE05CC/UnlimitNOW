@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenNOW</string>
-    <string name="status_starting_opennow">Запуск OpenNOW</string>
+    <string name="app_name">UnlimitNOW</string>
+    <string name="status_starting_opennow">Запуск UnlimitNOW</string>
     <string name="login_with_provider">Войти через %1$s</string>
     <string name="login_tv_start">Войти на другом устройстве через %1$s</string>
     <string name="login_tv_title">Используйте этот код для входа</string>
@@ -101,8 +101,8 @@
     <string name="stream_panel_direct_click">Прямое касание</string>
     <string name="stream_panel_touch_controller">Сенсорный контроллер</string>
     <string name="stream_touch_builtin_title">Обнаружено встроенное сенсорное управление</string>
-    <string name="stream_touch_builtin_available">Эта игра поддерживает встроенное сенсорное управление. При желании можно включить сенсорный контроллер OpenNOW ниже.</string>
-    <string name="stream_touch_builtin_overridden">Эта игра поддерживает встроенное сенсорное управление. В этой сессии включён сенсорный контроллер OpenNOW.</string>
+    <string name="stream_touch_builtin_available">Эта игра поддерживает встроенное сенсорное управление. При желании можно включить сенсорный контроллер UnlimitNOW ниже.</string>
+    <string name="stream_touch_builtin_overridden">Эта игра поддерживает встроенное сенсорное управление. В этой сессии включён сенсорный контроллер UnlimitNOW.</string>
     <string name="stream_touch_builtin_active">Встроенное управление активно</string>
     <string name="stream_panel_joysticks">Джойстики</string>
     <string name="stream_panel_joystick_fixed">Фиксированные</string>
@@ -240,7 +240,7 @@
     <string name="settings_color">Цвет</string>
     <string name="settings_av1_ten_bit_badge">Только H.264/H.265</string>
     <string name="settings_av1_ten_bit_hint">AV1 использует 8-битный цвет. Для 10 бит выберите H.265; HDR доступен только в совместимых режимах Android TV.</string>
-    <string name="settings_av1_ten_bit_downgraded">AV1 в OpenNOW использует 8-битный цвет. Выполнен переход на 8 бит и HDR отключён. Для 10 бит выберите H.265 или H.264.</string>
+    <string name="settings_av1_ten_bit_downgraded">AV1 в UnlimitNOW использует 8-битный цвет. Выполнен переход на 8 бит и HDR отключён. Для 10 бит выберите H.265 или H.264.</string>
     <string name="settings_hdr">HDR (Performance &amp; Ultimate)</string>
     <string name="settings_hdr_android_handheld_hint">HDR-трансляция недоступна на портативных устройствах Android. 10-битный SDR остаётся доступен с H.265.</string>
     <string name="settings_hdr_android_tv_compatibility_hint">Для HDR на Android TV требуется H.265 при 60 FPS или ниже и разрешение до 3840 × 2160.</string>
@@ -264,7 +264,7 @@
     <string name="settings_cloud_gsync_desc">Просит облачную сессию использовать переменную частоту обновления, если это поддерживают устройство, экран, тариф и сессия GFN.</string>
     <string name="settings_microphone">Микрофон</string>
     <string name="settings_microphone_desc">Передаёт стандартный микрофон Android в удалённую игру. Его можно отключить в управлении трансляцией.</string>
-    <string name="settings_microphone_permission_denied">Разрешение на микрофон не предоставлено. OpenNOW оставит трансляцию микрофона выключенной.</string>
+    <string name="settings_microphone_permission_denied">Разрешение на микрофон не предоставлено. UnlimitNOW оставит трансляцию микрофона выключенной.</string>
     <string name="settings_dynamic_color">Использовать системные цвета</string>
     <string name="settings_accent">Акцент</string>
     <string name="settings_launch_page">Начальная страница</string>
@@ -281,7 +281,7 @@
     <string name="settings_catalog_background_image_custom">Своё изображение</string>
     <string name="settings_catalog_background_built_in">Встроенный фон</string>
     <string name="catalog_background_colorful_abstract">Цветная абстракция (по умолчанию)</string>
-    <string name="catalog_background_original">Оригинальный OpenNOW</string>
+    <string name="catalog_background_original">Оригинальный UnlimitNOW</string>
     <string name="catalog_background_absolute_cinema">Absolute Cinema</string>
     <string name="action_choose_image">Выбрать изображение</string>
     <string name="action_use_default">Использовать по умолчанию</string>
@@ -305,12 +305,12 @@
     <string name="action_mute_music">Отключить музыку</string>
     <string name="settings_stretch_stream_to_fit">Растянуть трансляцию на весь экран</string>
     <string name="settings_session_counter">Умный таймер сессии</string>
-    <string name="settings_thanks_body">Спасибо всем, кто помогает делать OpenNOW лучше.</string>
+    <string name="settings_thanks_body">Спасибо всем, кто помогает делать UnlimitNOW лучше.</string>
     <string name="settings_thanks_darkevilpt">DarkevilPT</string>
     <string name="settings_thanks_darkevilpt_note">Поддержка сообщества</string>
     <string name="settings_donate">Поддержать</string>
     <string name="settings_donate_link_copied">Ссылка для поддержки скопирована</string>
-    <string name="accent_opennow">OpenNOW</string>
+    <string name="accent_opennow">UnlimitNOW</string>
     <string name="accent_pixel">Синий Pixel</string>
     <string name="accent_hot_pink">Ярко-розовый</string>
     <string name="accent_lime">Лаймовый</string>
@@ -383,8 +383,8 @@
     <string name="stream_controller_hidden">Экранный контроллер скрыт, так как подключён физический контроллер.</string>
     <string name="common_dont_show_again">Больше не показывать</string>
     <string name="tv_pair_starting">Запуск сопряжения с телефоном…</string>
-    <string name="tv_pair_start">Сопряжение с приложением OpenNOW на телефоне</string>
-    <string name="tv_pair_instructions">Сначала установите и откройте OpenNOW на телефоне Android. Подключите телефон и телевизор к одной сети Wi‑Fi, затем отсканируйте этот QR-код камерой телефона. Ссылка действует пять минут.</string>
+    <string name="tv_pair_start">Сопряжение с приложением UnlimitNOW на телефоне</string>
+    <string name="tv_pair_instructions">Сначала установите и откройте UnlimitNOW на телефоне Android. Подключите телефон и телевизор к одной сети Wi‑Fi, затем отсканируйте этот QR-код камерой телефона. Ссылка действует пять минут.</string>
     <string name="tv_pair_settings_title">Сопряжение с ТВ</string>
     <string name="tv_pair_phone_title">Сопряжение с телевизором</string>
     <string name="tv_pair_phone_instructions">Телефон и телевизор должны быть в одной сети Wi‑Fi. Отсканируйте здесь QR-код телевизора или найдите телевизор и введите его 4-значный код.</string>
@@ -420,7 +420,7 @@
     <string name="settings_category_developer">Параметры разработчика</string>
     <string name="settings_category_developer_summary">Сброс сценариев, проверка среды выполнения и пересборка локального состояния</string>
     <string name="dev_notice_title">Для разработки и поддержки</string>
-    <string name="dev_notice_body">Эти действия сбрасывают только собственное локальное состояние OpenNOW и показывают сведения, которые уже есть в диагностическом экспорте. Разрушительные действия требуют подтверждения. Эту страницу можно снова скрыть внизу списка.</string>
+    <string name="dev_notice_body">Эти действия сбрасывают только собственное локальное состояние UnlimitNOW и показывают сведения, которые уже есть в диагностическом экспорте. Разрушительные действия требуют подтверждения. Эту страницу можно снова скрыть внизу списка.</string>
     <string name="dev_section_flows">Сценарии и запросы</string>
     <string name="dev_section_catalog">Каталог и магазины</string>
     <string name="dev_section_stream">Трансляция</string>
@@ -475,10 +475,10 @@
     <string name="dev_check_update_desc">Немедленно запускает проверку обновлений</string>
     <string name="dev_sign_out_all">Выйти из всех аккаунтов</string>
     <string name="dev_sign_out_all_desc">Сохранено: %1$d</string>
-    <string name="dev_sign_out_all_confirm">Все сохранённые аккаунты будут удалены с этого устройства, и OpenNOW вернётся к экрану входа.</string>
+    <string name="dev_sign_out_all_confirm">Все сохранённые аккаунты будут удалены с этого устройства, и UnlimitNOW вернётся к экрану входа.</string>
     <string name="dev_wipe_app_data">Стереть данные приложения и перезапустить</string>
-    <string name="dev_wipe_app_data_desc">Возвращает OpenNOW к состоянию новой установки</string>
-    <string name="dev_wipe_app_data_confirm">Аккаунты, настройки, кэшированные игры и локальные файлы будут удалены, а OpenNOW перезапустится как новая установка. Это действие нельзя отменить.</string>
+    <string name="dev_wipe_app_data_desc">Возвращает UnlimitNOW к состоянию новой установки</string>
+    <string name="dev_wipe_app_data_confirm">Аккаунты, настройки, кэшированные игры и локальные файлы будут удалены, а UnlimitNOW перезапустится как новая установка. Это действие нельзя отменить.</string>
     <string name="dev_lock">Скрыть параметры разработчика</string>
     <string name="dev_lock_desc">Коснитесь номера сборки в разделе «О приложении» десять раз, чтобы вернуть их</string>
     <string name="dev_env_build">Сборка</string>
@@ -553,9 +553,9 @@
     <string name="settings_local_apps">Добавить свои приложения</string>
     <string name="settings_local_apps_desc">Показывает полку в Библиотеке, где можно добавлять, запускать и удалять установленные приложения и игры Android.</string>
     <string name="settings_default_launcher">Сделать лаунчером по умолчанию</string>
-    <string name="settings_default_launcher_desc">Открывает выбор лаунчера в Android, чтобы OpenNOW мог стать главным экраном. Это можно изменить снова в настройках Android.</string>
+    <string name="settings_default_launcher_desc">Открывает выбор лаунчера в Android, чтобы UnlimitNOW мог стать главным экраном. Это можно изменить снова в настройках Android.</string>
     <string name="settings_default_launcher_action">Выбрать лаунчер</string>
-    <string name="settings_default_launcher_selected">OpenNOW используется по умолчанию</string>
+    <string name="settings_default_launcher_selected">UnlimitNOW используется по умолчанию</string>
     <string name="settings_default_launcher_manage">Управлять</string>
     <string name="library_local_apps">Мои приложения</string>
     <string name="library_add_local_app">Добавить приложение</string>
@@ -654,7 +654,7 @@
     <string name="setup_streaming_custom_desc">Выберите ниже разрешение, частоту кадров и битрейт</string>
     <string name="setup_streaming_membership">Подписка %1$s</string>
     <string name="setup_streaming_membership_ceiling">Ваш тариф транслирует до %1$s при %2$d FPS. Более высокие варианты перечислены с уровнем, который их открывает.</string>
-    <string name="setup_streaming_membership_upgrade">Повышение подписки GeForce NOW поднимает этот предел — OpenNOW его не ограничивает.</string>
+    <string name="setup_streaming_membership_upgrade">Повышение подписки GeForce NOW поднимает этот предел — UnlimitNOW его не ограничивает.</string>
     <string name="setup_play_title">Во время игры</string>
     <string name="setup_play_subtitle">Выберите, как ощущается трансляция.</string>
     <string name="setup_play_preview">Предпросмотр</string>
@@ -696,7 +696,7 @@
     <string name="settings_run_setup_again_desc">Пересмотрите оформление, качество трансляции, управление в игре, строку состояния и отчёты об ошибках</string>
     <string name="membership_gate_title">Требуется %1$s</string>
     <string name="membership_gate_body">GeForce NOW указывает %1$s только как %2$s, а этот аккаунт использует %3$s. Скорее всего, сессия будет отклонена или понижена до более низкого профиля.</string>
-    <string name="membership_gate_hint">Право доступа определяет GeForce NOW, а не OpenNOW, и каталог иногда устаревает — так что попробовать всё же можно.</string>
+    <string name="membership_gate_hint">Право доступа определяет GeForce NOW, а не UnlimitNOW, и каталог иногда устаревает — так что попробовать всё же можно.</string>
     <string name="membership_gate_continue">Всё равно попробовать</string>
     <string name="action_copy_error">Копировать ошибку</string>
     <string name="action_disconnect">Отключить</string>
@@ -725,9 +725,9 @@
     <string name="bug_report_description_label">Что произошло?</string>
     <string name="bug_report_description_placeholder">Что вы делали, что пошло не так и можете ли вы это повторить?</string>
     <string name="bug_report_english_required">Требуется английский язык</string>
-    <string name="bug_report_english_required_body">Перед отправкой отчёта переключите OpenNOW или язык устройства на английский.</string>
+    <string name="bug_report_english_required_body">Перед отправкой отчёта переключите UnlimitNOW или язык устройства на английский.</string>
     <string name="bug_report_inline_subtitle">Опишите проблему, не выходя из игры.</string>
-    <string name="bug_report_known_issue_override">Я понимаю, что OpenNOW нашёл вероятную причину. Отправить всё равно; я могу потерять доступ к отправке отчётов в будущем.</string>
+    <string name="bug_report_known_issue_override">Я понимаю, что UnlimitNOW нашёл вероятную причину. Отправить всё равно; я могу потерять доступ к отправке отчётов в будущем.</string>
     <string name="bug_report_matched_suggestions">ПОДХОДЯЩИЕ РЕКОМЕНДАЦИИ</string>
     <string name="bug_report_no_suggestions">Для этой проверки не предлагаются посторонние решения.</string>
     <string name="bug_report_preflight_subtitle">Проверки в реальном времени с этого устройства и этой сессии</string>
@@ -745,7 +745,7 @@
     <string name="bug_report_upload_action">Отправить отчёт</string>
     <string name="bug_report_upload_confirm_title">Отправить отчёт об ошибке?</string>
     <string name="bug_report_uploading">Отправка отчёта…</string>
-    <string name="bug_report_use_english">Использовать английский в OpenNOW</string>
+    <string name="bug_report_use_english">Использовать английский в UnlimitNOW</string>
     <string name="catalog_checking_queues">Проверка очередей и задержки PrintedWaste</string>
     <string name="catalog_description">Описание</string>
     <string name="catalog_filters">Фильтры</string>
@@ -755,7 +755,7 @@
     <string name="common_details">Подробности</string>
     <string name="diagnostics_clipboard_body">Устройство, тип аккаунта, профиль трансляции, текущее состояние и временная ссылка скопированы в буфер обмена.</string>
     <string name="diagnostics_copied_title">Диагностика скопирована</string>
-    <string name="diagnostics_create_body">OpenNOW удалит токены, идентификаторы аккаунтов, адреса эл. почты, идентификаторы сессий и сетевые адреса перед отправкой.</string>
+    <string name="diagnostics_create_body">UnlimitNOW удалит токены, идентификаторы аккаунтов, адреса эл. почты, идентификаторы сессий и сетевые адреса перед отправкой.</string>
     <string name="diagnostics_create_caveat">Случайная ссылка не публикуется, но не шифруется, а сервис удаляет загрузки в течение 24 часов.</string>
     <string name="diagnostics_create_title">Создать временную диагностическую ссылку?</string>
     <string name="diagnostics_preparing_body">Удаление конфиденциальных значений и создание временной ссылки…</string>
@@ -773,7 +773,7 @@
     <string name="login_logs_exported">Журналы экспортированы</string>
     <string name="login_pairing_code">КОД СОПРЯЖЕНИЯ</string>
     <string name="login_tagline">Нативный клиент GeForce NOW для Android</string>
-    <string name="login_token_body">Вставьте токен доступа NVIDIA или JSON-ответ с токеном. OpenNOW проверяет токен доступа перед сохранением аккаунта.</string>
+    <string name="login_token_body">Вставьте токен доступа NVIDIA или JSON-ответ с токеном. UnlimitNOW проверяет токен доступа перед сохранением аккаунта.</string>
     <string name="login_token_title">Вход по токену</string>
     <string name="login_token_warning">Используйте только учётные данные аккаунта, которым вы владеете.</string>
     <string name="login_tools_body">Войдите по токену без браузера или экспортируйте диагностику перед входом.</string>
@@ -802,8 +802,8 @@
     <string name="settings_developer_label">Разработчик</string>
     <string name="settings_no_storage_addon">Для этого аккаунта не активировано дополнение постоянного хранилища.</string>
     <string name="settings_release_notes">Что нового</string>
-    <string name="settings_reset_body">Аккаунты, настройки, кэшированные игры, состояние обучения и локальные файлы приложения будут удалены. OpenNOW перезапустится как новая установка.</string>
-    <string name="settings_reset_explainer">«Сбросить обучение» лишь вернёт руководство по трансляции. «Сбросить настройки» — разрушительное действие: оно стирает локальные данные приложения и перезапускает OpenNOW.</string>
+    <string name="settings_reset_body">Аккаунты, настройки, кэшированные игры, состояние обучения и локальные файлы приложения будут удалены. UnlimitNOW перезапустится как новая установка.</string>
+    <string name="settings_reset_explainer">«Сбросить обучение» лишь вернёт руководство по трансляции. «Сбросить настройки» — разрушительное действие: оно стирает локальные данные приложения и перезапускает UnlimitNOW.</string>
     <string name="settings_reset_title">Сбросить настройки и данные приложения?</string>
     <string name="settings_select_provider">Выберите поставщика GeForce NOW для нового аккаунта.</string>
     <string name="settings_storage_usage">Использование хранилища</string>
@@ -813,7 +813,7 @@
     <string name="stream_diag_confirm_body">Это отправит сводку об изменении профиля и вероятную причину сопровождающим PrintedWaste и OpenNOW, чтобы они могли разобраться.</string>
     <string name="stream_diag_confirm_title">Отправить диагностику трансляции?</string>
     <string name="stream_diag_send">Отправить диагностику</string>
-    <string name="stream_no_local_stream">Сейчас к OpenNOW не подключена локальная трансляция.</string>
+    <string name="stream_no_local_stream">Сейчас к UnlimitNOW не подключена локальная трансляция.</string>
     <string name="stream_profile_changed_title">Профиль трансляции изменился</string>
     <string name="stream_profile_changed_why">Почему это произошло</string>
     <string name="stream_profile_sending">Отправка отчёта и очищенной диагностики…</string>
@@ -823,7 +823,7 @@
     <string name="stream_text_placeholder">Введите или измените текст трансляции</string>
     <string name="toast_cache_already_clear">Кэш игр уже был пуст</string>
     <string name="toast_cache_cleared">Кэш игр очищен</string>
-    <string name="toast_clearing_app_data">Очистка данных приложения и перезапуск OpenNOW</string>
+    <string name="toast_clearing_app_data">Очистка данных приложения и перезапуск UnlimitNOW</string>
     <string name="toast_signed_in_from_phone">Безопасный вход с телефона выполнен</string>
     <string name="toast_store_disconnected">Магазин отключён</string>
     <string name="toast_tutorial_reset">Обучение появится при следующей трансляции</string>
@@ -837,7 +837,7 @@
     </plurals>
 
     <!-- Additional Android features -->
-    <string name="action_close_opennow">Закрыть OpenNOW</string>
+    <string name="action_close_opennow">Закрыть UnlimitNOW</string>
     <string name="settings_show_controller_prompt_again">Снова показать запрос о контроллере</string>
     <string name="settings_show_controller_prompt_again_desc">Снова показывает запрос о сенсорном управлении при следующей трансляции. Ввод с контроллера не меняется.</string>
     <string name="store_remove_from_continue_playing">Удалить %1$s из раздела «Продолжить игру»</string>
@@ -878,7 +878,7 @@
     <string name="settings_multi_controller">Несколько контроллеров</string>
     <string name="settings_multi_controller_description">Запрашивает у GeForce NOW четыре отдельных слота контроллеров. После изменения начните новый сеанс.</string>
     <string name="stream_touch_controller_requires_new_session">Этот сеанс использует нативное сенсорное управление. Для экранного контроллера отключите его и начните новый сеанс.</string>
-    <string name="settings_native_touch_mode_desc">Нативное сенсорное управление отправляет касания прямо в игру. Для экранного контроллера OpenNOW отключите его перед началом сеанса.</string>
+    <string name="settings_native_touch_mode_desc">Нативное сенсорное управление отправляет касания прямо в игру. Для экранного контроллера UnlimitNOW отключите его перед началом сеанса.</string>
     <string name="settings_browser_client_mode">Режим веб-клиента</string>
     <string name="settings_browser_client_mode_desc">Использует браузерную идентификацию GeForce NOW для новых сеансов NVIDIA. Пробует веб-платформу для игр вроде Fortnite «Сражение с Бурей». Нативное сенсорное управление недоступно; используйте экранный контроллер или клавиатуру и мышь. GeForce NOW может отклонить некоторые настройки трансляции.</string>
     <string name="stream_joysticks_aim_zone_scale">Масштаб области прицеливания</string>
@@ -918,12 +918,12 @@
     <string name="settings_dynamic_minimum_bitrate">Запрашиваемый минимальный битрейт</string>
     <string name="settings_dynamic_minimum_bitrate_desc">Низкие значения допускают большее снижение битрейта при перегрузке; высокие сохраняют детали, но могут усилить рывки. Выбранный битрейт остаётся максимумом. Сервер может выбрать собственное значение.</string>
     <string name="settings_hdr_ten_bit_badge">Недоступно с HDR</string>
-    <string name="settings_hdr_ten_bit_warning">Серверы GFN не обрабатывают 10-битный цвет при включённом HDR. OpenNOW принудительно использует 8 бит 4:2:0 в сеансах HDR.</string>
+    <string name="settings_hdr_ten_bit_warning">Серверы GFN не обрабатывают 10-битный цвет при включённом HDR. UnlimitNOW принудительно использует 8 бит 4:2:0 в сеансах HDR.</string>
     <string name="settings_advanced_controller_customization">Расширенная настройка контроллера</string>
     <string name="settings_advanced_controller_customization_desc">Показывает настройки назначения кнопок, видимости, гироскопа, размера, непрозрачности и расположения.</string>
     <string name="settings_battery_optimization_title">Оптимизация батареи</string>
     <string name="battery_queue_prompt_title">Разрешить трансляцию в фоне?</string>
-    <string name="battery_queue_prompt_body">Оптимизация батареи может прервать %1$s во время ожидания или трансляции. Разрешить OpenNOW работать без ограничений батареи перед продолжением?</string>
+    <string name="battery_queue_prompt_body">Оптимизация батареи может прервать %1$s во время ожидания или трансляции. Разрешить UnlimitNOW работать без ограничений батареи перед продолжением?</string>
     <string name="battery_queue_prompt_continue">Нет, продолжить</string>
     <string name="launch_recovery_title">Не удалось начать сеанс</string>
     <string name="launch_recovery_lower_settings_body">GFN отклонил этот профиль до начала игры. Можно повторить один раз с 1080p, 60 FPS, H.264, 8-битным SDR и отключёнными экспериментальными функциями транспорта.</string>
@@ -1116,8 +1116,8 @@
     <string name="touch_preset_delete">Удалить</string>
     <string name="touch_preset_import">Импортировать</string>
     <string name="touch_preset_code">Профиль YAML</string>
-    <string name="touch_preset_code_hint">Скопируйте YAML в файл .yaml или отправьте текстом. Поддерживаемые значения можно изменить перед импортом. Старые JSON-коды OpenNOW по-прежнему поддерживаются.</string>
-    <string name="touch_preset_invalid">Этот код сенсорного профиля OpenNOW не поддерживается.</string>
+    <string name="touch_preset_code_hint">Скопируйте YAML в файл .yaml или отправьте текстом. Поддерживаемые значения можно изменить перед импортом. Старые JSON-коды UnlimitNOW по-прежнему поддерживаются.</string>
+    <string name="touch_preset_invalid">Этот код сенсорного профиля UnlimitNOW не поддерживается.</string>
     <string name="touch_preset_applied">Применено к текущему управлению.</string>
     <string name="touch_preset_saved">Профиль сохранён.</string>
     <string name="touch_preset_deleted">Профиль удалён.</string>
@@ -1283,10 +1283,10 @@
     <string name="setup_gfn_action_acknowledge">Понятно</string>
     <string name="setup_gfn_title">О GeForce NOW</string>
     <string name="setup_gfn_subtitle">Кто управляет сервисом этого приложения</string>
-    <string name="setup_gfn_boundaries_title">OpenNOW и NVIDIA</string>
-    <string name="setup_gfn_client_point">OpenNOW — независимое приложение для каталога и трансляций GeForce NOW. Мы не связаны с NVIDIA и не одобрены NVIDIA.</string>
+    <string name="setup_gfn_boundaries_title">UnlimitNOW и NVIDIA</string>
+    <string name="setup_gfn_client_point">UnlimitNOW — независимое приложение для каталога и трансляций GeForce NOW. Мы не связаны с NVIDIA и не одобрены NVIDIA.</string>
     <string name="setup_gfn_servers_point">NVIDIA или региональный партнёр GeForce NOW Alliance управляет серверами и определяет доступные игры.</string>
-    <string name="setup_gfn_queues_point">Они управляют очередями, ожиданием, мощностями, сеансами и преимуществами подписок. OpenNOW не может добавлять серверы или игры, сокращать или обходить очереди и менять эти ограничения.</string>
+    <string name="setup_gfn_queues_point">Они управляют очередями, ожиданием, мощностями, сеансами и преимуществами подписок. UnlimitNOW не может добавлять серверы или игры, сокращать или обходить очереди и менять эти ограничения.</string>
     <string name="setup_gfn_membership_check_title">Проверка подписки GFN</string>
     <string name="setup_gfn_checking_title">Проверка аккаунта…</string>
     <string name="setup_gfn_checking_body">Одного аккаунта NVIDIA или провайдера недостаточно. Активируйте хотя бы бесплатную подписку GFN.</string>
@@ -1301,7 +1301,7 @@
     <string name="setup_gfn_action_membership">Выбрать подписку</string>
     <string name="setup_gfn_action_recheck">Проверить снова</string>
     <string name="launch_no_gfn_plan_title">GeForce NOW отклонил запуск</string>
-    <string name="launch_no_gfn_plan_body">Подписка аккаунта не подтверждена. Если бесплатный тариф активен, проверьте, что используете тот же аккаунт NVIDIA, затем выйдите из OpenNOW и войдите снова.</string>
+    <string name="launch_no_gfn_plan_body">Подписка аккаунта не подтверждена. Если бесплатный тариф активен, проверьте, что используете тот же аккаунт NVIDIA, затем выйдите из UnlimitNOW и войдите снова.</string>
     <string name="launch_no_gfn_plan_action">Открыть подписки</string>
     <string name="settings_static_outlines">Статичные контуры</string>
     <string name="settings_static_outlines_desc">Добавляет тонкие контуры изображениям игр, верхней панели и горизонтальной навигации. Отключите для более лёгкого стекла без отключения анимированных границ.</string>
@@ -1319,7 +1319,7 @@
     <string name="bug_report_inbox_back_to_list">Назад к отчётам</string>
     <string name="bug_report_inbox_expand">Открыть отчёт</string>
     <string name="bug_report_inbox_collapse">Закрыть отчёт</string>
-    <string name="bug_report_inbox_version">OpenNOW %1$s (%2$s)</string>
+    <string name="bug_report_inbox_version">UnlimitNOW %1$s (%2$s)</string>
     <string name="bug_report_inbox_attachments">Вложения</string>
     <string name="bug_report_inbox_original_report">Исходный отчёт</string>
     <string name="bug_report_inbox_conversation">Обсуждение</string>

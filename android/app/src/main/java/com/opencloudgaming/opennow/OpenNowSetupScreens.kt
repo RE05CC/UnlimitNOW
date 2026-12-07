@@ -1929,10 +1929,6 @@ private fun SetupFeedbackStep(settings: AppSettings, onSettingsChange: (AppSetti
         ) {
             onSettingsChange(settings.copy(showSessionReportAfterStream = it))
         }
-        DiscordCommunityLink(
-            summary = stringResource(R.string.discord_community_bug_report_summary),
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
     }
 }
 

@@ -116,7 +116,7 @@ internal fun SettingsBackupPanel(viewModel: OpenNowViewModel) {
         SettingsActionButton(label = stringResource(R.string.settings_backup_create),
             onClick = {
                 exportSnapshot = viewModel.state.value.settings
-                saveLauncher.launch("OpenNOW-settings.json")
+                saveLauncher.launch("UnlimitNOW-settings.json")
             },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),

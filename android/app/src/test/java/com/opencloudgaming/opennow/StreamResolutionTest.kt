@@ -240,7 +240,7 @@ class StreamResolutionTest {
         )
         assertFalse(status?.let(::activeStreamModeDisplayChanges).orEmpty().any { it.label == "Resolution" })
         assertEquals(
-            "WebRTC could not negotiate the requested AV1 codec for this connection, so OpenNOW retried the local video transport with H264.",
+            "WebRTC could not negotiate the requested AV1 codec for this connection, so UnlimitNOW retried the local video transport with H264.",
             status?.let { activeStreamModeCauseAssessment(it, reason).summary },
         )
         val diagnostics = status?.diagnosticSummary(reason).orEmpty()

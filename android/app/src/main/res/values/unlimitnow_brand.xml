@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="unlimitnow_launcher" type="mipmap">@drawable/unlimitnow_launcher</item>
+    <color name="unlimitnow_icon_background">#FF101526</color>
+    <color name="unlimitnow_splash_background">#FF090B0D</color>
+</resources>

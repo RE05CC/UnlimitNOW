@@ -17,6 +17,8 @@ data class PhysicalInputSettings(
     val swapAB: Boolean = false,
     val swapXY: Boolean = false,
     val swapWASDAndArrows: Boolean = false,
+    // Device descriptor -> Android numbered button key code -> final host button mask.
+    val extraGamepadButtons: Map<String, Map<Int, Int>> = emptyMap(),
 ) {
     fun normalized(): PhysicalInputSettings = copy(
         stickDeadZone = if (stickDeadZone.isFinite()) stickDeadZone.coerceIn(0f, 0.4f) else 0.15f,
@@ -50,6 +52,14 @@ data class PhysicalInputSettings(
         GamepadButtonMapping.X -> if (swapXY) GamepadButtonMapping.Y else mask
         GamepadButtonMapping.Y -> if (swapXY) GamepadButtonMapping.X else mask
         else -> mask
+    }
+
+    internal fun mappedGamepadButton(descriptor: String?, keyCode: Int): Int? {
+        if (keyCode in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16) {
+            val mask = extraGamepadButtons[descriptor]?.get(keyCode) ?: return null
+            return mask.takeIf { it in GamepadButtonMapping.assignableMasks }
+        }
+        return GamepadButtonMapping.maskForKeyCode(keyCode, controllerActivation = true)?.let(::buttonMask)
     }
 
     internal fun keyboardKeyCode(keyCode: Int): Int {

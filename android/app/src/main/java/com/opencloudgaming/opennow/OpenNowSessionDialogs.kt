@@ -87,6 +87,7 @@ internal fun SessionReportDialog(
     report: SessionReport,
     onDismiss: (dontShowAgain: Boolean) -> Unit,
     onReportBug: (dontShowAgain: Boolean) -> Unit,
+    onViewPerformance: ((dontShowAgain: Boolean) -> Unit)? = null,
 ) {
     // Four tones for a 0-100 score was more colour than information, and AccentLime vs
     // AccentDefault is indistinguishable at the 0.12 alpha this fills with.
@@ -166,7 +167,14 @@ internal fun SessionReportDialog(
                 )
             }
         },
-        confirmButton = { Button(onClick = { onDismiss(dontShowAgain) }) { Text(stringResource(R.string.stream_panel_done)) } },
+        confirmButton = {
+            if (onViewPerformance != null) {
+                TextButton(onClick = { onViewPerformance(dontShowAgain) }) {
+                    Text(stringResource(R.string.performance_history))
+                }
+            }
+            Button(onClick = { onDismiss(dontShowAgain) }) { Text(stringResource(R.string.stream_panel_done)) }
+        },
     )
 }
 

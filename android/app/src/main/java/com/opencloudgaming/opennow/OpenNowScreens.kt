@@ -603,6 +603,7 @@ private fun OpenNowAppContent(
         }
     }
     var completedSessionBugReportOpen by rememberSaveable { mutableStateOf(false) }
+    var openedPerformanceId by rememberSaveable { mutableStateOf<String?>(null) }
     val updatePromptKey = state.androidUpdate.visibleNoticeKey(state.dismissedAndroidUpdateNoticeKey)
     // After sign-in, not before: the appearance step previews the user's own box art, and there is
     // no catalog to draw from until an account is attached.
@@ -611,7 +612,7 @@ private fun OpenNowAppContent(
         state.diagnosticShare.uploading ||
         state.diagnosticShare.pasteUrl != null
     val showCompletedSessionBugReport = completedSessionBugReportOpen && !diagnosticDialogVisible
-    val showSessionReport = state.sessionReport != null &&
+    val showSessionReport = (state.sessionReport != null || state.sessionPerformanceId != null || openedPerformanceId != null) &&
         state.settings.showSessionReportAfterStream &&
         !diagnosticDialogVisible &&
         !showCompletedSessionBugReport
@@ -642,7 +643,7 @@ private fun OpenNowAppContent(
 
     val messageCheckBlocked = streamActive || state.isAndroidUpdateCheckBlockedByStream()
     LaunchedEffect(lifecycleOwner, messageCheckBlocked) {
-        if (!messageCheckBlocked) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        if (BuildConfig.UPSTREAM_ANNOUNCEMENTS && !messageCheckBlocked) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 viewModel.checkAppMessage()
                 delay(APP_MESSAGE_CHECK_INTERVAL_MS)
@@ -869,9 +870,26 @@ private fun OpenNowAppContent(
                             onDismiss = viewModel::dismissGfnMembershipActivation,
                         )
                     }
-                    state.sessionReport?.takeIf { showSessionReport }?.let { report ->
+                    val performanceDetailId = openedPerformanceId
+                        ?: state.sessionPerformanceId.takeIf { showSessionReport && state.sessionReport == null }
+                    if (performanceDetailId != null) {
+                        PerformanceHistoryDialog(viewModel.performanceHistory, initialId = performanceDetailId, onClose = {
+                            openedPerformanceId = null
+                            viewModel.dismissSessionReport()
+                        })
+                    }
+                    state.sessionReport?.takeIf { showSessionReport && performanceDetailId == null }?.let { report ->
                         SessionReportDialog(
                             report = report,
+                            onViewPerformance = state.sessionPerformanceId?.let { id ->
+                                { dontShowAgain ->
+                                    openedPerformanceId = id
+                                    if (dontShowAgain) {
+                                        viewModel.updateSettings(state.settings.copy(showSessionReportAfterStream = false))
+                                    }
+                                    viewModel.dismissSessionReport()
+                                }
+                            },
                             onDismiss = { dontShowAgain ->
                                 if (dontShowAgain) {
                                     viewModel.updateSettings(

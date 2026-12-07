@@ -892,8 +892,18 @@ object NativeStreamInputRouter {
         if (event.action == KeyEvent.ACTION_UP && streamExitShortcut) {
             return systemBackHandler != null
         }
+        if (isStreamOverlayControllerBack(event.keyCode, controllerInputDevice, streamUiActive) && systemBackHandler != null) {
+            if (event.action == KeyEvent.ACTION_UP) dispatchLocalBack()
+            return true
+        }
         if (streamUiActive) return false
         val current = client ?: return false
+        if (ownsGameplayControllerKey(event.keyCode, event.scanCode, controllerInputDevice)) {
+            // Retain cloud ownership across input-channel reconnects. Otherwise B can fall
+            // through to MainActivity's local Back action, and button codes can become DPAD_CENTER.
+            current.dispatchKey(event)
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_ESCAPE &&
             (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)
         ) {
@@ -903,11 +913,16 @@ object NativeStreamInputRouter {
             current.dispatchKey(event)
             return true
         }
-        if (event.shouldConsumeAsStreamKeyboard()) {
-            return current.dispatchKey(event)
-        }
         return current.dispatchKey(event)
     }
+
+    internal fun isStreamOverlayControllerBack(keyCode: Int, controller: Boolean, overlayOpen: Boolean): Boolean =
+        controller && overlayOpen &&
+            (keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT || keyCode == KeyEvent.KEYCODE_BACK)
+
+    internal fun ownsGameplayControllerKey(keyCode: Int, scanCode: Int, controller: Boolean): Boolean =
+        shouldRouteKeyAsGamepad(controller, GamepadButtonMapping.resolveKeyCode(keyCode, scanCode, controller)) ||
+            shouldConsumeUnmappedGamepadButton(controller, keyCode)
 
     internal fun shouldTrackControllerStartHold(
         keyCode: Int,
@@ -1065,19 +1080,6 @@ object NativeStreamInputRouter {
         )
     }
 
-    private fun KeyEvent.shouldConsumeAsStreamKeyboard(): Boolean =
-        (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP) &&
-            !isControllerInputDevice() &&
-            !isAndroidSystemKey() &&
-            (isHardwareKeyboardSource() || keyCode.isTextEntryKeyCode())
-
-    private fun KeyEvent.isAndroidSystemKey(): Boolean =
-        keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
-            keyCode == KeyEvent.KEYCODE_VOLUME_MUTE ||
-            keyCode == KeyEvent.KEYCODE_POWER ||
-            keyCode == KeyEvent.KEYCODE_HOME
-
     private fun Int.isKeyboardLikeKeyCode(): Boolean =
         this == KeyEvent.KEYCODE_ENTER ||
             this == KeyEvent.KEYCODE_NUMPAD_ENTER ||
@@ -1104,37 +1106,6 @@ object NativeStreamInputRouter {
             this == KeyEvent.KEYCODE_CAPS_LOCK ||
             this == KeyEvent.KEYCODE_NUM_LOCK ||
             this == KeyEvent.KEYCODE_SCROLL_LOCK ||
-            this == KeyEvent.KEYCODE_MINUS ||
-            this == KeyEvent.KEYCODE_EQUALS ||
-            this == KeyEvent.KEYCODE_LEFT_BRACKET ||
-            this == KeyEvent.KEYCODE_RIGHT_BRACKET ||
-            this == KeyEvent.KEYCODE_BACKSLASH ||
-            this == KeyEvent.KEYCODE_SEMICOLON ||
-            this == KeyEvent.KEYCODE_APOSTROPHE ||
-            this == KeyEvent.KEYCODE_COMMA ||
-            this == KeyEvent.KEYCODE_PERIOD ||
-            this == KeyEvent.KEYCODE_SLASH ||
-            this == KeyEvent.KEYCODE_GRAVE ||
-            this in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z ||
-            this in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ||
-            this in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 ||
-            this in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12
-
-    private fun Int.isTextEntryKeyCode(): Boolean =
-        this == KeyEvent.KEYCODE_ENTER ||
-            this == KeyEvent.KEYCODE_NUMPAD_ENTER ||
-            this == KeyEvent.KEYCODE_ESCAPE ||
-            this == KeyEvent.KEYCODE_DEL ||
-            this == KeyEvent.KEYCODE_TAB ||
-            this == KeyEvent.KEYCODE_SPACE ||
-            this == KeyEvent.KEYCODE_FORWARD_DEL ||
-            this == KeyEvent.KEYCODE_SHIFT_LEFT ||
-            this == KeyEvent.KEYCODE_SHIFT_RIGHT ||
-            this == KeyEvent.KEYCODE_CTRL_LEFT ||
-            this == KeyEvent.KEYCODE_CTRL_RIGHT ||
-            this == KeyEvent.KEYCODE_ALT_LEFT ||
-            this == KeyEvent.KEYCODE_ALT_RIGHT ||
-            this == KeyEvent.KEYCODE_CAPS_LOCK ||
             this == KeyEvent.KEYCODE_MINUS ||
             this == KeyEvent.KEYCODE_EQUALS ||
             this == KeyEvent.KEYCODE_LEFT_BRACKET ||
@@ -1708,6 +1679,9 @@ internal object GamepadButtonMapping {
     const val B = 0x2000
     const val X = 0x4000
     const val Y = 0x8000
+
+    val assignableMasks = setOf(DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT, START, BACK,
+        LEFT_THUMB, RIGHT_THUMB, LEFT_SHOULDER, RIGHT_SHOULDER, GUIDE, A, B, X, Y)
 
     fun resolveKeyCode(keyCode: Int, scanCode: Int, controllerInputDevice: Boolean): Int {
         if (!controllerInputDevice || keyCode != KeyEvent.KEYCODE_UNKNOWN) return keyCode

@@ -120,7 +120,7 @@ internal fun GoofyScreensaverScene() {
             contentScale = ContentScale.Fit,
         )
         Image(
-            painterResource(R.drawable.opennow_icon), null,
+            painterResource(R.drawable.unlimitnow_symbol), null,
             modifier = Modifier.size(MASCOT_SIZE_DP.dp).graphicsLayer {
                 translationX = logoX.dp.toPx()
                 translationY = logoY.dp.toPx()
