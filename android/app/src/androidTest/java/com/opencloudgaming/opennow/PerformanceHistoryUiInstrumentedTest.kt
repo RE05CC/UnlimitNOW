@@ -2,6 +2,9 @@ package com.opencloudgaming.opennow
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,14 +31,17 @@ class PerformanceHistoryUiInstrumentedTest {
             save("Fixture NVST", PerformanceTransport.NVST, 2, 30)
             compose.setContent { MaterialTheme { PerformanceHistoryDialog(store = store, onClose = {}) } }
             compose.waitUntil(20_000) {
-                compose.onAllNodes(androidx.compose.ui.test.hasText("Fixture NVST")).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasText("Fixture NVST")).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("Fixture NVST").performClick()
             compose.onNodeWithText("Session report").assertIsDisplayed()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithContentDescription("Fixture WebRTC", substring = false).performClick()
             compose.onNodeWithContentDescription("Fixture NVST", substring = false).performClick()
-            compose.onNodeWithText("Compare sessions").performClick()
+            compose.onNodeWithText("Compare sessions").assertIsEnabled().performClick()
+            compose.waitUntil(30_000) {
+                compose.onAllNodes(hasTestTag("performance-report")).fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("Fixture WebRTC").assertIsDisplayed()
             compose.onNodeWithText("Fixture NVST").assertIsDisplayed()
         } finally {
