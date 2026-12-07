@@ -3,10 +3,10 @@
 ## Artifact and update identity
 
 - Access to the private GitHub repository is required. [Download UnlimitNOW 2.7.0 ARM64](https://github.com/RE05CC/UnlimitNOW/raw/5a9875014b505c3b47ab7573532a63e114e3c66f/UnlimitNOW-2.7.0-arm64.apk)
-- Application source `e807ea52e636740383066863cd6bac3c844297eb`. Artifact commit `5a9875014b505c3b47ab7573532a63e114e3c66f`. [Exact application source](https://github.com/RE05CC/UnlimitNOW/tree/e807ea52e636740383066863cd6bac3c844297eb)
+- Application source `e807ea52e636740383066863cd6bac3c844297eb`, tagged `v2.7.0`. Artifact commit `5a9875014b505c3b47ab7573532a63e114e3c66f`. [Exact application source](https://github.com/RE05CC/UnlimitNOW/tree/e807ea52e636740383066863cd6bac3c844297eb)
 - APK SHA-256 `904bfb5d4fb1a57e4d0357b6be6ed5d8781327053a7f84049d1a68fefdacccb9`. Cloud-built bytes matched the copy fetched from Git and the copy downloaded from GitHub's raw content API.
 - Package `io.github.re05cc.unlimitnow`, version code 217, minimum SDK 24, target SDK 37. The package ID and signer allow Android to treat it as an update from 2.6.0 code 216.
-- Signing certificate SHA-256 `ea80a6ae25d4cb50179b1b71a247239272c7d6b4710829c341dd4fa45d368bc5`, matching the established 2.6.0 identity. RSA-3072, CN UnlimitNOW Android Release, O UnlimitNOW. APK signature schemes v2 and v3 verified. [Public signing certificate](unlimitnow-signing-cert.pem)
+- Signing certificate SHA-256 `ea80a6ae25d4cb50179b1b71a247239272c7d6b4710829c341dd4fa45d368bc5`, matching the established 2.6.0 identity. RSA-3072, CN UnlimitNOW Android Release, O UnlimitNOW. APK signature schemes v2 and v3 verified. The certificate expires on 2056-11-28. [Public signing certificate](unlimitnow-signing-cert.pem)
 - The original signing key and a recovery copy are protected outside Git in the Cloud workspace. A public-certificate export verified the recovery copy. Independent off-Cloud custody is pending.
 
 ## Cloud build and checks
@@ -19,7 +19,7 @@
 | Gradle build logic | All 32 tests passed with tasks rerun and build cache disabled. |
 | Release ABI | Five packaged native libraries are AArch64 with at least 16 KiB ELF load alignment. All APK native entries also passed 16 KiB ZIP alignment. |
 | Android resources | No format-argument errors. The localization coverage checker reports 2,492 missing entries across 14 languages. Of those, 840 are new English fallbacks and 1,652 were already present. |
-| Licensing | Upstream MIT notice is in the APK. The notices bundle lists the resolved Android and Rust dependencies. [Third-party notices](Third-Party-Notices.zip) |
+| Licensing | Upstream MIT notice is in the APK. The notices bundle lists the resolved Android and Rust dependencies, their license declarations and collected notices. The bundled Google SDKs retain their own terms. [Third-party notices](Third-Party-Notices.zip) |
 
 ## Advertising audit
 
@@ -34,7 +34,14 @@ The instrumentation results below come from an x86_64 software emulator running 
 - 24 distinct tests passed. Coverage includes bitrate setting persistence, NVST JNI start/stop, audio drain across restart, codec enumeration, session profile resolution, stats SQLite finalization and retention, history comparison, catalog authentication error and refresh fixtures, controller/touch overlay selection, touch mouse activity, foreground service lifecycle and EGL ownership.
 - The Space controller navigation fixture failed in the initial focus wait and timed out at the Compose-Espresso idling boundary on retest. The latest isolated attempt was aborted by an Android framework restart before a test result. The aspect-stretch test failed to see the first expected video pixels in the screenshot while waiting for five seconds. The surface and decoder implementation files used by that fixture are unchanged from 2.6.0.
 - The RTL keyboard editor and connected Wi-Fi name tests started but did not complete in the recorded groups. Subsequent test launch attempts encountered unavailable Android framework services after the restart. These cases remain open. The instrumentation log has no real GFN account or game session.
-- The signed ARM64 package ID, certificate, version and alignment checks passed. The runtime signed update fixture is pending emulator recovery.
+
+## Signed upgrade check
+
+An independent Android 11 x86_64 emulator installed the signed 2.6.0 package at version code 216 and registered signed 2.7.0 at version code 217 with `adb install -r`. Both packages have the release signer listed above. The Android UID remained 10130. SHA-256 matched byte-for-byte across the offline account record, settings file containing a stream preset, accent and favorite, and the two cached game lists. These were synthetic files. The Galaxy S26 Ultra still needs the upgrade check with the actual saved account and preferences.
+
+The initial installer command timed out while ART was optimizing 2.6.0. Package Manager showed the version was installed, so the fixture proceeded from that state. The emulator used ART's `verify` compilation filter during the second installation to reduce the software emulation workload. The result measures package and data preservation.
+
+The signed app reached its main screen on the retry. Android reported the activity resumed, and UI Automator captured 66 app nodes including the cached fixture game. The initial launch was obstructed by a System UI ANR dialog. After dismissal, the ADB launch wait still timed out before the display was captured. Startup timing from this emulator is unavailable.
 
 ## Measurements and remaining physical verification
 
