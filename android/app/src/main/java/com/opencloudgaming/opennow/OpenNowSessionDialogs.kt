@@ -93,6 +93,7 @@ internal fun SessionReportDialog(
     val scoreColor = when (report.rating) {
         SessionReportRating.Excellent, SessionReportRating.Good -> OpenNowPalette.StatusGood
         SessionReportRating.Fair -> OpenNowPalette.StatusFair
+        null -> TextMuted
         SessionReportRating.Poor -> OpenNowPalette.StatusPoor
     }
     val configuration = LocalConfiguration.current
@@ -208,7 +209,7 @@ private fun SessionReportSummary(report: SessionReport, scoreColor: Color) {
 
 @Composable
 private fun SessionScoreGauge(report: SessionReport, scoreColor: Color) {
-    val score = report.score.coerceIn(0, 100)
+    val score = report.score?.coerceIn(0, 100) ?: return
     val scoreLabel = stringResource(R.string.session_report_score, score)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -229,7 +230,7 @@ private fun SessionScoreGauge(report: SessionReport, scoreColor: Color) {
             }
             Text(scoreLabel, color = scoreColor, style = MaterialTheme.typography.titleLarge.numeric())
         }
-        Text(report.rating.label, color = scoreColor, style = MaterialTheme.typography.labelMedium)
+        Text(report.rating?.label.orEmpty(), color = scoreColor, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -305,11 +306,11 @@ private fun SessionReportOutcome(report: SessionReport, onReportBug: () -> Unit)
     Text(stringResource(R.string.session_report_delivered_profile), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     Text(
         buildString {
-            append(formatRuntimeResolution(report.deliveredResolution ?: report.requestedResolution))
+            append(report.deliveredResolution?.let(::formatRuntimeResolution) ?: stringResource(R.string.common_unavailable))
             append(" • ")
-            append(report.deliveredCodec ?: report.requestedCodec.name)
+            append(report.deliveredCodec ?: stringResource(R.string.common_unavailable))
             if (
-                normalizeSessionReportResolution(report.deliveredResolution) !=
+                report.deliveredCodec == null || normalizeSessionReportResolution(report.deliveredResolution) !=
                 normalizeSessionReportResolution(report.requestedResolution) ||
                 report.deliveredCodec?.contains(report.requestedCodec.name, ignoreCase = true) == false
             ) {

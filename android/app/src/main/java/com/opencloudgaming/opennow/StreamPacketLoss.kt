@@ -56,7 +56,7 @@ internal class StreamPacketLossWindow(
         return if (total > 0L) {
             (lost.toDouble() / total.toDouble() * 100.0).coerceIn(0.0, 100.0)
         } else {
-            0.0
+            null
         }
     }
 

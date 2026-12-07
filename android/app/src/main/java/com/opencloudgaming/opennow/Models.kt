@@ -732,6 +732,7 @@ data class AppSettings(
     val favoriteGameIds: List<String> = emptyList(),
     val defaultGameVariantIds: Map<String, String> = emptyMap(),
     val sessionCounterEnabled: Boolean = true,
+    val recordPerformanceHistory: Boolean = true,
     val showSessionReportAfterStream: Boolean = true,
     /** One-time migration enabling the score report; subsequent user opt-outs are preserved. */
     val sessionReportDefaultVersion: Int = 0,
@@ -2241,6 +2242,11 @@ data class StreamRuntimeStats(
     val processCpuPercent: Double? = null,
     val deviceCpuCapacityPercent: Double? = null,
     val cpuLogicalCoreCount: Int? = null,
+    val transport: PerformanceTransport? = null,
+    val interFrameMs: Double? = null,
+    val jitterBufferMs: Double? = null,
+    val droppedFramesDelta: Long? = null,
+    val freezeCountDelta: Long? = null,
 )
 
 internal fun CodecCapability.streamingDecoderAvailable(): Boolean =

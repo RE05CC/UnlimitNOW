@@ -31,6 +31,16 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory {
     internal val authStore by lazy { AuthStore(this) }
     internal val authRepository by lazy { GfnAuthRepository(this, authStore, httpClient) }
     internal val localTvConnector by lazy { LocalTvConnector() }
+    internal val performanceHistory by lazy { PerformanceHistoryStore(this) }
+    private val historyWriter = Dispatchers.IO.limitedParallelism(1)
+
+    internal fun savePerformance(record: SessionPerformance) {
+        startupScope.launch(historyWriter) {
+            try { performanceHistory.save(record) }
+            catch (error: Exception) { Log.w(OPENNOW_DEBUG_LOG_TAG, "Could not save session performance", error) }
+        }
+    }
+
     internal val diagnosticHistoryStore by lazy { DiagnosticHistoryStore(filesDir) }
     internal val streamDiagnosticCheckpointStore by lazy {
         StreamDiagnosticCheckpointStore(filesDir.resolve("diagnostic-history"))

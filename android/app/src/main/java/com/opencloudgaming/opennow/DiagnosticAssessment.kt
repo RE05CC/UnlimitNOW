@@ -129,7 +129,7 @@ internal fun diagnosticFailureAssessment(
 }
 
 internal fun diagnosticSessionScore(report: SessionReport?, phase: String, showAfterStream: Boolean): JsonObject = buildJsonObject {
-    put("available", report != null)
+    put("available", report?.score != null)
     put("phase", if (report == null) "unavailable" else phase)
     put("showAfterStream", showAfterStream)
     put("scale", 100)
@@ -137,7 +137,7 @@ internal fun diagnosticSessionScore(report: SessionReport?, phase: String, showA
     if (report == null) {
         put("unavailableReason", "No measured stream samples for this session; launch failures may have no score.")
     } else {
-        put("gaugeFraction", report.score.coerceIn(0, 100) / 100.0)
+        put("gaugeFraction", report.score?.let { JsonPrimitive(it.coerceIn(0, 100) / 100.0) } ?: JsonNull)
         put("report", OpenNowJson.encodeToJsonElement(report))
         put("components", buildJsonObject {
             fun component(name: String, score: Int?, weight: Int) {

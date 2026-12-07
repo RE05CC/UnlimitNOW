@@ -36,8 +36,8 @@ internal data class StreamReportLaunchProfile(
 @Serializable
 data class SessionReport(
     val gameTitle: String,
-    val score: Int,
-    val rating: SessionReportRating,
+    val score: Int?,
+    val rating: SessionReportRating?,
     val durationSeconds: Int,
     val sampleCount: Int,
     val limitedData: Boolean,
@@ -86,6 +86,7 @@ internal class StreamSessionReportAccumulator(
     private var decoderOverloadDetected = false
     private var packetLossSampleCount = 0
     private var packetLossSampleTotal = 0.0
+    private var lastNvstLoss: Double? = null
     private var packetsLost = 0L
     private var packetsReceived = 0L
     private var hasPacketDeltas = false
@@ -119,15 +120,15 @@ internal class StreamSessionReportAccumulator(
             jitterCount += 1
             jitterTotal += value
         }
-        stats.fps?.takeIf { it > 0 }?.let { value ->
+        stats.fps?.takeIf { it >= 0 }?.let { value ->
             fpsCount += 1
             fpsTotal += value
         }
-        stats.receivedFps?.takeIf { it > 0 }?.let { value ->
+        stats.receivedFps?.takeIf { it >= 0 }?.let { value ->
             receivedFpsCount += 1
             receivedFpsTotal += value
         }
-        stats.decodedFps?.takeIf { it > 0 }?.let { value ->
+        stats.decodedFps?.takeIf { it >= 0 }?.let { value ->
             decodedFpsCount += 1
             decodedFpsTotal += value
         }
@@ -151,6 +152,8 @@ internal class StreamSessionReportAccumulator(
             hasPacketDeltas = true
             packetsLost += lostDelta
             packetsReceived += receivedDelta
+        } else if (stats.transport == PerformanceTransport.NVST) {
+            stats.packetLossPct?.takeIf { it in 0.0..100.0 }?.let { lastNvstLoss = it }
         } else {
             stats.packetLossPct?.takeIf { it.isFinite() && it >= 0.0 }?.let { value ->
                 packetLossSampleCount += 1
@@ -189,14 +192,14 @@ internal class StreamSessionReportAccumulator(
         val packetLossPct = if (hasPacketDeltas && packetsLost + packetsReceived > 0L) {
             packetsLost.toDouble() / (packetsLost + packetsReceived).toDouble() * 100.0
         } else {
-            averageDouble(packetLossSampleTotal, packetLossSampleCount)
+            lastNvstLoss ?: averageDouble(packetLossSampleTotal, packetLossSampleCount)
         }
         val networkKind = dominantValue(networkKindCounts, AndroidNetworkKind.Unknown)
         val wifiBand = dominantValue(wifiBandCounts, AndroidWifiBand.Unknown)
         val estimatedLinkDownstreamKbps = averageLong(linkEstimateTotal, linkEstimateCount)?.roundToInt()
         val mode = activeMode
-        val deliveredResolution = mode?.displayedResolution ?: lastResolution
-        val deliveredCodec = lastCodec ?: finalSettings.codec.name
+        val deliveredResolution = lastResolution
+        val deliveredCodec = lastCodec
         val score = sessionQualityScore(
             averagePingMs = averagePingMs,
             packetLossPct = packetLossPct,
@@ -233,7 +236,7 @@ internal class StreamSessionReportAccumulator(
         return SessionReport(
             gameTitle = launchProfile.gameTitle.ifBlank { "Cloud session" },
             score = score,
-            rating = sessionReportRating(score),
+            rating = score?.let(::sessionReportRating),
             durationSeconds = ((finishedAtMs - startedAtMs).coerceAtLeast(0L) / 1000L)
                 .coerceAtMost(Int.MAX_VALUE.toLong())
                 .toInt(),
@@ -284,7 +287,7 @@ internal fun sessionQualityScore(
     averageFps: Double?,
     targetFps: Int,
     averageDecodeMs: Double?,
-): Int {
+): Int? {
     val components = buildList {
         averagePingMs?.let { add(weightedScore(latencyScore(it), 35)) }
         packetLossPct?.let { add(weightedScore(packetLossScore(it), 30)) }
@@ -292,7 +295,7 @@ internal fun sessionQualityScore(
         averageFps?.let { add(weightedScore(frameRateScore(it, targetFps), 15)) }
         averageDecodeMs?.let { add(weightedScore(decodeScore(it, targetFps, averageFps), 5)) }
     }
-    if (components.isEmpty()) return 50
+    if (components.isEmpty()) return null
     val weightedTotal = components.sumOf { it.first }
     val availableWeight = components.sumOf { it.second }
     return (weightedTotal / availableWeight.toDouble()).roundToInt().coerceIn(0, 100)
@@ -483,7 +486,7 @@ private fun buildSessionDowngrades(
             SessionReportFinding(
                 reasonCode = "delivered_codec_changed",
                 title = "Delivered codec changed",
-                detail = "WebRTC reported $deliveredCodec instead of the requested ${finalSettings.codec.name}. The negotiated transport codec determines what the device actually decoded.",
+                detail = "The stream reported $deliveredCodec instead of the requested ${finalSettings.codec.name}. The negotiated transport codec determines what the device actually decoded.",
                 kind = SessionReportFindingKind.Warning,
             ),
         )

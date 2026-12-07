@@ -21,27 +21,9 @@ APKs. Boosteroid uses a blue-purple cloud and has separate credentials, catalog 
 Google Play bundles omit the Boosteroid provider code.
 For custom bundle tasks, pass `-Pdistribution=play-store`.
 
-## Ads and appearance customization
+## UnlimitNOW Android distribution
 
-The handset and tablet Store and Library request a compact Native Advanced ad when the tab is
-visible. Space UI has a top Library ad and inline ads in the Library and expanded Discover grid.
-Inline slots fall after complete rows at least 30 games apart and stay collapsed until filled.
-Catalog requests are limited to two concurrent loads and ads scroll with the content.
-Top cards share the **Store** ad unit, and inline catalog cards use a separate native ad unit.
-Set both units' media type to **Image** in AdMob. Release builds request OpenNOW's live units after
-Google's consent SDK allows it. Debug builds default to Google's sample units.
-Use `./gradlew :app:assembleDebug -PadMobLive=true` when a debug APK needs the live units.
-Configure the app's consent messages in AdMob's **Privacy & messaging** before shipping.
-Catalog ads prefetch and can appear while users scroll. The Store and Library can show ads while a
-queue is minimized, unless NVIDIA requires a sponsor ad. Catalog ads pause during rig setup,
-connection, and gameplay.
-
-On phones and tablets, one completed opt-in **Colours** rewarded ad unlocks colours and
-backgrounds for that installation in Settings and first-run setup. The unlock and the startup
-notice dismissal survive restarts, updates, and settings resets. Android TV keeps its appearance
-controls available because the ads SDK does not support it.
-In AdMob, enable only video for **Colours** and turn off ad pods to limit a rewarded impression
-to one video.
+UnlimitNOW 2.7 builds use the existing independent application ID and release certificate. Appearance customization is available immediately. NVIDIA supplies any required sponsor media during its queue. The preceding distribution descriptions refer to upstream build profiles. See [the active engineering handoff](docs/2.7-handoff.md) for current build commands and verification.
 
 ## Release Notes and First-Install Defaults
 

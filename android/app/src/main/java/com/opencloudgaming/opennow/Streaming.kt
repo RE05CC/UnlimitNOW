@@ -538,7 +538,7 @@ class NativeStreamClient(
     private var externalMouseAbsoluteJumpLogged = false
     private var hardwareKeyboardEventLogged = false
     private var physicalGamepadAxisLogged = false
-    private var lastStatsSample: StreamStatsSample? = null
+    private var lastStatsSample: InboundVideoCounters? = null
     private val processCpuSampler = ProcessCpuSampler()
     private val packetLossWindow = StreamPacketLossWindow()
     private val packetLossRecoveryGate = StreamPacketLossRecoveryGate()
@@ -573,17 +573,6 @@ class NativeStreamClient(
         val isStop: Boolean
             get() = weakAmplitude <= 0 && strongAmplitude <= 0 && combinedAmplitude <= 0
     }
-
-    private data class StreamStatsSample(
-        val inboundRtpId: String,
-        val atMs: Double,
-        val bytesReceived: Long,
-        val framesReceived: Long,
-        val framesDecoded: Long,
-        val totalDecodeTime: Double,
-        val packetsLost: Long,
-        val packetsReceived: Long,
-    )
 
     private data class RuntimeStatsSnapshot(
         val stats: StreamRuntimeStats,
@@ -2680,7 +2669,7 @@ class NativeStreamClient(
                             }
                         }
                     } },
-                    stats = { value -> scope.launch { if (generation == transportGeneration) emitStats(value) } },
+                    stats = { value -> scope.launch { if (generation == transportGeneration && !released) onStats(value) } },
                     rumble = { command -> scope.launch {
                         if (generation == transportGeneration && !released) {
                             applyGamepadRumble(command.controllerId, command.weakMagnitude, command.strongMagnitude)
@@ -3858,85 +3847,34 @@ class NativeStreamClient(
 
         val members = inboundVideo?.members.orEmpty()
         val bytesReceived = members["bytesReceived"].statsLong()
-        val framesReceived = members["framesReceived"].statsLong()
         val framesDecoded = members["framesDecoded"].statsLong()
-        val explicitFps = members["framesPerSecond"].statsDouble()
+        val explicitFps = members["framesPerSecond"].statsDouble()?.takeIf { it.isFinite() && it >= 0 }
         val width = members["frameWidth"].statsLong()
         val height = members["frameHeight"].statsLong()
-        val totalDecodeTime = members["totalDecodeTime"].statsDouble() ?: 0.0
-        val jitterMs = members["jitter"].statsDouble()?.let { (it * 1000.0).coerceAtLeast(0.0) }
-        val packetsLost = members["packetsLost"].statsLong() ?: 0L
-        val packetsReceived = members["packetsReceived"].statsLong() ?: 0L
-
-        val previous = lastStatsSample?.takeIf { it.inboundRtpId == inboundVideo?.id }
-        if (lastStatsSample != null && previous == null) {
+        val counters = InboundVideoCounters(
+            id = inboundVideo?.id, atMs = timestampMs, bytes = bytesReceived,
+            received = members["framesReceived"].statsLong(), decoded = framesDecoded,
+            decodeSeconds = members["totalDecodeTime"].statsDouble(),
+            lostPackets = members["packetsLost"].statsLong(), receivedPackets = members["packetsReceived"].statsLong(),
+            dropped = members["framesDropped"].statsLong(), freezes = members["freezeCount"].statsLong(),
+            interFrameSeconds = members["totalInterFrameDelay"].statsDouble(),
+            bufferSeconds = members["jitterBufferDelay"].statsDouble(), emitted = members["jitterBufferEmittedCount"].statsLong(),
+        )
+        val interval = counters.interval(lastStatsSample)
+        lastStatsSample = counters
+        val loss = if (interval.packetsLostDelta != null && interval.packetsReceivedDelta != null) {
+            packetLossWindow.add(StreamPacketDelta(interval.packetsLostDelta, interval.packetsReceivedDelta))
+        } else {
             packetLossWindow.reset()
-        }
-        val elapsedSeconds = previous?.let { (timestampMs - it.atMs) / 1000.0 }?.takeIf { it > 0.0 }
-        val bitrateKbps = if (previous != null && bytesReceived != null && elapsedSeconds != null) {
-            (((bytesReceived - previous.bytesReceived).coerceAtLeast(0) * 8.0) / elapsedSeconds / 1000.0)
-                .roundToInt()
-                .coerceAtLeast(0)
-        } else {
             null
         }
-        val derivedFps = if (previous != null && framesDecoded != null && elapsedSeconds != null) {
-            ((framesDecoded - previous.framesDecoded).coerceAtLeast(0) / elapsedSeconds).roundToInt()
-        } else {
-            null
-        }
-        val receivedFps = if (previous != null && framesReceived != null && elapsedSeconds != null) {
-            ((framesReceived - previous.framesReceived).coerceAtLeast(0) / elapsedSeconds).roundToInt()
-        } else {
-            null
-        }
-
-        val decodeMs = if (previous != null && framesDecoded != null && framesDecoded > previous.framesDecoded) {
-            val deltaDecodeTime = totalDecodeTime - previous.totalDecodeTime
-            val deltaFrames = framesDecoded - previous.framesDecoded
-            if (deltaFrames > 0) {
-                (deltaDecodeTime / deltaFrames * 1000.0).coerceIn(0.1, 50.0)
-            } else {
-                null
-            }
-        } else {
-            null
-        }
-
-        val packetDelta = previous?.let {
-            streamPacketDelta(
-                currentLost = packetsLost,
-                currentReceived = packetsReceived,
-                previousLost = it.packetsLost,
-                previousReceived = it.packetsReceived,
-            )
-        }
-        if (previous != null && packetDelta == null) {
-            packetLossWindow.reset()
-        }
-        val packetLossPct = packetDelta?.let(packetLossWindow::add)
-        val packetsLostDelta = packetDelta?.lost
-        val packetsReceivedDelta = packetDelta?.received
-
-        if (inboundVideo != null && (bytesReceived != null || framesDecoded != null)) {
-            lastStatsSample = StreamStatsSample(
-                inboundRtpId = inboundVideo.id,
-                atMs = timestampMs,
-                bytesReceived = bytesReceived ?: previous?.bytesReceived ?: 0L,
-                framesReceived = framesReceived ?: previous?.framesReceived ?: 0L,
-                framesDecoded = framesDecoded ?: previous?.framesDecoded ?: 0L,
-                totalDecodeTime = totalDecodeTime,
-                packetsLost = packetsLost,
-                packetsReceived = packetsReceived,
-            )
-        }
-
+        val jitterMs = members["jitter"].statsDouble()?.takeIf { it.isFinite() && it >= 0 }?.times(1000.0)
         val pingMs = activePair?.members?.get("currentRoundTripTime")
             .statsDouble()
-            ?.let { (it * 1000.0).roundToInt().coerceAtLeast(0) }
+            ?.takeIf { it.isFinite() && it >= 0 }?.let { (it * 1000.0).roundToInt() }
         val availableIncomingBitrateKbps = activePair?.members?.get("availableIncomingBitrate")
             .statsDouble()
-            ?.takeIf { it >= 0.0 }
+            ?.takeIf { it.isFinite() && it >= 0.0 }
             ?.let { (it / 1000.0).roundToInt().coerceAtLeast(0) }
         val resolution = if (width != null && height != null && width > 0 && height > 0) {
             "${width}x$height"
@@ -3945,21 +3883,16 @@ class NativeStreamClient(
         }
 
         return RuntimeStatsSnapshot(
-            stats = StreamRuntimeStats(
-                bitrateKbps = bitrateKbps,
+            stats = interval.copy(
+                transport = PerformanceTransport.WebRTC,
                 availableIncomingBitrateKbps = availableIncomingBitrateKbps,
                 pingMs = pingMs,
-                fps = explicitFps?.roundToInt()?.takeIf { it > 0 } ?: derivedFps?.takeIf { it > 0 },
+                fps = explicitFps?.roundToInt() ?: interval.decodedFps,
                 gameFps = lastParsedGameFps,
-                receivedFps = receivedFps?.takeIf { it > 0 },
-                decodedFps = derivedFps?.takeIf { it > 0 },
                 resolution = resolution,
                 codec = codec,
-                decodeMs = decodeMs,
                 jitterMs = jitterMs,
-                packetLossPct = packetLossPct,
-                packetsLostDelta = packetsLostDelta,
-                packetsReceivedDelta = packetsReceivedDelta,
+                packetLossPct = loss,
                 processCpuPercent = cpuSample?.processCpuPercent,
                 deviceCpuCapacityPercent = cpuSample?.deviceCpuCapacityPercent,
                 cpuLogicalCoreCount = cpuSample?.logicalCoreCount,

@@ -69,7 +69,7 @@ class SessionReportTest {
             averageDecodeMs = 28.0,
         )
 
-        assertTrue(score < 20)
+        assertTrue(requireNotNull(score) < 20)
         assertEquals(SessionReportRating.Poor, sessionReportRating(score))
     }
 

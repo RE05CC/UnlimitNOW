@@ -145,7 +145,7 @@ class DiagnosticAssessmentTest {
             appendLine("Captured: ${diagnosticTimestamp(now)} | timezone=UTC | uptimeMs=60000")
             appendLine("\n[Overview]\nGame: Preview game | state=idle")
             appendLine("\n[Device]\nPreview phone | Android 15 | 8 cores | 8192 MiB | Wi-Fi 2.4 GHz")
-            appendLine("\n[Session score]\n${report.score}/100 ${report.rating.label} | phase=completed | samples=${report.sampleCount} | limitedData=${report.limitedData}")
+            appendLine("\n[Session score]\n${report.score}/100 ${requireNotNull(report.rating).label} | phase=completed | samples=${report.sampleCount} | limitedData=${report.limitedData}")
             report.recommendations.forEach { appendLine("${it.reasonCode}: ${it.title} — ${it.detail}") }
             appendLine("\n[Failure clues — not a confirmed crash diagnosis]")
             assessment.getValue("findings").jsonArray.filter { it.jsonObject["category"]?.jsonPrimitive?.content != "session_quality" }.forEach {
