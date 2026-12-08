@@ -318,13 +318,13 @@ internal fun StreamStatsPill(
             )
         }
     }
-    Surface(
-        modifier = modifier.widthIn(max = if (compact) 720.dp else 300.dp),
-        shape = RoundedCornerShape(if (compact) OpenNowRadius.full else OpenNowRadius.lg),
-        // This sits over gameplay, so keep the capsule clean and borderless. Top-level Cinema
-        // chrome must not leak into the in-stream status overlay.
-        color = Panel.copy(alpha = backgroundAlpha),
-        tonalElevation = 0.dp,
+    // A passive Material Surface adds a pointer input handler across its whole area.
+    // Here only the shortcuts and the explicit drag editor should own touches.
+    Box(
+        modifier = modifier.widthIn(max = if (compact) 720.dp else 300.dp).background(
+            Panel.copy(alpha = backgroundAlpha),
+            RoundedCornerShape(if (compact) OpenNowRadius.full else OpenNowRadius.lg),
+        ),
     ) {
         val label = MaterialTheme.typography.labelSmall
         ProvideTextStyle(if (small) label.copy(fontSize = 10.sp, lineHeight = 12.sp) else label) {

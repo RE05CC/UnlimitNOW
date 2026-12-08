@@ -3201,7 +3201,7 @@ class GfnSessionRepository(
         val clientId = UUID.randomUUID().toString()
         val deviceId = authStore.stableDeviceId()
         val base = resolveLaunchSessionBaseUrl(token, resolveStreamingBaseUrl(zone, streamingBaseUrl))
-        val persistence = gameSettingsPersistence.takeUnless { isAllianceCloudMatchBase(base) }
+        val persistence = gameSettingsPersistence.takeIf { isNvidiaCloudMatchHost(Uri.parse(base).host.orEmpty()) }
         val body = buildSessionRequestBody(
             appId = appId,
             internalTitle = internalTitle,

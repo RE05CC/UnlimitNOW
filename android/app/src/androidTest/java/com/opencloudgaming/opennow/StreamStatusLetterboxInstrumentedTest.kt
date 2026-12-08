@@ -2,6 +2,7 @@ package com.opencloudgaming.opennow
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,12 +17,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -41,6 +44,7 @@ class StreamStatusLetterboxInstrumentedTest {
             streamStatsCustomX = .5f, streamStatsCustomY = .35f, streamStatsPositionUsesFullBounds = true,
             streamStatsMetrics = StreamStatsMetrics(fps = true, ping = true, battery = true)))
         var editing by mutableStateOf(true)
+        var gameplayTaps = 0
         compose.setContent {
             MaterialTheme {
                 BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -51,6 +55,7 @@ class StreamStatusLetterboxInstrumentedTest {
                     var pill by remember { mutableStateOf(IntSize.Zero) }
                     Box(Modifier.size(width, width * (416f / 900f)).background(Color.Black)
                         .onSizeChanged { viewport = it }.testTag("stream-letterbox")) {
+                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { gameplayTaps++ } })
                         val (videoWidth, videoHeight) = aspectFitStreamSurfaceSize(2560, 1080, viewport.width, viewport.height)
                         Image(
                             painterResource(R.drawable.catalog_colorful_abstract_background), null,
@@ -96,5 +101,8 @@ class StreamStatusLetterboxInstrumentedTest {
             editing = false
         }
         assertEquals(bottom, pill.fetchSemanticsNode().boundsInRoot)
+        val pillCenter = bottom.center - root.fetchSemanticsNode().boundsInRoot.topLeft
+        root.performTouchInput { click(pillCenter) }
+        compose.runOnIdle { assertEquals(1, gameplayTaps) }
     }
 }

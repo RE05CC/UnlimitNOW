@@ -16,6 +16,7 @@ class GfnGameSettingsPersistenceTest {
         val ultimate = SubscriptionInfo(membershipTier = "ULTIMATE", isGamePlayAllowed = true)
         assertTrue(canRequestInGameSettingsPersistence(nvidia, ultimate))
         assertFalse(canRequestInGameSettingsPersistence(nvidia, ultimate.copy(isGamePlayAllowed = false)))
+        assertFalse(canRequestInGameSettingsPersistence(nvidia, ultimate.copy(isGamePlayAllowed = null)))
         assertFalse(canRequestInGameSettingsPersistence(nvidia, ultimate.copy(membershipTier = "FREE")))
         assertFalse(canRequestInGameSettingsPersistence(nvidia, ultimate.copy(membershipTier = "PERFORMANCE")))
         assertFalse(canRequestInGameSettingsPersistence(nvidia, null))

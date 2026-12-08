@@ -1100,7 +1100,7 @@ internal fun hasUltimateStreamingPlan(subscriptionInfo: SubscriptionInfo?, fallb
 
 internal fun canRequestInGameSettingsPersistence(provider: LoginProvider?, subscription: SubscriptionInfo?): Boolean =
     provider?.code.equals("NVIDIA", ignoreCase = true) &&
-        subscription != null && subscription.isGamePlayAllowed != false &&
+        subscription?.isGamePlayAllowed == true &&
         hasUltimateStreamingPlan(subscription, fallbackMembershipTier = null)
 
 internal fun hasHdrStreamingPlan(subscriptionInfo: SubscriptionInfo?, fallbackMembershipTier: String?): Boolean =
