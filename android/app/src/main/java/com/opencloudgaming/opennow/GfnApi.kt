@@ -690,6 +690,7 @@ internal fun buildMinimalClaimRequestBody(
     appLaunchMode: Int = GfnAppLaunchMode.GAMEPAD_FRIENDLY,
     isAndroidTv: Boolean = false,
     useDesktopNativeTvIdentity: Boolean = false,
+    gameSettingsPersistence: Boolean? = null,
 ): JsonObject {
     val identity = cloudMatchClientIdentity(
         streamingBaseUrl = streamingBaseUrl,
@@ -743,7 +744,7 @@ internal fun buildMinimalClaimRequestBody(
             put("clientDisplayHdrCapabilities", if (profile?.hdrEnabled == true) hdrCapabilitiesJson() else JsonNull)
             put("accountLinked", true)
             put("partnerCustomData", "")
-            put("enablePersistingInGameSettings", identity.persistGameSettings)
+            put("enablePersistingInGameSettings", gameSettingsPersistence ?: identity.persistGameSettings)
             put("userAge", 26)
             if (settings != null && profile != null) {
                 put("requestedStreamingFeatures", requestedStreamingFeatures(settings, profile))
@@ -3194,11 +3195,13 @@ class GfnSessionRepository(
         // Decided here and never again: the host provisions its virtual input devices from this,
         // so a session created without it cannot be given a touchscreen later.
         appLaunchMode: Int = GfnAppLaunchMode.GAMEPAD_FRIENDLY,
+        gameSettingsPersistence: Boolean? = null,
     ): SessionInfo {
         require(appId.all(Char::isDigit)) { "Invalid launch appId '$appId'." }
         val clientId = UUID.randomUUID().toString()
         val deviceId = authStore.stableDeviceId()
         val base = resolveLaunchSessionBaseUrl(token, resolveStreamingBaseUrl(zone, streamingBaseUrl))
+        val persistence = gameSettingsPersistence.takeUnless { isAllianceCloudMatchBase(base) }
         val body = buildSessionRequestBody(
             appId = appId,
             internalTitle = internalTitle,
@@ -3208,6 +3211,7 @@ class GfnSessionRepository(
             physicalDisplayResolution = physicalDisplayResolutionProvider(),
             streamingBaseUrl = base,
             appLaunchMode = appLaunchMode,
+            gameSettingsPersistence = persistence,
         )
         val url = cloudMatchSessionRequestUrl(base, settings)
         val host = Uri.parse(base).host.orEmpty()
@@ -3236,7 +3240,8 @@ class GfnSessionRepository(
         val (code, text) = requestHttp.awaitText(request)
         recordDiagnosticResponse("session.create", request, code, text)
         val payload = OpenNowJson.parseToJsonElement(text).jsonObject
-        return toSessionInfo(zone, base, payload, clientId, deviceId)
+        val created = toSessionInfo(zone, base, payload, clientId, deviceId)
+        return created.copy(gameSettingsPersistence = created.gameSettingsPersistence ?: persistence)
     }
 
     suspend fun pollSession(
@@ -3339,6 +3344,7 @@ class GfnSessionRepository(
                 resolution = monitor?.let { "${it.int("widthInPixels") ?: 0}x${it.int("heightInPixels") ?: 0}" },
                 fps = monitor?.int("framesPerSecond"),
                 settingsSignature = activeSessionSettingsSignature(s),
+                gameSettingsPersistence = s.requestedGameSettingsPersistence(),
             )
         }.orEmpty()
     }
@@ -3400,6 +3406,9 @@ class GfnSessionRepository(
                 physicalDisplayResolution = physicalDisplayResolutionProvider(),
                 streamingBaseUrl = active.streamingBaseUrl,
                 appLaunchMode = appLaunchMode,
+                // Resuming a seat repeats the server's own session setting, when available.
+                gameSettingsPersistence = validation?.obj("session")?.requestedGameSettingsPersistence()
+                    ?: active.gameSettingsPersistence,
             )
             val claimRequest = Request.Builder()
                 .url(cloudMatchSessionRequestUrl(sessionBase, settings, active.sessionId))
@@ -3552,6 +3561,7 @@ class GfnSessionRepository(
         physicalDisplayResolution: Pair<Int, Int>?,
         streamingBaseUrl: String?,
         appLaunchMode: Int,
+        gameSettingsPersistence: Boolean?,
     ): JsonObject {
         val identity = cloudMatchClientIdentity(
             streamingBaseUrl = streamingBaseUrl,
@@ -3594,7 +3604,7 @@ class GfnSessionRepository(
                 put("appLaunchMode", appLaunchMode)
                 put("partnerCustomData", "")
                 put("accountLinked", accountLinked)
-                put("enablePersistingInGameSettings", identity.persistGameSettings)
+                put("enablePersistingInGameSettings", gameSettingsPersistence ?: identity.persistGameSettings)
                 put("userAge", 26)
                 put("requestedStreamingFeatures", requestedStreamingFeatures(settings, profile))
             }
@@ -3608,6 +3618,7 @@ class GfnSessionRepository(
         physicalDisplayResolution: Pair<Int, Int>?,
         streamingBaseUrl: String?,
         appLaunchMode: Int,
+        gameSettingsPersistence: Boolean?,
     ): JsonObject =
         buildMinimalClaimRequestBody(
             appId = appId,
@@ -3618,6 +3629,7 @@ class GfnSessionRepository(
             appLaunchMode = appLaunchMode,
             isAndroidTv = isAndroidTv,
             useDesktopNativeTvIdentity = useDesktopNativeTvIdentity,
+            gameSettingsPersistence = gameSettingsPersistence,
         )
 
     private suspend fun toSessionInfo(zone: String, base: String, payload: JsonObject, clientId: String, deviceId: String): SessionInfo {
@@ -3666,8 +3678,12 @@ class GfnSessionRepository(
             finalizedStreamingFeatures = normalizeStreamingFeatures(session.obj("finalizedStreamingFeatures")),
             clientId = clientId,
             deviceId = deviceId,
+            gameSettingsPersistence = session.requestedGameSettingsPersistence(),
         )
     }
+
+    private fun JsonObject.requestedGameSettingsPersistence(): Boolean? =
+        obj("sessionRequestData")?.boolean("enablePersistingInGameSettings")
 
     private fun extractAdState(session: JsonObject): SessionAdState? {
         val required = session.boolean("sessionAdsRequired")

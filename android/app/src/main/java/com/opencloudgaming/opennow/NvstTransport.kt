@@ -297,6 +297,7 @@ internal class NvstTransport(
             val attachmentRttMs = network.pingMs.takeUnless { attachmentRttReported }
             if (attachmentRttMs != null) attachmentRttReported = true
             val decodedCount = decodedFrames.getAndSet(0)
+            val videoBytes = receivedBytes.getAndSet(0)
             val decodedFps = (decodedCount / seconds).roundToInt()
             stats(StreamRuntimeStats(
                 transport = PerformanceTransport.NVST,
@@ -305,12 +306,15 @@ internal class NvstTransport(
                 decodeMs = decodeTimeMs.takeIf { decodedCount > 0 },
                 receivedFps = (receivedFrames.getAndSet(0) / seconds).roundToInt(),
                 decodedFps = decodedFps,
-                bitrateKbps = (receivedBytes.getAndSet(0) * 8 / seconds / 1000).toInt(),
+                bitrateKbps = (videoBytes * 8 / seconds / 1000).toInt(),
                 jitterMs = network.jitterMs,
                 packetLossPct = network.lossPct,
                 pingMs = network.pingMs,
                 nvstAttachmentRttMs = attachmentRttMs,
                 resolution = decodedResolution,
+                videoIntervalMs = seconds * 1000.0,
+                decodedFramesDelta = decodedCount.toLong(),
+                receivedVideoBytesDelta = videoBytes,
             ))
             statsAt = now
         } else event(kind, detail)

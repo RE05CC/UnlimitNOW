@@ -87,6 +87,7 @@ enum class UiAccent {
 enum class StreamStatsStyle {
     Compact,
     Detailed,
+    Small,
 }
 
 @Serializable
@@ -610,6 +611,7 @@ internal const val GAME_BORDERS_DEFAULT_VERSION = 1
 @Serializable
 data class AppSettings(
     val stream: StreamSettings = StreamSettings(),
+    val saveInGameSettings: Boolean = false,
     /** Persisted SAF tree URI used for subsequent stream recordings. */
     val recordingDirectoryUri: String? = null,
     val streamPreset: StreamPreset = StreamPreset.Recommended,
@@ -687,6 +689,7 @@ data class AppSettings(
     /** Normalized top-left status position; null keeps the selected left/center/right preset. */
     val streamStatsCustomX: Float? = null,
     val streamStatsCustomY: Float? = null,
+    val streamStatsPositionUsesFullBounds: Boolean = false,
     val streamStatsMetrics: StreamStatsMetrics = StreamStatsMetrics(),
     val streamStatsBackgroundEnabled: Boolean = true,
     val streamStatsBackgroundOpacity: Float = DEFAULT_STREAM_STATS_BACKGROUND_OPACITY,
@@ -1094,6 +1097,11 @@ internal data class StreamResolutionChoice(
 internal fun hasUltimateStreamingPlan(subscriptionInfo: SubscriptionInfo?, fallbackMembershipTier: String?): Boolean =
     streamResolutionPlanRank(effectiveStreamingPlan(subscriptionInfo, fallbackMembershipTier)) >=
         streamResolutionPlanRank(StreamResolutionPlan.Ultimate)
+
+internal fun canRequestInGameSettingsPersistence(provider: LoginProvider?, subscription: SubscriptionInfo?): Boolean =
+    provider?.code.equals("NVIDIA", ignoreCase = true) &&
+        subscription != null && subscription.isGamePlayAllowed != false &&
+        hasUltimateStreamingPlan(subscription, fallbackMembershipTier = null)
 
 internal fun hasHdrStreamingPlan(subscriptionInfo: SubscriptionInfo?, fallbackMembershipTier: String?): Boolean =
     streamResolutionPlanRank(effectiveStreamingPlan(subscriptionInfo, fallbackMembershipTier)) >=
@@ -2081,6 +2089,7 @@ data class SessionInfo(
     val finalizedStreamingFeatures: StreamingFeatures? = null,
     val clientId: String? = null,
     val deviceId: String? = null,
+    val gameSettingsPersistence: Boolean? = null,
 )
 
 /**
@@ -2129,6 +2138,7 @@ data class ActiveSessionInfo(
     val resolution: String? = null,
     val fps: Int? = null,
     val settingsSignature: String? = null,
+    val gameSettingsPersistence: Boolean? = null,
 )
 
 internal fun SessionInfo.isReadyForStream(): Boolean =
@@ -2249,6 +2259,11 @@ data class StreamRuntimeStats(
     val jitterBufferMs: Double? = null,
     val droppedFramesDelta: Long? = null,
     val freezeCountDelta: Long? = null,
+    val videoIntervalMs: Double? = null,
+    val decodedFramesDelta: Long? = null,
+    val receivedVideoBytesDelta: Long? = null,
+    val renderedFps: Int? = null,
+    val icePathDownForVideoInterval: Boolean? = null,
 )
 
 internal fun CodecCapability.streamingDecoderAvailable(): Boolean =

@@ -120,6 +120,8 @@ class StreamSignalingFailureTest {
             ),
         )
         assertFalse(shouldPreserveMediaAfterSignalingFailure(transient, PeerConnection.IceConnectionState.DISCONNECTED))
+        assertTrue(shouldPreserveMediaAfterSignalingFailure(transient, PeerConnection.IceConnectionState.DISCONNECTED, true))
+        assertFalse(shouldPreserveMediaAfterSignalingFailure(transient, PeerConnection.IceConnectionState.FAILED, true))
         assertFalse(shouldPreserveMediaAfterSignalingFailure(transient, PeerConnection.IceConnectionState.FAILED))
         assertFalse(shouldPreserveMediaAfterSignalingFailure(transient, null))
     }

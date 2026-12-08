@@ -638,6 +638,7 @@ internal fun transientSignalingRetryDelayMs(failureCount: Int): Long? = when (fa
 internal fun shouldPreserveMediaAfterSignalingFailure(
     disposition: SignalingFailureDisposition,
     iceState: PeerConnection.IceConnectionState?,
+    softDisconnectGraceActive: Boolean = false,
 ): Boolean {
     if (
         disposition != SignalingFailureDisposition.RetryTransport &&
@@ -651,6 +652,7 @@ internal fun shouldPreserveMediaAfterSignalingFailure(
         PeerConnection.IceConnectionState.CONNECTED,
         PeerConnection.IceConnectionState.COMPLETED,
         -> true
+        PeerConnection.IceConnectionState.DISCONNECTED -> softDisconnectGraceActive
         else -> false
     }
 }

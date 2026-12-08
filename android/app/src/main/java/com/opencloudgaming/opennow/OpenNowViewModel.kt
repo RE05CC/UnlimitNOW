@@ -129,6 +129,8 @@ internal fun knownSessionRecoveryCandidate(
         resolution = fallbackActive?.resolution ?: "${width}x$height",
         fps = fallbackActive?.fps ?: settings.fps,
         settingsSignature = fallbackActive?.settingsSignature ?: streamSettingsSessionSignature(settings),
+        gameSettingsPersistence = session.gameSettingsPersistence ?: fallbackActive
+            ?.takeIf { it.sessionId == session.sessionId }?.gameSettingsPersistence,
     )
 }
 
@@ -2442,6 +2444,17 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         settingsStore.update { it.copy(stretchStreamToFit = enabled) }
     }
 
+    internal fun setStreamStatusPosition(x: Float?, y: Float?, cyclePreset: Boolean = false) {
+        settingsStore.update { settings ->
+            settings.copy(
+                streamStatsCustomX = x,
+                streamStatsCustomY = y,
+                streamStatsPositionUsesFullBounds = x != null && y != null,
+                streamStatsPosition = if (cyclePreset) settings.streamStatsPosition.next() else settings.streamStatsPosition,
+            )
+        }
+    }
+
     internal fun setMouseButtonDragEnabled(enabled: Boolean) {
         settingsStore.update { it.copy(androidTouch = it.androidTouch.copy(mouseButtonDragEnabled = enabled)) }
     }
@@ -2723,10 +2736,9 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             persistSubscriptionTier(session, fetchedSubscription)
             val fetchedRegions = regions.await()
             _state.update { current ->
+                val active = current.authSession?.takeIf { it.isSameAuthAccount(session) } ?: return@update current
                 current.copy(
-                    authSession = current.authSession?.let { active ->
-                        if (active.isSameAuthAccount(session)) active.withSubscriptionTier(fetchedSubscription) else active
-                    },
+                    authSession = active.withSubscriptionTier(fetchedSubscription),
                     savedAccounts = savedAccountsSnapshot(),
                     subscriptionInfo = fetchedSubscription
                         ?: current.subscriptionInfo
@@ -3293,6 +3305,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     settings = settings,
                     accountLinked = accountLinked,
                     appLaunchMode = appLaunchModeFor(launchGame, settings),
+                    gameSettingsPersistence = gameSettingsPersistenceRequest(auth),
                 )
                 recordDebugEvent("queue", "Created session ${created.debugSummary()}")
                 pollUntilReady(token, created, settings)
@@ -3395,6 +3408,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         recordDebugEvent("stream", "Session ready for native stream ${anchoredSession.debugSummary()}")
+        if (performanceCollector == null) performanceStartupAtMs = SystemClock.elapsedRealtime()
         _state.update {
             it.copy(
                 streamSession = anchoredSession,
@@ -3447,8 +3461,9 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private var performanceCollector: SessionPerformanceCollector? = null
+    private var performanceStartupAtMs: Long? = null
 
-    private fun beginPerformance() {
+    private fun beginPerformance(nowMs: Long) {
         if (performanceCollector != null) return
         val current = state.value
         val session = current.streamSession ?: return
@@ -3461,11 +3476,14 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             zone = session.reportedServerZone().takeIf { it.matches(PERFORMANCE_ZONE_CODE) },
             version = BuildConfig.VERSION_NAME,
             wallStart = System.currentTimeMillis(),
-            elapsedStart = SystemClock.elapsedRealtime(),
+            elapsedStart = nowMs,
+            startupToVideoMs = performanceStartupAtMs?.let { (nowMs - it).coerceAtLeast(0) },
+            targetFps = session.negotiatedStreamProfile?.fps?.takeIf { it > 0 } ?: settings.fps,
         )
     }
 
     private fun finishPerformance(end: String): String? {
+        performanceStartupAtMs = null
         val collector = performanceCollector ?: return null
         performanceCollector = null
         val record = collector.snapshotIfDue(SystemClock.elapsedRealtime(), end) ?: return null
@@ -3474,7 +3492,11 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     internal fun recordLocalTransportRestart() {
-        performanceCollector?.recoveryAttempt()
+        performanceCollector?.recoveryAttempt(SystemClock.elapsedRealtime())
+    }
+
+    internal fun recordVideoRecoveryStarted() {
+        performanceCollector?.recoveryStarted(SystemClock.elapsedRealtime())
     }
 
     override fun onCleared() {
@@ -3727,6 +3749,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     settings = settings,
                     accountLinked = pending.accountLinked,
                     appLaunchMode = appLaunchMode,
+                    gameSettingsPersistence = gameSettingsPersistenceRequest(auth),
                 )
                 recordDebugEvent("queue", "Created replacement session ${created.debugSummary()}")
                 pollUntilReady(token, created, settings)
@@ -4163,7 +4186,9 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     internal fun markStreamVideoRecovered() {
-        beginPerformance()
+        val now = SystemClock.elapsedRealtime()
+        beginPerformance(now)
+        performanceCollector?.videoResumed(now)
         if (state.value.isNativeStreamReady()) streamSessionRecoveryTracker.reset()
     }
 
@@ -4228,6 +4253,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun recordLocalVideoTransportFallback(reason: String, fallbackSettings: StreamSettings) {
+        recordVideoRecoveryStarted()
         ensureSessionReportAccumulator()
         val currentSettings = state.value.activeStreamSettings ?: effectiveStreamSettings()
         _state.update { current ->
@@ -4348,7 +4374,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             markStreamError("$reason. NVST resume was rejected again. Your cloud session is retained; retry when ready.")
             return
         }
-        performanceCollector?.recoveryAttempt()
+        recordLocalTransportRestart()
         val recoveryAttempt = streamSessionRecoveryTracker.nextAttempt(initialSession.sessionId)
         recordDebugEvent(
             "recovery",
@@ -4944,10 +4970,9 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             }
             persistSubscriptionTier(session, sub)
             _state.update { current ->
+                val active = current.authSession?.takeIf { it.isSameAuthAccount(session) } ?: return@update current
                 current.copy(
-                    authSession = current.authSession?.let { active ->
-                        if (active.isSameAuthAccount(session)) active.withSubscriptionTier(sub) else active
-                    },
+                    authSession = active.withSubscriptionTier(sub),
                     savedAccounts = savedAccountsSnapshot(),
                     subscriptionInfo = sub ?: SubscriptionInfo(membershipTier = ""),
                 )
@@ -5578,6 +5603,13 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Resolve a new host's input before creating it; resuming an existing host cannot add touch. */
+    private fun gameSettingsPersistenceRequest(auth: AuthSession): Boolean? {
+        if (!auth.provider.code.equals("NVIDIA", ignoreCase = true)) return null
+        val current = state.value
+        return current.authSession.isSameAuthAccount(auth) && current.settings.saveInGameSettings &&
+            canRequestInGameSettingsPersistence(auth.provider, current.subscriptionInfo)
+    }
+
     private suspend fun prepareNewSessionInput(game: GameInfo?, settings: StreamSettings): StreamSettings {
         val mode = resolveStreamInputModeAtLaunch(game, settings, allowWebsiteClientOverride = true)
         val resolvedSettings = settings.forStreamInputMode(mode)
@@ -5810,6 +5842,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             signalingUrl = signalingUrl ?: host.takeIf { it.isNotBlank() }?.let { "wss://$it:443/nvst/" }.orEmpty(),
             gpuType = gpuType,
             deviceId = authStore.stableDeviceId(),
+            gameSettingsPersistence = gameSettingsPersistence,
         )
     }
 

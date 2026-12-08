@@ -1565,12 +1565,14 @@ internal val StreamStatsStyle.label: String
     get() = when (this) {
         StreamStatsStyle.Compact -> "Single line"
         StreamStatsStyle.Detailed -> "Multiline"
+        StreamStatsStyle.Small -> "Small"
     }
 
 internal fun StreamStatsStyle.next(): StreamStatsStyle =
     when (this) {
         StreamStatsStyle.Compact -> StreamStatsStyle.Detailed
-        StreamStatsStyle.Detailed -> StreamStatsStyle.Compact
+        StreamStatsStyle.Detailed -> StreamStatsStyle.Small
+        StreamStatsStyle.Small -> StreamStatsStyle.Compact
     }
 
 internal val StreamStatsPosition.label: String

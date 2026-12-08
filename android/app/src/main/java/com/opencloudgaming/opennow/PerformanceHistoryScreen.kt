@@ -318,6 +318,8 @@ private data class HistorySeries(
 
 private val primarySeries = listOf(
     HistorySeries(R.string.performance_fps, PerformanceMetric.StreamFps),
+    HistorySeries(R.string.performance_received_fps, PerformanceMetric.ReceivedFps),
+    HistorySeries(R.string.performance_rendered_fps, PerformanceMetric.RenderedFps),
     HistorySeries(R.string.performance_rtt, PerformanceMetric.RttMs),
     HistorySeries(R.string.performance_bitrate, PerformanceMetric.VideoKbps, 0.001),
     HistorySeries(R.string.performance_packet_loss, PerformanceMetric.LossPercent),
@@ -344,7 +346,9 @@ private fun PerformanceReports(sessions: List<SessionPerformance>) {
                 }
             }
         }
-        items(primarySeries) { series -> HistoryChartCard(reports, colors, series) }
+        items(primarySeries.filter { series ->
+            series.metric != PerformanceMetric.RenderedFps || reports.any { it.range(series.metric) != null }
+        }) { series -> HistoryChartCard(reports, colors, series) }
         item {
             ReportCard(stringResource(R.string.performance_session_events)) {
                 reports.forEachIndexed { i, report ->
@@ -353,6 +357,39 @@ private fun PerformanceReports(sessions: List<SessionPerformance>) {
                     MetricReadout(reportCountLabel(R.string.performance_dropped, report.range(PerformanceMetric.DroppedFrames)?.total?.toLong()?.toString()), colors[i])
                     MetricReadout(reportCountLabel(R.string.performance_freezes, report.range(PerformanceMetric.Freezes)?.total?.toLong()?.toString()), colors[i])
                     MetricReadout(reportCountLabel(R.string.performance_high_rtt, report.range(PerformanceMetric.HighRttSamples)?.total?.toLong()?.toString()), colors[i])
+                    session.rttDistribution?.let { rtt ->
+                        MetricReadout(stringResource(
+                            R.string.performance_rtt_distribution, rttLabel(rtt.medianMs), rttLabel(rtt.p95Ms),
+                            rttLabel(rtt.p99Ms), rtt.samples,
+                        ), colors[i])
+                        MetricReadout(stringResource(
+                            R.string.performance_severe_rtt, SampledRttDistribution.SEVERE_RTT_MS, rtt.severeEpisodes,
+                        ), colors[i])
+                    }
+                    session.videoTiming?.let { timing ->
+                        timing.startupToVideoMs?.let {
+                            MetricReadout(stringResource(R.string.performance_startup_duration, historySeconds(it)), colors[i])
+                        }
+                        if (timing.observedFpsMs > 0) {
+                            MetricReadout(stringResource(
+                                R.string.performance_below_target, historySeconds(timing.belowTargetMs), timing.targetFps,
+                                historySeconds(timing.observedFpsMs),
+                            ), colors[i])
+                        }
+                        timing.observedIceOutageMs?.let {
+                            MetricReadout(stringResource(R.string.performance_ice_outage, historySeconds(it)), colors[i])
+                        }
+                        timing.longestRecoveryMs?.let {
+                            MetricReadout(stringResource(
+                                R.string.performance_recovery_duration, timing.completedRecoveries,
+                                historySeconds(timing.completedRecoveryMs / timing.completedRecoveries.coerceAtLeast(1)),
+                                historySeconds(it),
+                            ), colors[i])
+                        }
+                        timing.unfinishedRecoveryMs?.let {
+                            MetricReadout(stringResource(R.string.performance_recovery_incomplete, historySeconds(it)), colors[i])
+                        }
+                    }
                     MetricReadout(reportCountLabel(R.string.performance_nvst_rtt, report.range(PerformanceMetric.NvstAttachmentRttMs)?.average?.let(::historyNumber)), colors[i])
                     MetricReadout(reportCountLabel(R.string.performance_jitter, report.range(PerformanceMetric.JitterMs)?.average?.let(::historyNumber)), colors[i])
                     MetricReadout(reportCountLabel(R.string.performance_frame_deviation, report.range(PerformanceMetric.InterFrameDeviationMs)?.average?.let(::historyNumber)), colors[i])
@@ -364,7 +401,7 @@ private fun PerformanceReports(sessions: List<SessionPerformance>) {
         }
         item {
             Text(
-                stringResource(R.string.performance_measurement_notes),
+                stringResource(R.string.performance_history_accuracy_notes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -415,36 +452,51 @@ private fun MetricReadout(text: String, color: Color) {
     Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
 }
 
+private data class HistoryPoint(val time: Double, val average: Double, val low: Double, val high: Double)
+
 @Composable
 private fun HistoryChartCard(reports: List<PerformanceHistorySummary>, colors: List<Color>, series: HistorySeries) {
-    val title = stringResource(series.label)
+    val decodedFps = series.metric == PerformanceMetric.StreamFps
+    val title = stringResource(if (decodedFps && reports.all { it.session.videoTiming != null }) {
+        R.string.performance_decoded_fps
+    } else series.label)
     val data = remember(reports, series) {
         reports.map { report ->
             report.session.buckets.mapNotNull { bucket ->
-                bucket.metrics[series.metric]?.let { bucket.offsetMs.toDouble() to it.average * series.multiplier }
+                bucket.metrics[series.metric]?.let {
+                    HistoryPoint(bucket.offsetMs.toDouble(), it.average * series.multiplier,
+                        it.minimum * series.multiplier, it.maximum * series.multiplier)
+                }
             }
         }
     }
     ReportCard(title) {
         reports.forEachIndexed { index, report ->
             val value = report.range(series.metric)
+            val timing = report.session.videoTiming
+            val weightedFps = timing?.takeIf { decodedFps && it.observedFpsMs > 0 }
+                ?.let { it.decodedFrameCount * 1000.0 / it.observedFpsMs }
             val summary = if (value == null) stringResource(R.string.common_unavailable) else stringResource(
                 R.string.performance_range,
-                historyNumber(value.average * series.multiplier),
+                historyNumber(weightedFps ?: value.average * series.multiplier),
                 historyNumber(value.minimum * series.multiplier),
                 historyNumber(value.maximum * series.multiplier),
             )
             MetricReadout(summary, colors[index])
         }
         if (data.any { it.isNotEmpty() }) {
-            val minimum = data.mapNotNull { points -> points.minOfOrNull { it.second } }.minOrNull()!!
-            val maximum = data.mapNotNull { points -> points.maxOfOrNull { it.second } }.maxOrNull()!!
+            val minimum = data.mapNotNull { points -> points.minOfOrNull { it.low } }.minOrNull()!!
+            val maximum = data.mapNotNull { points -> points.maxOfOrNull { it.high } }.maxOrNull()!!
             val duration = reports.maxOf { it.session.elapsedMs }.coerceAtLeast(1).toDouble()
             val outline = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .22f)
             Canvas(Modifier.fillMaxWidth().height(88.dp).semantics { contentDescription = title }) {
                 val inset = 4.dp.toPx()
                 val chartWidth = size.width - inset * 2
                 val chartHeight = size.height - inset * 2
+                fun y(value: Double): Float {
+                    val fraction = if (maximum > minimum) (value - minimum) / (maximum - minimum) else .5
+                    return inset + (1 - fraction).toFloat() * chartHeight
+                }
                 for (fraction in listOf(0f, 0.5f, 1f)) {
                     val y = inset + chartHeight * fraction
                     drawLine(outline, Offset(inset, y), Offset(size.width - inset, y))
@@ -452,12 +504,10 @@ private fun HistoryChartCard(reports: List<PerformanceHistorySummary>, colors: L
                 data.forEachIndexed { index, points ->
                     var previous: Offset? = null
                     var previousTime: Double? = null
-                    for ((time, measurement) in points) {
-                        val position = if (maximum > minimum) (measurement - minimum) / (maximum - minimum) else .5
-                        val point = Offset(
-                            inset + (time / duration).coerceIn(0.0, 1.0).toFloat() * chartWidth,
-                            inset + (1 - position).toFloat() * chartHeight,
-                        )
+                    for ((time, average, low, high) in points) {
+                        val x = inset + (time / duration).coerceIn(0.0, 1.0).toFloat() * chartWidth
+                        val point = Offset(x, y(average))
+                        if (high > low) drawLine(colors[index].copy(alpha = .55f), Offset(x, y(low)), Offset(x, y(high)), 1.dp.toPx())
                         if (previous != null && previousTime != null &&
                             time - previousTime <= reports[index].session.bucketWidthMs
                         ) {
@@ -484,6 +534,11 @@ private fun historyDate(epochMs: Long): String =
 private fun historyNumber(value: Double): String = NumberFormat.getNumberInstance().apply {
     maximumFractionDigits = 1
 }.format(value)
+
+private fun rttLabel(ms: Int): String =
+    if (ms == SampledRttDistribution.OVERFLOW_MS) ">${historyNumber(ms - 1.0)}" else historyNumber(ms.toDouble())
+
+private fun historySeconds(ms: Long): String = historyNumber(ms / 1000.0)
 
 private fun performanceDuration(ms: Long): String =
     android.text.format.DateUtils.formatElapsedTime(ms.coerceAtLeast(0) / 1000)

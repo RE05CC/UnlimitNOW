@@ -45,10 +45,24 @@ class StreamPacketLossRecoveryGateTest {
         assertFalse(gate.observe(stats(lost = 0, received = 1_000), recoveryEligible = true))
     }
 
-    private fun stats(lost: Long, received: Long, displayedLoss: Double = 0.0): StreamRuntimeStats =
+    @Test
+    fun recoveryDoesNotRequestAKeyframeWhenVideoHasAlreadyResumedOrIsUnmeasured() {
+        val gate = StreamPacketLossRecoveryGate()
+        val bad = stats(lost = 60, received = 940)
+        for (decodedFrames in listOf(1L, 120L, null)) {
+            repeat(2) { assertFalse(gate.observe(bad, recoveryEligible = true)) }
+            assertFalse(gate.observe(stats(0, 1_000, decodedFrames = decodedFrames), recoveryEligible = true))
+            assertFalse(gate.observe(stats(0, 1_000), recoveryEligible = true))
+        }
+    }
+
+    private fun stats(
+        lost: Long, received: Long, displayedLoss: Double = 0.0, decodedFrames: Long? = 0,
+    ): StreamRuntimeStats =
         StreamRuntimeStats(
             packetLossPct = displayedLoss,
             packetsLostDelta = lost,
             packetsReceivedDelta = received,
+            decodedFramesDelta = decodedFrames,
         )
 }

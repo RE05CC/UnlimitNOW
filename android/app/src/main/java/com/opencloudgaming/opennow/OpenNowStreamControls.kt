@@ -776,6 +776,7 @@ internal fun StreamControlsPanel(
     onStatusBarDraggingToggle: () -> Unit,
     onStatsStyleCycle: () -> Unit,
     onStatsPositionCycle: () -> Unit,
+    onStatsPositionReset: () -> Unit,
     onStatusBarItemChange: (StreamStatusItem, Boolean) -> Unit,
     onStatsBackgroundEnabledChange: (Boolean) -> Unit,
     onStatsBackgroundOpacityChange: (Float) -> Unit,
@@ -934,6 +935,7 @@ internal fun StreamControlsPanel(
                     onStatusBarDraggingToggle = onStatusBarDraggingToggle,
                     onStatsStyleCycle = onStatsStyleCycle,
                     onStatsPositionCycle = onStatsPositionCycle,
+                    onStatsPositionReset = onStatsPositionReset,
                     onStatusBarItemChange = onStatusBarItemChange,
                     onStatsBackgroundEnabledChange = onStatsBackgroundEnabledChange,
                     onStatsBackgroundOpacityChange = onStatsBackgroundOpacityChange,
@@ -2665,6 +2667,7 @@ private fun LazyListScope.statusBarPageItems(
     onStatusBarDraggingToggle: () -> Unit,
     onStatsStyleCycle: () -> Unit,
     onStatsPositionCycle: () -> Unit,
+    onStatsPositionReset: () -> Unit,
     onStatusBarItemChange: (StreamStatusItem, Boolean) -> Unit,
     onStatsBackgroundEnabledChange: (Boolean) -> Unit,
     onStatsBackgroundOpacityChange: (Float) -> Unit,
@@ -2703,6 +2706,17 @@ private fun LazyListScope.statusBarPageItems(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+    item {
+        ControlActionRow(
+            label = stringResource(R.string.stream_statusbar_position),
+            actionLabel = stringResource(R.string.stream_statusbar_reset_position),
+            enabled = settings.streamStatsCustomX != null || settings.streamStatsCustomY != null,
+            onClick = {
+                onButtonTone()
+                onStatsPositionReset()
+            },
+        )
     }
     item {
         Text(

@@ -364,6 +364,7 @@ class OnScreenControlsSettingsInstrumentedTest {
                         onStatusBarDraggingToggle = { },
                         onStatsStyleCycle = { },
                         onStatsPositionCycle = { },
+                        onStatsPositionReset = { },
                         onStatusBarItemChange = { _, _ -> },
                         onStatsBackgroundEnabledChange = { _ -> },
                         onStatsBackgroundOpacityChange = { _ -> },

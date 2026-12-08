@@ -43,6 +43,8 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -102,6 +104,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -286,9 +289,11 @@ internal fun StreamStatsPill(
     touchControlsHidden: Boolean = false,
     onTouchControlsToggle: (() -> Unit)? = null,
     touchControlsToggleEnabled: Boolean = true,
+    keyboardButtonInteractive: Boolean = true,
 ) {
     if (metrics.enabledCount() == 0 && !keyboardButtonEnabled && onTouchControlsToggle == null) return
-    val compact = style == StreamStatsStyle.Compact
+    val compact = style != StreamStatsStyle.Detailed
+    val small = style == StreamStatsStyle.Small
     val deviceStatus = rememberCompactStreamDeviceStatus(includeWifiName = metrics.wifiSsid)
     val touchControlsButton: @Composable () -> Unit = {
         if (onTouchControlsToggle != null) {
@@ -309,52 +314,58 @@ internal fun StreamStatsPill(
                 description = R.string.stream_panel_cd_keyboard,
                 passthroughId = PASSTHROUGH_ID_STATUS_BAR_KEYBOARD,
                 onClick = onKeyboardOpen,
+                enabled = keyboardButtonInteractive,
             )
         }
     }
     Surface(
-        modifier = modifier
-            .padding(OpenNowSpacing.sm)
-            .widthIn(max = if (compact) 720.dp else 300.dp),
+        modifier = modifier.widthIn(max = if (compact) 720.dp else 300.dp),
         shape = RoundedCornerShape(if (compact) OpenNowRadius.full else OpenNowRadius.lg),
         // This sits over gameplay, so keep the capsule clean and borderless. Top-level Cinema
         // chrome must not leak into the in-stream status overlay.
         color = Panel.copy(alpha = backgroundAlpha),
         tonalElevation = 0.dp,
     ) {
-        if (compact) {
-            Row(
-                Modifier.padding(horizontal = OpenNowSpacing.md, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                touchControlsButton()
-                StreamStatsMetricItems(streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent, sessionStartedAtMs, sessionNowMs, serverLocation)
-                keyboardButton()
-            }
-        } else {
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = OpenNowSpacing.md, vertical = OpenNowSpacing.sm),
-                maxItemsInEachRow = 2,
-                horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                StreamStatsMetricItems(
-                    streamStats,
-                    streamSettings,
-                    metrics,
-                    deviceStatus,
-                    sessionStartBatteryPercent,
-                    sessionStartedAtMs,
-                    sessionNowMs,
-                    serverLocation,
-                    // Two aligned columns instead of a ragged pair of runs.
-                    itemModifier = Modifier.weight(1f),
-                )
-                touchControlsButton()
-                keyboardButton()
+        val label = MaterialTheme.typography.labelSmall
+        ProvideTextStyle(if (small) label.copy(fontSize = 10.sp, lineHeight = 12.sp) else label) {
+            if (compact) {
+                val spacing = if (small) OpenNowSpacing.sm else OpenNowSpacing.md
+                Row(
+                    Modifier.padding(horizontal = spacing, vertical = if (small) 2.dp else 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    touchControlsButton()
+                    StreamStatsMetricItems(
+                        streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent,
+                        sessionStartedAtMs, sessionNowMs, serverLocation, small = small,
+                    )
+                    keyboardButton()
+                }
+            } else {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = OpenNowSpacing.md, vertical = OpenNowSpacing.sm),
+                    maxItemsInEachRow = 2,
+                    horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    StreamStatsMetricItems(
+                        streamStats,
+                        streamSettings,
+                        metrics,
+                        deviceStatus,
+                        sessionStartBatteryPercent,
+                        sessionStartedAtMs,
+                        sessionNowMs,
+                        serverLocation,
+                        // Two aligned columns instead of a ragged pair of runs.
+                        itemModifier = Modifier.weight(1f),
+                    )
+                    touchControlsButton()
+                    keyboardButton()
+                }
             }
         }
     }
@@ -371,7 +382,7 @@ private fun StreamStatusButton(
     Box(
         modifier = Modifier
             .size(28.dp)
-            .streamTouchPassthrough(passthroughId, inflate = 8.dp)
+            .then(if (enabled) Modifier.streamTouchPassthrough(passthroughId, inflate = 8.dp) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -423,16 +434,17 @@ private fun StreamStatsMetricItems(
     serverLocation: String?,
     /** Applied to every item; the expanded layout passes a weight so its two columns line up. */
     itemModifier: Modifier = Modifier,
+    small: Boolean = false,
 ) {
-    // The target is what the user asked for; streamStats.fps is what is actually arriving.
+    // The requested target is used for quality thresholds. An absent measurement stays absent.
     val targetFps = streamSettings.fps
     if (metrics.fps) {
         val fps = streamStats.fps
         StreamStatsText(
-            value = "FPS ${fps ?: targetFps}",
+            value = "FPS ${fps ?: NO_STAT_VALUE}",
             modifier = itemModifier,
             quality = fps?.let { StreamQuality.frameRate(it.toDouble(), targetFps) },
-            contentDescription = stringResource(R.string.stream_stats_cd_fps, fps ?: targetFps),
+            contentDescription = fps?.let { stringResource(R.string.stream_stats_cd_fps, it) },
         )
     }
     if (metrics.ping) {
@@ -484,7 +496,7 @@ private fun StreamStatsMetricItems(
         )
     }
     if (metrics.battery) {
-        StreamBatteryIndicator(deviceStatus, itemModifier)
+        StreamBatteryIndicator(deviceStatus, itemModifier, small)
     }
     if (metrics.sessionBattery) {
         SessionBatteryIndicator(sessionStartBatteryPercent, deviceStatus.batteryPercent, itemModifier)
@@ -501,7 +513,7 @@ private fun StreamStatsMetricItems(
         StreamClockIndicator(itemModifier)
     }
     if (metrics.connection) {
-        StreamNetworkIndicator(deviceStatus, itemModifier)
+        StreamNetworkIndicator(deviceStatus, itemModifier, small)
     }
     if (metrics.wifiSsid && deviceStatus.networkKind == AndroidNetworkKind.Wifi) {
         val ssid = deviceStatus.wifiName
@@ -572,7 +584,7 @@ private fun StreamStatsText(
         color = quality?.tint() ?: TextPrimary,
         // Tabular figures: without these every value is a different width each tick, so the whole
         // row reflows roughly once a second.
-        style = MaterialTheme.typography.labelSmall.numeric(),
+        style = LocalTextStyle.current.numeric(),
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -635,7 +647,7 @@ private fun readCompactStreamDeviceStatus(context: Context, includeWifiName: Boo
 }
 
 @Composable
-private fun StreamBatteryIndicator(status: CompactStreamDeviceStatus, modifier: Modifier = Modifier) {
+private fun StreamBatteryIndicator(status: CompactStreamDeviceStatus, modifier: Modifier, small: Boolean) {
     val description = status.batteryPercent?.let { percent ->
         "Battery $percent percent${if (status.batteryCharging) ", charging" else ""}"
     } ?: "Battery unknown"
@@ -661,7 +673,7 @@ private fun StreamBatteryIndicator(status: CompactStreamDeviceStatus, modifier: 
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(18.dp)) {
+        Box(Modifier.size(if (small) 14.dp else 18.dp)) {
             Icon(
                 imageVector = batteryIcon,
                 contentDescription = null,
@@ -680,7 +692,7 @@ private fun StreamBatteryIndicator(status: CompactStreamDeviceStatus, modifier: 
         Text(
             status.batteryPercent?.let { "$it%" } ?: "--%",
             color = batteryTint,
-            style = MaterialTheme.typography.labelSmall,
+            style = LocalTextStyle.current,
             maxLines = 1,
         )
     }
@@ -703,7 +715,7 @@ private fun SessionBatteryIndicator(startPercent: Int?, currentPercent: Int?, mo
 }
 
 @Composable
-private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier: Modifier = Modifier) {
+private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier: Modifier, small: Boolean) {
     val bars = status.networkBars?.coerceIn(0, 4)
     val label = when (status.networkKind) {
         AndroidNetworkKind.Cellular -> status.cellularGeneration ?: status.networkKind.label
@@ -715,6 +727,7 @@ private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier: 
         AndroidNetworkKind.Wifi -> null
     }
     val description = "${label ?: status.networkKind.label} signal ${bars?.toString() ?: "unknown"} bars"
+    val iconSize = if (small) 14.dp else 20.dp
     Row(
         modifier = modifier.semantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -724,7 +737,7 @@ private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier: 
             Text(
                 label,
                 color = TextPrimary,
-                style = MaterialTheme.typography.labelSmall,
+                style = LocalTextStyle.current,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
@@ -741,7 +754,7 @@ private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier: 
                 },
                 contentDescription = null,
                 tint = TextPrimary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(iconSize),
             )
         } else if (status.networkKind == AndroidNetworkKind.Cellular || status.networkKind == AndroidNetworkKind.Other || status.networkKind == AndroidNetworkKind.Unknown) {
             Icon(
@@ -754,7 +767,7 @@ private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier: 
                 },
                 contentDescription = null,
                 tint = TextPrimary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(iconSize),
             )
         }
     }

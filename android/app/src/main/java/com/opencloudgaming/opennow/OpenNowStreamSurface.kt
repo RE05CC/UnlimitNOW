@@ -22,7 +22,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -279,22 +278,9 @@ internal fun StreamScreen(
     val streamTransportIdentity = session?.nativeStreamTransportIdentity()
     var streamViewportSize by remember { mutableStateOf(IntSize.Zero) }
     var statusPillSize by remember { mutableStateOf(IntSize.Zero) }
-    var statusDrag by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(streamReady, session?.sessionId) {
-        if (!streamReady) {
-            statusBarDragging = false
-            statusDrag = Offset.Zero
-        }
+        if (!streamReady) statusBarDragging = false
     }
-    val statusMaxX = (streamViewportSize.width - statusPillSize.width).coerceAtLeast(0).toFloat()
-    val statusMaxY = (streamViewportSize.height - statusPillSize.height).coerceAtLeast(0).toFloat()
-    val presetStatusX = when (state.settings.streamStatsPosition) {
-        StreamStatsPosition.Left -> 0f
-        StreamStatsPosition.Center -> statusMaxX / 2f
-        StreamStatsPosition.Right -> statusMaxX
-    }
-    val statusX = ((state.settings.streamStatsCustomX?.times(statusMaxX) ?: presetStatusX) + statusDrag.x).coerceIn(0f, statusMaxX)
-    val statusY = ((state.settings.streamStatsCustomY?.times(statusMaxY) ?: 0f) + statusDrag.y).coerceIn(0f, statusMaxY)
     val openStreamKeyboard = {
         NativeStreamInputRouter.setStreamUiActive(true)
         controlsOpen = false
@@ -334,10 +320,7 @@ internal fun StreamScreen(
     LaunchedEffect(state.remoteStatsToggleRequestToken) {
         if (state.remoteStatsToggleRequestToken > 0 && streamReady) {
             statsVisible = !statsVisible
-            if (!statsVisible) {
-                statusBarDragging = false
-                statusDrag = Offset.Zero
-            }
+            if (!statsVisible) statusBarDragging = false
         }
     }
     val streamOverlayOpen = controlsOpen || exitConfirmOpen || keyboardOpen || streamGuideOpen ||
@@ -371,7 +354,6 @@ internal fun StreamScreen(
             controlsOpen -> controlsOpen = false
             statusBarDragging -> {
                 statusBarDragging = false
-                statusDrag = Offset.Zero
             }
             else -> openControls("back")
         }
@@ -402,6 +384,7 @@ internal fun StreamScreen(
                 markInitialVideoFrameRendered()
             },
             onTransportRestarted = viewModel::recordLocalTransportRestart,
+            onVideoRecoveryStarted = viewModel::recordVideoRecoveryStarted,
             onStats = {
                 streamStats = it
                 viewModel.updateStreamRuntimeStats(it)
@@ -955,10 +938,15 @@ internal fun StreamScreen(
                 vibrationEnabled = state.settings.vibrationEnabled,
                 hapticsOutput = state.settings.hapticsOutput,
             )
-            val topNoticePadding = if (
-                statsVisible && statusMaxX > 0f &&
-                statusX in (statusMaxX * 0.25f)..(statusMaxX * 0.75f) && statusY < 48f
-            ) 48 else 8
+            val statusPlacement = streamStatusPlacement(
+                viewport = streamViewportSize,
+                pill = if (statsVisible) statusPillSize else IntSize.Zero,
+                settings = state.settings,
+                editing = statusBarDragging && !controlsOpen && !exitConfirmOpen && !keyboardOpen &&
+                    !streamGuideOpen && !physicalControllerPromptOpen && inputModePromptOpen == null,
+                onCommit = { viewModel.setStreamStatusPosition(it.x, it.y) },
+            )
+            val topNoticePadding = statusPlacement.topNoticeOffset
             if (statsVisible) {
                 StreamStatsPill(
                     streamStats = streamStats,
@@ -978,32 +966,10 @@ internal fun StreamScreen(
                         { touchControlsHidden = !touchControlsHidden }
                     } else null,
                     touchControlsToggleEnabled = !streamOverlayOpen,
-                    modifier = streamStatusBarPlacement(statusX, statusY)
+                    keyboardButtonInteractive = !statusBarDragging,
+                    modifier = statusPlacement.modifier
                         .then(if (touchControlsShortcutAvailable && !streamOverlayOpen) Modifier.zIndex(1f) else Modifier)
-                        .onSizeChanged { statusPillSize = it }
-                        .then(if (statusBarDragging) Modifier.pointerInput(
-                            state.settings.streamStatsCustomX,
-                            state.settings.streamStatsCustomY,
-                            statusMaxX,
-                            statusMaxY,
-                            presetStatusX,
-                        ) {
-                            detectDragGestures(
-                                onDragEnd = {
-                                    val movedX = ((state.settings.streamStatsCustomX?.times(statusMaxX) ?: presetStatusX) + statusDrag.x).coerceIn(0f, statusMaxX)
-                                    val movedY = ((state.settings.streamStatsCustomY?.times(statusMaxY) ?: 0f) + statusDrag.y).coerceIn(0f, statusMaxY)
-                                    viewModel.updateSettings(state.settings.copy(
-                                        streamStatsCustomX = if (statusMaxX > 0f) movedX / statusMaxX else 0f,
-                                        streamStatsCustomY = if (statusMaxY > 0f) movedY / statusMaxY else 0f,
-                                    ))
-                                    statusDrag = Offset.Zero
-                                },
-                                onDragCancel = { statusDrag = Offset.Zero },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                statusDrag += dragAmount
-                            }
-                        } else Modifier),
+                        .onSizeChanged { statusPillSize = it },
                 )
             }
             if (recordingPhase == StreamRecorderPhase.Recording) {
@@ -1084,7 +1050,6 @@ internal fun StreamScreen(
                     onClick = {
                         playButtonTone()
                         statusBarDragging = false
-                        statusDrag = Offset.Zero
                     },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
                     shape = RoundedCornerShape(999.dp),
@@ -1231,27 +1196,21 @@ internal fun StreamScreen(
                     },
                     onStatsToggle = {
                         statsVisible = !statsVisible
-                        if (!statsVisible) {
-                            statusBarDragging = false
-                            statusDrag = Offset.Zero
-                        }
+                        if (!statsVisible) statusBarDragging = false
                         viewModel.updateSettings(state.settings.copy(showStatsOnLaunch = statsVisible))
                     },
                     onStatusBarDraggingToggle = {
                         statusBarDragging = !statusBarDragging
-                        statusDrag = Offset.Zero
                         if (statusBarDragging) controlsOpen = false
                     },
                     onStatsStyleCycle = {
                         viewModel.updateSettings(state.settings.copy(streamStatsStyle = state.settings.streamStatsStyle.next()))
                     },
                     onStatsPositionCycle = {
-                        statusDrag = Offset.Zero
-                        viewModel.updateSettings(state.settings.copy(
-                            streamStatsPosition = state.settings.streamStatsPosition.next(),
-                            streamStatsCustomX = null,
-                            streamStatsCustomY = null,
-                        ))
+                        viewModel.setStreamStatusPosition(null, null, cyclePreset = true)
+                    },
+                    onStatsPositionReset = {
+                        viewModel.setStreamStatusPosition(null, null)
                     },
                     onStatusBarItemChange = { item, enabled ->
                         viewModel.updateSettings(item.setEnabled(state.settings, enabled))

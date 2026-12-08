@@ -23,7 +23,8 @@ class PerformanceHistoryUiInstrumentedTest {
         val store = PerformanceHistoryStore(context, dbName)
         fun save(game: String, transport: PerformanceTransport, time: Long, fps: Int) {
             val collector = SessionPerformanceCollector(game, StreamSettings(fps = fps), "test", "fixture", time, 0)
-            collector.record(1000, StreamRuntimeStats(transport = transport, fps = fps, bitrateKbps = 16000))
+            collector.record(1000, StreamRuntimeStats(transport = transport, fps = fps, bitrateKbps = 16000,
+                decodedFramesDelta = fps.toLong(), videoIntervalMs = 1_000.0))
             store.save(collector.snapshotIfDue(4000, "stopped")!!)
         }
         try {

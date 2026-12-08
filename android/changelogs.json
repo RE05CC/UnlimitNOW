@@ -1,4 +1,14 @@
 {
+  "218": {
+    "version": "2.8.0",
+    "notes": [
+      "WebRTC recovery now accounts for ongoing video activity during temporary network disruptions.",
+      "Added a GeForce NOW Ultimate option to request saving supported in-game settings on new sessions.",
+      "Move the status pill into letterbox areas and restore its position between sessions. The Small style and Reset position are available in Stream Controls.",
+      "Performance history now shows active decoded FPS, sampled RTT percentiles and recovery timing.",
+      "The compact Space UI shows more of the game catalog."
+    ]
+  },
   "217": {
     "version": "2.7.0",
     "notes": [

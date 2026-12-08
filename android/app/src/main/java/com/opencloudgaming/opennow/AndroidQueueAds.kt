@@ -46,7 +46,11 @@ internal fun mergeQueueSessionState(
     next: SessionInfo,
     preserveMissingAdState: Boolean = true,
 ): SessionInfo {
-    val merged = next.copy(assignedZone = next.assignedZone ?: previous.assignedZone)
+    val merged = next.copy(
+        assignedZone = next.assignedZone ?: previous.assignedZone,
+        gameSettingsPersistence = next.gameSettingsPersistence ?: previous.gameSettingsPersistence
+            .takeIf { previous.sessionId == next.sessionId },
+    )
     if (merged.isReadyForStream()) return merged
     return merged.copy(
         adState = mergeQueueAdState(previous.adState, next.adState, preserveMissingAdState),

@@ -26,6 +26,7 @@ internal data class InboundVideoCounters(
         }
         val seconds = (atMs - previous.atMs) / 1000.0
         val frames = delta(decoded, previous.decoded)
+        val videoBytes = delta(bytes, previous.bytes)
         val packets = if (lostPackets != null && receivedPackets != null &&
             previous.lostPackets != null && previous.receivedPackets != null
         ) streamPacketDelta(lostPackets, receivedPackets, previous.lostPackets, previous.receivedPackets) else null
@@ -33,7 +34,7 @@ internal data class InboundVideoCounters(
         val interFrameMs = averageMs(interFrameSeconds, previous.interFrameSeconds, renderedFrames)
         val meanSquaredMs = averageMs(squaredInterFrameSeconds, previous.squaredInterFrameSeconds, renderedFrames)?.times(1000.0)
         return StreamRuntimeStats(
-            bitrateKbps = delta(bytes, previous.bytes)?.let { (it * 0.008 / seconds).roundToInt() },
+            bitrateKbps = videoBytes?.let { (it * 0.008 / seconds).roundToInt() },
             receivedFps = delta(received, previous.received)?.let { (it / seconds).roundToInt() },
             decodedFps = frames?.let { (it / seconds).roundToInt() },
             decodeMs = averageMs(decodeSeconds, previous.decodeSeconds, frames),
@@ -45,6 +46,10 @@ internal data class InboundVideoCounters(
             packetsReceivedDelta = packets?.received,
             droppedFramesDelta = delta(dropped, previous.dropped),
             freezeCountDelta = delta(freezes, previous.freezes),
+            videoIntervalMs = atMs - previous.atMs,
+            decodedFramesDelta = frames,
+            receivedVideoBytesDelta = videoBytes,
+            renderedFps = renderedFrames?.let { (it / seconds).roundToInt() },
         )
     }
 

@@ -66,7 +66,7 @@ internal class StreamPacketLossWindow(
 }
 
 /**
- * Requests one clean frame after a sustained raw-loss burst ends.
+ * Requests one clean frame if packets resume after a sustained loss burst and decoding is stalled.
  *
  * This deliberately does not change stream settings or restart transport. Waiting for a healthy
  * sample avoids adding a large keyframe while the lossy path is still congested.
@@ -117,6 +117,7 @@ internal class StreamPacketLossRecoveryGate(
         consecutiveBadSamples = 0
         if (!recoveryArmed) return false
         recoveryArmed = false
+        if (stats.decodedFramesDelta != 0L) return false
         if (remainingCooldownSamples > 0) return false
         remainingCooldownSamples = cooldownSamples
         return true

@@ -2,6 +2,8 @@ package com.opencloudgaming.opennow
 
 import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Serializable enum class PerformanceTransport { WebRTC, NVST }
 
@@ -9,6 +11,7 @@ import java.util.UUID
 internal enum class PerformanceMetric {
     StreamFps, ReceivedFps, DecodedFps, RttMs, NvstAttachmentRttMs, VideoKbps, DecodeMs, JitterMs, BufferMs, InterFrameMs, InterFrameDeviationMs,
     LossPercent, NvstCumulativeLossPercent, HighRttSamples, LostPackets, ReceivedPackets, DroppedFrames, Freezes, BatteryPercent, BatteryC,
+    RenderedFps,
 }
 
 /** Across observation intervals, with independent coverage for each metric. */
@@ -49,6 +52,62 @@ private class RangeBuilder {
 internal data class PerformanceBucket(val offsetMs: Long, val metrics: Map<PerformanceMetric, PerformanceRange>)
 
 @Serializable
+internal data class SessionVideoTiming(
+    val startupToVideoMs: Long?,
+    val targetFps: Int,
+    val observedFpsMs: Long,
+    val decodedFrameCount: Long,
+    val belowTargetMs: Long,
+    val observedIceOutageMs: Long?,
+    val completedRecoveries: Int,
+    val completedRecoveryMs: Long,
+    val longestRecoveryMs: Long?,
+    val unfinishedRecoveryMs: Long?,
+)
+
+@Serializable
+internal data class SampledRttDistribution(
+    val samples: Long, val medianMs: Int, val p95Ms: Int, val p99Ms: Int, val severeEpisodes: Int,
+) {
+    companion object {
+        const val OVERFLOW_MS = 4_001
+        const val SEVERE_RTT_MS = 250
+    }
+}
+
+/** Exact nearest ranks for integer-ms readings up to 4 s, with one bucket for the tail. */
+private class RttHistogram {
+    private val bins = IntArray(SampledRttDistribution.OVERFLOW_MS + 1)
+    private var count = 0L
+    private var severe = false
+    private var severeEpisodes = 0
+
+    fun observe(rttMs: Int?) {
+        if (rttMs == null || rttMs < 0) return
+        bins[rttMs.coerceAtMost(SampledRttDistribution.OVERFLOW_MS)]++
+        count++
+        val overThreshold = rttMs >= SampledRttDistribution.SEVERE_RTT_MS
+        if (overThreshold && !severe) severeEpisodes++
+        severe = overThreshold
+    }
+
+    fun snapshot(): SampledRttDistribution? {
+        if (count == 0L) return null
+        return SampledRttDistribution(count, percentile(50), percentile(95), percentile(99), severeEpisodes)
+    }
+
+    private fun percentile(percent: Int): Int {
+        val rank = (count * percent + 99) / 100
+        var accumulated = 0L
+        for (index in bins.indices) {
+            accumulated += bins[index]
+            if (accumulated >= rank) return index
+        }
+        return SampledRttDistribution.OVERFLOW_MS
+    }
+}
+
+@Serializable
 internal data class SessionPerformance(
     val id: String, val startedAtEpochMs: Long, val elapsedMs: Long, val revision: Long,
     val end: String?, val game: String, val appVersion: String, val zone: String?,
@@ -57,6 +116,8 @@ internal data class SessionPerformance(
     val resolutions: Set<String>, val bucketWidthMs: Long, val buckets: List<PerformanceBucket>,
     val observedRecoveryAttempts: Int, val firstBatteryPercent: Int?, val lastBatteryPercent: Int?,
     val observedCharging: Boolean?, val worstThermal: AndroidThermalStatus?,
+    val videoTiming: SessionVideoTiming? = null,
+    val rttDistribution: SampledRttDistribution? = null,
 )
 
 /** Main-thread session owner. No frame callbacks, polling, network or disk operations. */
@@ -67,6 +128,8 @@ internal class SessionPerformanceCollector(
     private val version: String,
     private val wallStart: Long,
     private val elapsedStart: Long,
+    private val startupToVideoMs: Long? = null,
+    private val targetFps: Int = settings.fps,
 ) {
     private val id = UUID.randomUUID().toString()
     private var width = 10_000L
@@ -82,6 +145,16 @@ internal class SessionPerformanceCollector(
     private var charging: Boolean? = null
     private var worstThermal: AndroidThermalStatus? = null
     private var recoveryAttempts = 0
+    private var activeSinceMs = elapsedStart
+    private var recoveringSinceMs: Long? = null
+    private var completedRecoveries = 0
+    private var completedRecoveryMs = 0L
+    private var longestRecoveryMs: Long? = null
+    private var observedFpsMs = 0.0
+    private var decodedFrameCount = 0L
+    private var belowTargetMs = 0.0
+    private var observedIceOutageMs: Double? = null
+    private val rttHistogram = RttHistogram()
 
     private fun bucket(now: Long): MutableMap<PerformanceMetric, RangeBuilder> {
         lastElapsed = maxOf(now, lastElapsed)
@@ -109,11 +182,29 @@ internal class SessionPerformanceCollector(
         stats.resolution?.takeIf { resolutions.size < 16 && parseResolutionPixelsOrNull(it) != null }
             ?.let { resolutions.add(it.take(32)) }
         stats.codec?.takeIf { codecs.size < 16 && it.isNotBlank() }?.let { codecs.add(it.take(64)) }
+        val videoIntervalMs = stats.videoIntervalMs?.takeIf { it > 0 && it <= MAX_VIDEO_INTERVAL_MS }
+        val decoded = stats.decodedFramesDelta?.takeIf { it >= 0 }
+        val confirmedIceOutage = stats.icePathDownForVideoInterval == true && decoded == 0L && stats.receivedVideoBytesDelta == 0L
+        if (videoIntervalMs != null && confirmedIceOutage) {
+            observedIceOutageMs = (observedIceOutageMs ?: 0.0) + videoIntervalMs
+        }
+        if (decoded != null && decoded > 0) videoResumed(now)
+        val activeVideoWindow = !confirmedIceOutage && recoveringSinceMs == null &&
+            videoIntervalMs != null && now - videoIntervalMs >= activeSinceMs
         with(bucket(now)) {
-            observe(PerformanceMetric.StreamFps, stats.fps)
-            observe(PerformanceMetric.ReceivedFps, stats.receivedFps)
-            observe(PerformanceMetric.DecodedFps, stats.decodedFps)
+            if (activeVideoWindow && videoIntervalMs != null) {
+                if (decoded != null) {
+                    val fps = (decoded * 1000.0 / videoIntervalMs).roundToInt()
+                    observedFpsMs += videoIntervalMs
+                    decodedFrameCount += decoded
+                    if (fps < targetFps) belowTargetMs += videoIntervalMs
+                    observe(PerformanceMetric.StreamFps, fps)
+                }
+                observe(PerformanceMetric.ReceivedFps, stats.receivedFps)
+                observe(PerformanceMetric.RenderedFps, stats.renderedFps)
+            }
             if (stats.transport == PerformanceTransport.WebRTC) {
+                rttHistogram.observe(stats.pingMs)
                 observe(PerformanceMetric.RttMs, stats.pingMs)
                 stats.pingMs?.takeIf { it >= 0 }?.let { observe(PerformanceMetric.HighRttSamples, if (it >= 100) 1 else 0) }
             }
@@ -148,7 +239,24 @@ internal class SessionPerformanceCollector(
         }
     }
 
-    fun recoveryAttempt() { recoveryAttempts++ }
+    fun recoveryStarted(now: Long) {
+        if (recoveringSinceMs == null) recoveringSinceMs = now
+    }
+
+    fun recoveryAttempt(now: Long) {
+        recoveryAttempts++
+        recoveryStarted(now)
+    }
+
+    fun videoResumed(now: Long) {
+        val started = recoveringSinceMs ?: return
+        recoveringSinceMs = null
+        activeSinceMs = maxOf(activeSinceMs, now)
+        val duration = (now - started).coerceAtLeast(0)
+        completedRecoveries++
+        completedRecoveryMs += duration
+        longestRecoveryMs = maxOf(longestRecoveryMs ?: 0, duration)
+    }
 
     /** An unfinished checkpoint survives process death. The unobserved tail has unknown duration. */
     fun snapshotIfDue(now: Long, end: String? = null): SessionPerformance? {
@@ -161,11 +269,17 @@ internal class SessionPerformanceCollector(
             resolutions.toSet(), width, buckets.map { (index, metrics) ->
                 PerformanceBucket(index * width, metrics.mapValues { it.value.snapshot() })
             }, recoveryAttempts, firstBattery, lastBattery, charging, worstThermal,
+            SessionVideoTiming(
+                startupToVideoMs, targetFps, observedFpsMs.roundToLong(), decodedFrameCount, belowTargetMs.roundToLong(),
+                observedIceOutageMs?.roundToLong(), completedRecoveries, completedRecoveryMs, longestRecoveryMs,
+                recoveringSinceMs?.let { (now - it).coerceAtLeast(0) },
+            ), rttHistogram.snapshot(),
         )
     }
 
     companion object {
         const val MAX_BUCKETS = 180
         const val CHECKPOINT_MS = 120_000L
+        private const val MAX_VIDEO_INTERVAL_MS = 3_000.0
     }
 }

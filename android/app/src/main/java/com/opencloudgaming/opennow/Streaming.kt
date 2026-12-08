@@ -244,6 +244,7 @@ class NativeStreamClient(
     private val onSessionRecoveryRequired: (StreamSessionRecoveryRequest) -> Unit = {},
     private val onFirstVideoFrameRendered: () -> Unit = {},
     private val onTransportRestarted: () -> Unit = {},
+    private val onVideoRecoveryStarted: () -> Unit = {},
     private val onStats: (StreamRuntimeStats) -> Unit = {},
     private val onControllerMouseAssistChanged: (Boolean) -> Unit = {},
 ) : TouchOverlayInput {
@@ -412,6 +413,8 @@ class NativeStreamClient(
     private var statsJob: Job? = null
     private val statsPollGate = RuntimeStatsPollGate()
     private var iceRecoveryJob: Job? = null
+    private var softIceRecoveryJob: Job? = null
+    private var softIceRecovery: IceDisconnectRecovery? = null
     private var offerTimeoutJob: Job? = null
     private var bitrateUpdateJob: Job? = null
     internal var settings: StreamSettings = StreamSettings()
@@ -434,6 +437,7 @@ class NativeStreamClient(
     private var consecutiveTransportProgressSamples = 0
     private var sessionRecoveryRequested = false
     private var lastIceState: PeerConnection.IceConnectionState? = null
+    private var iceUnreachableSinceMs: Long? = null
     private var audioMuted = false
     private var microphoneMuted = false
     private var virtualButtons = 0
@@ -579,6 +583,7 @@ class NativeStreamClient(
         val stats: StreamRuntimeStats,
         val bytesReceived: Long?,
         val framesDecoded: Long?,
+        val sampledAtMs: Long,
     )
 
     private data class MicrophoneResources(
@@ -1002,10 +1007,9 @@ class NativeStreamClient(
         bitrateUpdateJob?.cancel()
         bitrateUpdateJob = null
         liveBitrateLimitKbps = null
-        lastStatsSample = null
+        resetRuntimeStatsSampling()
         processCpuSampler.reset()
         ProcessCpuDiagnostics.beginStream()
-        packetLossWindow.reset()
         packetLossRecoveryGate.reset()
         decoderRecoveryGate.reset()
         livenessWatchdog.reset()
@@ -2584,8 +2588,8 @@ class NativeStreamClient(
         wifiPerformance.acquire()
         inputDropLogged = false
         lastIceState = null
-        lastStatsSample = null
-        packetLossWindow.reset()
+        iceUnreachableSinceMs = null
+        resetRuntimeStatsSampling()
         packetLossRecoveryGate.reset()
         transportHasStableMedia = false
         consecutiveTransportProgressSamples = 0
@@ -2709,6 +2713,7 @@ class NativeStreamClient(
     }
 
     private fun closeTransport(clearInputState: Boolean, cancelRecovery: Boolean = true) {
+        cancelSoftIceRecovery()
         wifiPerformance.release()
         val closingNvst = nvstTransport
         closingNvst?.stop()
@@ -2738,11 +2743,11 @@ class NativeStreamClient(
         resetMouseMoveBurstLimiter()
         resetNativeTouchMoveLimiter()
         resetGamepadStateBurstLimiter()
-        lastStatsSample = null
-        packetLossWindow.reset()
+        resetRuntimeStatsSampling()
         packetLossRecoveryGate.reset()
         decoderRecoveryGate.reset()
         lastIceState = null
+        iceUnreachableSinceMs = null
         livenessWatchdog.reset()
         val closingSignaling = signaling
         val closingRenderer = renderer
@@ -2821,7 +2826,7 @@ class NativeStreamClient(
                 // healthy or independently reconnectable. Even an explicit 410 is probed through
                 // session recovery before the local client leaves the stream.
                 val disposition = signalingFailureDisposition(event.reason)
-                if (shouldPreserveMediaAfterSignalingFailure(disposition, lastIceState)) {
+                if (shouldPreserveMediaAfterSignalingFailure(disposition, lastIceState, softIceRecoveryJob?.isActive == true)) {
                     recordStreamDiagnostic(
                         "signaling disconnected while ICE=${lastIceState?.name}; preserving active media transport",
                     )
@@ -2846,7 +2851,7 @@ class NativeStreamClient(
             is SignalingEvent.Error -> {
                 recordStreamDiagnostic("signaling error ${event.message}")
                 val disposition = signalingFailureDisposition(event.message)
-                if (shouldPreserveMediaAfterSignalingFailure(disposition, lastIceState)) {
+                if (shouldPreserveMediaAfterSignalingFailure(disposition, lastIceState, softIceRecoveryJob?.isActive == true)) {
                     recordStreamDiagnostic(
                         "signaling error while ICE=${lastIceState?.name}; preserving active media transport",
                     )
@@ -3351,11 +3356,21 @@ class NativeStreamClient(
             if (generation != transportGeneration) return@launch
             val previous = lastIceState
             lastIceState = state
+            iceUnreachableSinceMs = when (state) {
+                PeerConnection.IceConnectionState.DISCONNECTED,
+                PeerConnection.IceConnectionState.FAILED,
+                -> iceUnreachableSinceMs ?: SystemClock.elapsedRealtime()
+                else -> null
+            }
             recordStreamDiagnostic("ice connection ${previous?.name ?: "none"} -> ${state?.name ?: "null"} generation=$generation")
             when (state) {
                 PeerConnection.IceConnectionState.CONNECTED,
                 PeerConnection.IceConnectionState.COMPLETED,
                 -> {
+                    cancelSoftIceRecovery()
+                    if (previous == PeerConnection.IceConnectionState.CONNECTED ||
+                        previous == PeerConnection.IceConnectionState.COMPLETED
+                    ) return@launch
                     iceRecoveryJob?.cancel()
                     iceRecoveryJob = null
                     livenessWatchdog.markConnected(SystemClock.elapsedRealtime())
@@ -3371,17 +3386,43 @@ class NativeStreamClient(
                 }
                 PeerConnection.IceConnectionState.DISCONNECTED -> {
                     emitState("ICE_DISCONNECTED")
-                    scheduleTransportReconnect("ICE disconnected", ICE_DISCONNECTED_GRACE_MS, generation)
+                    scheduleSoftIceRecovery(generation)
                 }
                 PeerConnection.IceConnectionState.FAILED -> {
+                    cancelSoftIceRecovery()
                     emitState("ICE_FAILED")
                     scheduleTransportReconnect("ICE failed", ICE_FAILED_RECONNECT_DELAY_MS, generation)
                 }
                 PeerConnection.IceConnectionState.CHECKING,
                 PeerConnection.IceConnectionState.NEW,
-                -> emitState(state.toIceStatusLabel())
-                PeerConnection.IceConnectionState.CLOSED -> Unit
+                -> {
+                    cancelSoftIceRecovery()
+                    emitState(state.toIceStatusLabel())
+                }
+                PeerConnection.IceConnectionState.CLOSED -> cancelSoftIceRecovery()
                 null -> Unit
+            }
+        }
+    }
+
+    private fun cancelSoftIceRecovery() {
+        softIceRecoveryJob?.cancel()
+        softIceRecoveryJob = null
+        softIceRecovery = null
+    }
+
+    private fun scheduleSoftIceRecovery(generation: Int) {
+        if (softIceRecoveryJob?.isActive == true) return
+        val recovery = IceDisconnectRecovery(SystemClock.elapsedRealtime())
+        softIceRecovery = recovery
+        softIceRecoveryJob = scope.launch {
+            while (generation == transportGeneration && lastIceState == PeerConnection.IceConnectionState.DISCONNECTED) {
+                val remainingMs = recovery.remainingMs(SystemClock.elapsedRealtime())
+                if (remainingMs == 0L) {
+                    if (iceRecoveryJob?.isActive != true) restartTransport("ICE disconnected without video progress")
+                    return@launch
+                }
+                delay(remainingMs)
             }
         }
     }
@@ -3395,7 +3436,6 @@ class NativeStreamClient(
         iceRecoveryJob = scope.launch {
             if (delayMs > 0) delay(delayMs)
             if (generation != transportGeneration) return@launch
-            if (reason == "ICE disconnected" && lastIceState != PeerConnection.IceConnectionState.DISCONNECTED) return@launch
             restartTransport(reason)
         }
     }
@@ -3805,6 +3845,7 @@ class NativeStreamClient(
                         val cpuSample = processCpuSampler.sample()
                         cpuSample?.let(ProcessCpuDiagnostics::record)
                         val snapshot = buildRuntimeStatsSnapshot(
+                            generation = generation,
                             timestampMs = report.timestampUs / 1000.0,
                             stats = report.statsMap.values,
                             cpuSample = cpuSample,
@@ -3812,7 +3853,12 @@ class NativeStreamClient(
                         scope.launch {
                             if (!isCurrentPeerOperation(generation, transportGeneration, pc, peerConnection)) return@launch
                             handleMediaLiveness(snapshot)
-                            onStats(snapshot.stats)
+                            val since = iceUnreachableSinceMs
+                            val interval = snapshot.stats.videoIntervalMs
+                            val stats = if (since != null && interval != null && snapshot.sampledAtMs - interval >= since) {
+                                snapshot.stats.copy(icePathDownForVideoInterval = true)
+                            } else snapshot.stats
+                            onStats(stats)
                         }
                     } finally {
                         statsPollGate.finish(request)
@@ -3829,11 +3875,19 @@ class NativeStreamClient(
     }
 
     @Synchronized
+    private fun resetRuntimeStatsSampling() {
+        lastStatsSample = null
+        packetLossWindow.reset()
+    }
+
+    @Synchronized
     private fun buildRuntimeStatsSnapshot(
+        generation: Int,
         timestampMs: Double,
         stats: Collection<RTCStats>,
         cpuSample: ProcessCpuUsageSample?,
     ): RuntimeStatsSnapshot? {
+        if (generation != transportGeneration) return null
         if (!isNewerStreamStatsSample(timestampMs, lastStatsSample?.atMs)) {
             recordStreamDiagnostic("stale runtime stats ignored timestampMs=$timestampMs previousMs=${lastStatsSample?.atMs}")
             return null
@@ -3914,10 +3968,12 @@ class NativeStreamClient(
             ),
             bytesReceived = bytesReceived,
             framesDecoded = framesDecoded,
+            sampledAtMs = SystemClock.elapsedRealtime(),
         )
     }
 
     private fun handleMediaLiveness(snapshot: RuntimeStatsSnapshot) {
+        softIceRecovery?.observe(snapshot.sampledAtMs, snapshot.stats)
         val connected = lastIceState == PeerConnection.IceConnectionState.CONNECTED ||
             lastIceState == PeerConnection.IceConnectionState.COMPLETED
         val action = livenessWatchdog.observe(
@@ -3996,6 +4052,7 @@ class NativeStreamClient(
         when (action) {
             StreamLivenessAction.None -> Unit
             is StreamLivenessAction.RequestKeyframe -> {
+                onVideoRecoveryStarted()
                 signaling?.requestKeyframe(
                     reason = "media_stall",
                     backlogFrames = 0,

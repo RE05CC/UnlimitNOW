@@ -845,7 +845,19 @@ private fun SettingsContent(
     ) {
         PerformanceHistorySettings(settings, viewModel.performanceHistory, viewModel::updateSettings)
     }
-    CategorySettingsSection(selectedCategory, SettingsCategory.Stream, searchQuery, stringResource(R.string.settings_section_stream_quality), "stream", "quality", "preset", "data saver", "low", "medium", "high", "custom", "resolution", "aspect ratio", "fps", "bitrate") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.Stream, searchQuery, stringResource(R.string.settings_section_stream_quality), "stream", "quality", "preset", "data saver", "low", "medium", "high", "custom", "resolution", "aspect ratio", "fps", "bitrate", "save", "in-game", "graphics") {
+                if (!boosteroidActive) {
+                    val persistenceAvailable = canRequestInGameSettingsPersistence(
+                        state.authSession?.provider, state.subscriptionInfo,
+                    )
+                    SettingSwitch(
+                        label = stringResource(R.string.settings_save_in_game_settings),
+                        checked = persistenceAvailable && settings.saveInGameSettings,
+                        enabled = persistenceAvailable,
+                        description = stringResource(R.string.settings_save_in_game_settings_desc) + " " +
+                            stringResource(R.string.settings_save_in_game_settings_eligibility),
+                    ) { enabled -> viewModel.updateSettings(settings.copy(saveInGameSettings = enabled)) }
+                }
                 ChoiceMenuRow(
                     label = stringResource(R.string.settings_stream_preset),
                     options = StreamPreset.entries.map { preset ->
