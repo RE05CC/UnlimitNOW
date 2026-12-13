@@ -10,7 +10,8 @@ import androidx.browser.customtabs.CustomTabsIntent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -59,7 +60,6 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
@@ -71,6 +71,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlin.math.min
 
@@ -1211,7 +1212,7 @@ class GfnAuthRepository(
     private val authStore: AuthStore,
     private val http: OkHttpClient = defaultHttpClient(),
 ) {
-    private val externalOAuthRedirects = Channel<Map<String, String>>(capacity = 4)
+    private val pendingLogin = AtomicReference<BrowserAuthorization?>()
     private var lastUnauthorizedRefresh: UnauthorizedRefreshAttempt? = null
 
     private data class UnauthorizedRefreshAttempt(val session: AuthSession, val startedAtMs: Long)
@@ -1326,33 +1327,33 @@ class GfnAuthRepository(
         provider: LoginProvider,
         onAuthorizationCodeReceived: suspend () -> Unit = {},
     ): AuthSession {
-        drainExternalOAuthRedirects()
-        val callbackServers = openAvailableCallbackServers()
-        val port = callbackServers.port
         val verifier = randomBase64Url(64).take(86)
         val challenge = sha256Base64Url(verifier)
-        val authUrl = buildAuthUrl(provider, challenge, port)
-        val code = coroutineScope {
-            val codeDeferred = async(Dispatchers.IO) { waitForAuthorizationCode(callbackServers) }
-            runCatching {
-                verifyCallbackListenerReachable(port)
-            }.onFailure { error ->
-                codeDeferred.cancel()
-                callbackServers.close()
-                throw IllegalStateException(
-                    "OAuth callback listener was not reachable on localhost:$port before opening the browser.",
-                    error,
-                )
+        val state = randomBase64Url(32)
+        val callbackServers = openAvailableCallbackServers()
+        val port = callbackServers.port
+        val code = callbackServers.use {
+            val attempt = BrowserAuthorization(port, state)
+            check(pendingLogin.compareAndSet(null, attempt)) { "Sign-in is already in progress." }
+            try {
+                val authUrl = buildAuthUrl(provider, challenge, attempt)
+                coroutineScope {
+                    val codeDeferred = async(Dispatchers.IO) { waitForAuthorizationCode(callbackServers, attempt) }
+                    try {
+                        verifyCallbackListenerReachable(port)
+                        val customTabs = CustomTabsIntent.Builder().build()
+                        customTabs.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        customTabs.launchUrl(context, Uri.parse(authUrl))
+                        codeDeferred.await()
+                    } finally {
+                        // Also unblock accept() if the activity cancels while the browser is open.
+                        codeDeferred.cancel()
+                        callbackServers.close()
+                    }
+                }
+            } finally {
+                pendingLogin.compareAndSet(attempt, null)
             }
-            val customTabs = CustomTabsIntent.Builder().build()
-            customTabs.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching {
-                customTabs.launchUrl(context, Uri.parse(authUrl))
-            }.onFailure {
-                callbackServers.close()
-                throw it
-            }
-            codeDeferred.await()
         }
         onAuthorizationCodeReceived()
         val tokens = ensureClientTokenBestEffort(exchangeAuthorizationCode(code, verifier, port))
@@ -1361,15 +1362,8 @@ class GfnAuthRepository(
         return session
     }
 
-    fun handleOAuthRedirect(uri: Uri?): Boolean {
-        if (uri == null || !isLoopbackOAuthRedirect(uri)) return false
-        val params = uri.queryParameterNames
-            .associateWith { name -> uri.getQueryParameter(name).orEmpty() }
-            .filterValues { it.isNotBlank() }
-        if (!params.containsKey("code") && !params.containsKey("error")) return false
-        externalOAuthRedirects.trySend(params)
-        return true
-    }
+    fun handleOAuthRedirect(uri: Uri?): Boolean =
+        uri != null && pendingLogin.get()?.offer(uri.toString()) == true
 
     suspend fun loginWithDeviceCode(provider: LoginProvider, onPrompt: suspend (DeviceLoginPrompt) -> Unit): AuthSession {
         check(provider.supportsDeviceCodeLogin) { "Code sign-in is only available for NVIDIA accounts." }
@@ -1760,7 +1754,7 @@ class GfnAuthRepository(
         return model.ifBlank { "OpenNOW Android" }
     }
 
-    private fun buildAuthUrl(provider: LoginProvider, challenge: String, port: Int): String {
+    private fun buildAuthUrl(provider: LoginProvider, challenge: String, attempt: BrowserAuthorization): String {
         val deviceId = authStore.stableDeviceId()
         val nonce = randomBase64Url(16)
         val params = linkedMapOf(
@@ -1768,9 +1762,10 @@ class GfnAuthRepository(
             "device_id" to deviceId,
             "scope" to SCOPES,
             "client_id" to CLIENT_ID,
-            "redirect_uri" to "http://localhost:$port",
+            "redirect_uri" to "http://localhost:${attempt.port}",
             "ui_locales" to "en_US",
             "nonce" to nonce,
+            "state" to attempt.state,
             "prompt" to "select_account",
             "code_challenge" to challenge,
             "code_challenge_method" to "S256",
@@ -1787,61 +1782,41 @@ class GfnAuthRepository(
         error("No available OAuth callback ports")
     }
 
-    private suspend fun waitForAuthorizationCode(callbackServers: OAuthCallbackServers): String = withContext(Dispatchers.IO) {
-        callbackServers.use {
-            val deadline = System.currentTimeMillis() + OAUTH_CALLBACK_TIMEOUT_MS
-            while (System.currentTimeMillis() < deadline) {
-                externalOAuthRedirects.tryReceive().getOrNull()?.let { params ->
-                    authorizationCodeFromParams(params)?.let { code -> return@withContext code }
+    private suspend fun waitForAuthorizationCode(
+        servers: OAuthCallbackServers,
+        attempt: BrowserAuthorization,
+    ): String {
+        val deadline = SystemClock.elapsedRealtime() + OAUTH_CALLBACK_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            for (server in servers.sockets) {
+                currentCoroutineContext().ensureActive()
+                attempt.poll()?.let { return it.requireCode() }
+                val remainingMs = deadline - SystemClock.elapsedRealtime()
+                if (remainingMs <= 0L) break
+                server.soTimeout = minOf(500L, remainingMs).toInt()
+                val socket = try {
+                    server.accept()
+                } catch (_: SocketTimeoutException) {
+                    continue
                 }
-                for (server in callbackServers.sockets) {
-                    val remainingMs = deadline - System.currentTimeMillis()
-                    if (remainingMs <= 0L) break
-                    server.soTimeout = minOf(500, remainingMs.coerceAtLeast(1)).toInt()
-                    val socket = try {
-                        server.accept()
-                    } catch (_: SocketTimeoutException) {
-                        null
-                    } catch (error: SocketException) {
-                        if (server.isClosed) null else throw error
-                    } ?: continue
-                    socket.use { callbackSocket ->
-                        val params = runCatching { readCallbackQueryParams(callbackSocket) }.getOrDefault(emptyMap())
-                        params["error"]?.takeIf { it.isNotBlank() }?.let { error ->
-                            writeCallbackResponse(callbackSocket, "Login failed or was cancelled.")
-                            throw IllegalStateException(error)
-                        }
-                        val code = authorizationCodeFromParams(params)
-                        if (code != null) {
-                            writeCallbackResponse(callbackSocket, "Login complete. Return to UnlimitNOW.")
-                            return@withContext code
-                        }
-                        writeCallbackResponse(callbackSocket, "Waiting for NVIDIA to finish sign-in.")
+                socket.use { callback ->
+                    if (!callback.inetAddress.isLoopbackAddress) return@use
+                    callback.soTimeout = 2_000
+                    val result = runCatching {
+                        attempt.read(callback.getInputStream().bufferedReader())
+                    }.getOrNull()
+                    val message = when {
+                        result == null -> "Waiting for NVIDIA to finish sign-in."
+                        result.denied -> "Sign-in was declined or cancelled."
+                        else -> "Return to UnlimitNOW to finish signing in."
                     }
+                    // A browser tab may close as soon as the redirect arrives.
+                    runCatching { writeCallbackResponse(callback, message) }
+                    if (result != null) return result.requireCode()
                 }
             }
-            throw IllegalStateException("Timed out waiting for OAuth callback")
         }
-    }
-
-    private fun authorizationCodeFromParams(params: Map<String, String>): String? {
-        params["error"]?.takeIf { it.isNotBlank() }?.let { error ->
-            throw IllegalStateException(error)
-        }
-        return params["code"]?.takeIf { code -> code.isNotBlank() }
-    }
-
-    private fun isLoopbackOAuthRedirect(uri: Uri): Boolean {
-        if (uri.scheme != "http") return false
-        val host = uri.host?.lowercase(Locale.US) ?: return false
-        if (host != "localhost" && host != "127.0.0.1" && host != "::1") return false
-        return uri.port in REDIRECT_PORTS
-    }
-
-    private fun drainExternalOAuthRedirects() {
-        while (externalOAuthRedirects.tryReceive().isSuccess) {
-            // discard stale browser callbacks from earlier attempts
-        }
+        error("Timed out waiting for OAuth callback")
     }
 
     private suspend fun verifyCallbackListenerReachable(port: Int) = withContext(Dispatchers.IO) {
@@ -1893,22 +1868,18 @@ class GfnAuthRepository(
             error("OAuth callback port $port is already in use")
         }
         if (sockets.isEmpty()) {
-            runCatching { openCallbackServerSocket(port, host = null) }
-                .onSuccess { sockets += it }
-                .onFailure { error -> failures += "wildcard=${error.message ?: error::class.java.simpleName}" }
-        }
-        if (sockets.isEmpty()) {
             error("OAuth callback port $port unavailable (${failures.joinToString("; ")})")
         }
         return OAuthCallbackServers(port, sockets)
     }
 
-    private fun openCallbackServerSocket(port: Int, host: String?): ServerSocket {
+    private fun openCallbackServerSocket(port: Int, host: String): ServerSocket {
         val socket = ServerSocket()
         return try {
             socket.reuseAddress = true
-            val address = host?.let(InetAddress::getByName)
-            socket.bind(if (address == null) InetSocketAddress(port) else InetSocketAddress(address, port))
+            val address = InetAddress.getByName(host)
+            check(address.isLoopbackAddress)
+            socket.bind(InetSocketAddress(address, port))
             socket
         } catch (error: Throwable) {
             runCatching { socket.close() }
@@ -1916,35 +1887,17 @@ class GfnAuthRepository(
         }
     }
 
-    private fun readCallbackQueryParams(socket: Socket): Map<String, String> {
-        socket.soTimeout = 2_000
-        val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-        val requestLine = reader.readLine().orEmpty()
-        while (true) {
-            val line = reader.readLine() ?: break
-            if (line.isEmpty()) break
-        }
-        val target = requestLine.split(" ").getOrNull(1).orEmpty()
-        val query = target.substringAfter("?", "")
-        if (query.isBlank() || query == target) return emptyMap()
-        return query.split("&").mapNotNull { pair ->
-            val key = pair.substringBefore("=", "")
-            val value = pair.substringAfter("=", "")
-            if (key.isBlank()) null else key to Uri.decode(value)
-        }.toMap()
-    }
-
     private fun writeCallbackResponse(socket: Socket, message: String) {
         val html = """
-            <!doctype html><html><head><meta charset="utf-8"><title>OpenNOW Login</title></head>
+            <!doctype html><html><head><meta charset="utf-8"><title>UnlimitNOW sign-in</title></head>
             <body style="font-family:sans-serif;background:#07100b;color:#dfffea;display:grid;place-items:center;height:100vh">
             <main style="max-width:480px;padding:24px;border:1px solid #245138;border-radius:12px">
-            <h2>OpenNOW Login</h2><p>$message</p>
+            <h2>UnlimitNOW sign-in</h2><p>$message</p>
             </main></body></html>
         """.trimIndent()
         val bytes = html.toByteArray()
         val writer = OutputStreamWriter(socket.getOutputStream())
-        writer.write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n")
+        writer.write("HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n")
         writer.write(html)
         writer.flush()
     }

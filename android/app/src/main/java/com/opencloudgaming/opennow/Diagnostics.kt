@@ -25,9 +25,9 @@ private const val DIAGNOSTIC_PAYLOAD_BODY_LIMIT = 20_000
 private const val HTTP_DIAGNOSTIC_MAX_REQUEST_CAPTURE_BYTES = 262_144L
 
 private val DIAGNOSTIC_SENSITIVE_TEXT_PATTERN = Regex(
-    """(?i)\b(authorization|access[_-]?token|id[_-]?token|refresh[_-]?token|client[_-]?token|device[_-]?code|user[_-]?code|verification[_-]?uri[_-]?complete|credential|password|secret|cookie|code|sub)(\s*[=:]\s*)([^\s,;&]+)""",
+    """(?i)\b(authorization|session[_-]?proxy[_-]?url|code[_-]?verifier|code[_-]?challenge|nonce|ice[_-]?pwd|x?[_-]?api[_-]?key|access[_-]?token|id[_-]?token|refresh[_-]?token|client[_-]?token|device[_-]?code|user[_-]?code|verification[_-]?uri[_-]?complete|credential|password|secret|cookie|code|sub)(\s*[=:]\s*)([^\s,;&]+)""",
 )
-private val DIAGNOSTIC_BEARER_PATTERN = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+""")
+private val DIAGNOSTIC_BEARER_PATTERN = Regex("""(?i)\b(Bearer|GFNJWT|Basic)\s+[A-Za-z0-9._~+/=-]+""")
 // Disjoint escape/plain-character branches and possessive repetition keep large quoted values
 // stack-safe and linear, including incomplete JSON previews retained from truncated responses.
 private val DIAGNOSTIC_JSON_IDENTITY_PATTERN = Regex(
@@ -71,25 +71,28 @@ internal object OpenNowHttpDiagnostics {
         error: Throwable? = null,
         responseHeaders: okhttp3.Headers? = null,
     ) {
+        val accountRequest = request.url.host == "login.nvidia.com"
         val entry = DiagnosticApiEntry(
             timestampMs = System.currentTimeMillis(),
             method = request.method,
-            url = request.url.newBuilder().username("").password("").query(null).build().toString(),
-            requestQuery = DiagnosticApiBody(diagnosticRequestQuery(request), decodeQueryJson = true),
-            requestHeaders = DiagnosticApiBody(diagnosticHeaders(request.headers)),
-            responseHeaders = DiagnosticApiBody(responseHeaders?.let(::diagnosticHeaders).orEmpty()),
+            url = request.url.newBuilder().username("").password("").query(null).fragment(null).build().toString(),
+            requestQuery = DiagnosticApiBody(if (accountRequest) "" else diagnosticRequestQuery(request), decodeQueryJson = true),
+            requestHeaders = DiagnosticApiBody(if (accountRequest) "" else diagnosticHeaders(request.headers)),
+            responseHeaders = DiagnosticApiBody(if (accountRequest) "" else responseHeaders?.let(::diagnosticHeaders).orEmpty()),
             statusCode = statusCode,
             elapsedMs = elapsedMs,
             requestBytes = request.body?.safeContentLength()?.takeIf { it >= 0 },
             responseChars = responseBody.length,
-            request = DiagnosticApiBody(requestBody),
-            response = DiagnosticApiBody(responseBody, stripCatalogText = true),
-            error = error?.let { "${it.javaClass.simpleName}: ${it.message.orEmpty()}".take(320) },
+            request = DiagnosticApiBody(if (accountRequest) "" else requestBody),
+            response = DiagnosticApiBody(if (accountRequest) "" else responseBody, stripCatalogText = true),
+            error = error?.let { if (accountRequest) it.javaClass.simpleName else
+                sanitizeDiagnosticText("${it.javaClass.simpleName}: ${it.message.orEmpty()}".take(320)) },
         )
         buffer.record(entry)
     }
 
     fun captureRequestBody(request: Request): String {
+        if (request.url.host == "login.nvidia.com") return ""
         val body = request.body ?: return ""
         val contentLength = body.safeContentLength()
         if (contentLength < 0 || contentLength > HTTP_DIAGNOSTIC_MAX_REQUEST_CAPTURE_BYTES) {
@@ -110,6 +113,10 @@ internal object OpenNowHttpDiagnostics {
 
 internal fun diagnosticRequestQuery(request: Request): String = buildJsonObject {
     request.url.queryParameterNames.forEach { name ->
+        if (shouldRedactDiagnosticKey(name) || name.equals("state", ignoreCase = true)) {
+            put(name, JsonPrimitive("[redacted]"))
+            return@forEach
+        }
         put(name, JsonArray(request.url.queryParameterValues(name).map { value ->
             if (value == null) kotlinx.serialization.json.JsonNull else JsonPrimitive(value)
         }))
@@ -117,7 +124,10 @@ internal fun diagnosticRequestQuery(request: Request): String = buildJsonObject 
 }.toString()
 
 internal fun diagnosticHeaders(headers: okhttp3.Headers): String = buildJsonObject {
-    headers.names().forEach { name -> put(name, JsonArray(headers.values(name).map(::JsonPrimitive))) }
+    headers.names().forEach { name ->
+        if (shouldRedactDiagnosticKey(name)) put(name, JsonPrimitive("[redacted]"))
+        else put(name, JsonArray(headers.values(name).map(::JsonPrimitive)))
+    }
 }.toString()
 
 internal fun sanitizeDiagnosticLogPayload(
@@ -144,10 +154,10 @@ internal fun redactDiagnosticUrl(raw: String): String {
     val parsed = raw.toHttpUrlOrNull() ?: return redactDiagnosticText(raw)
     val redactedNames = (0 until parsed.querySize)
         .map { parsed.queryParameterName(it) }
-        .filter(::shouldRedactDiagnosticKey)
+        .filter { shouldRedactDiagnosticKey(it) || it.equals("state", ignoreCase = true) }
         .distinct()
-    if (redactedNames.isEmpty()) return raw
-    val builder = parsed.newBuilder()
+    if (redactedNames.isEmpty() && parsed.username.isEmpty() && parsed.password.isEmpty() && parsed.fragment == null) return raw
+    val builder = parsed.newBuilder().username("").password("").fragment(null)
     redactedNames.forEach { name -> builder.setQueryParameter(name, "[redacted]") }
     return builder.build().toString()
 }
@@ -168,6 +178,16 @@ private fun shouldRedactDiagnosticKey(key: String): Boolean {
         normalized.contains("password") ||
         normalized.contains("secret") ||
         normalized.contains("cookie") ||
+        normalized == "sessionproxyurl" ||
+        normalized == "codeverifier" ||
+        normalized == "codechallenge" ||
+        normalized == "nonce" ||
+        normalized == "icepwd" ||
+        normalized == "iceufrag" ||
+        normalized == "apikey" ||
+        normalized == "xapikey" ||
+        normalized == "wifissid" ||
+        normalized == "ssid" ||
         normalized == "code" ||
         normalized == "devicecode" ||
         normalized == "usercode" ||
@@ -179,15 +199,21 @@ private fun shouldRedactDiagnosticKey(key: String): Boolean {
         normalized == "userid"
 }
 
+private val DIAGNOSTIC_URI_USERINFO = Regex("""(?i)([a-z][a-z0-9+.-]{0,15}://)[^/\s?#@]+@""")
+private val DIAGNOSTIC_QUERY_STATE = Regex("""(?i)([?&]state=)[^&\s#]+""")
+
 private fun redactDiagnosticText(text: String): String {
-    return DIAGNOSTIC_SENSITIVE_TEXT_PATTERN.replace(text) { match ->
+    var safe = DIAGNOSTIC_BEARER_PATTERN.replace(text) { "${it.groupValues[1]} [redacted]" }
+    safe = DIAGNOSTIC_URI_USERINFO.replace(safe) { "${it.groupValues[1]}[redacted]@" }
+    safe = DIAGNOSTIC_QUERY_STATE.replace(safe) { "${it.groupValues[1]}[redacted]" }
+    return DIAGNOSTIC_SENSITIVE_TEXT_PATTERN.replace(safe) { match ->
         "${match.groupValues[1]}${match.groupValues[2]}[redacted]"
     }
 }
 
 private val DIAGNOSTIC_PARSER_BLOCK = Regex("(?ms)^<parser>\\r?\\n(.*?)^</parser>$")
 private val DIAGNOSTIC_JSON_SECRET_PATTERN = Regex(
-    """(?i)(["'](?:authorization|access[_-]?token|id[_-]?token|refresh[_-]?token|client[_-]?token|credential|password|secret|cookie|device[_-]?code|user[_-]?code|verification[_-]?uri[_-]?complete)["']\s*:\s*)("(?:\\.|[^"\\])*+(?:"|$)|[^,}\r\n]+)""",
+    """(?i)(["'](?:authorization|session[_-]?proxy[_-]?url|code[_-]?verifier|code[_-]?challenge|nonce|ice[_-]?pwd|x?[_-]?api[_-]?key|access[_-]?token|id[_-]?token|refresh[_-]?token|client[_-]?token|credential|password|secret|cookie|device[_-]?code|user[_-]?code|verification[_-]?uri[_-]?complete)["']\s*:\s*)("(?:\\.|[^"\\])*+(?:"|$)|[^,}\r\n]+)""",
 )
 
 /** Sanitize JSON structurally so redaction can never break a parser block's quoting. */
@@ -233,8 +259,7 @@ internal fun diagnosticReadableReport(raw: String): String {
 }
 
 internal fun sanitizeDiagnosticText(raw: String): String {
-    var sanitized = DIAGNOSTIC_BEARER_PATTERN.replace(raw, "Bearer [redacted]")
-    sanitized = DIAGNOSTIC_JSON_SECRET_PATTERN.replace(sanitized) { "${it.groupValues[1]}\"[redacted]\"" }
+    var sanitized = DIAGNOSTIC_JSON_SECRET_PATTERN.replace(raw) { "${it.groupValues[1]}\"[redacted]\"" }
     sanitized = redactDiagnosticText(sanitized)
     sanitized = DIAGNOSTIC_JSON_IDENTITY_PATTERN.replace(sanitized) { match ->
         "${match.groupValues[1]}\"[redacted]\""

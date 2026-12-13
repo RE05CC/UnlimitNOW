@@ -124,7 +124,8 @@ internal class AndroidAuthRefreshWorker(
                 Result.success()
             }
         }.getOrElse { error ->
-            Log.w(AUTH_REFRESH_LOG_TAG, "Background token refresh failed; retrying", error)
+            if (error is CancellationException) throw error
+            Log.w(AUTH_REFRESH_LOG_TAG, "Background token refresh failed (${error.javaClass.simpleName}), retrying")
             Result.retry()
         }
     }

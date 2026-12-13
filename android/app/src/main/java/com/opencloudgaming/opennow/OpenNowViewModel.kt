@@ -852,7 +852,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                 debugEvents.removeFirst()
             }
         }
-        if (BuildConfig.DEBUG) Log.d(OPENNOW_DEBUG_LOG_TAG, "${event.category}: ${event.message}")
+        if (BuildConfig.DEBUG) Log.d(OPENNOW_DEBUG_LOG_TAG, "${event.category}: ${sanitizeDiagnosticText(event.message)}")
     }
 
     private fun debugEventSnapshot(): List<DebugLogEvent> =

@@ -18,17 +18,19 @@ private data class SettingsBackup(
 )
 
 internal fun encodeSettingsBackup(settings: AppSettings): ByteArray {
+    // A proxy URI can contain credentials or private routing data. A portable settings
+    // file must never move this device's proxy to another installation.
     val backup = SettingsBackup(
         format = SETTINGS_BACKUP_FORMAT,
         version = SETTINGS_BACKUP_VERSION,
-        settings = settings,
+        settings = settings.copy(stream = settings.stream.copy(sessionProxyUrl = "", sessionProxyEnabled = false)),
     )
     return OpenNowJson.encodeToString(backup).toByteArray(Charsets.UTF_8).also {
         require(it.size <= MAX_SETTINGS_BACKUP_BYTES) { "Settings backup is too large" }
     }
 }
 
-internal fun decodeSettingsBackup(input: InputStream): AppSettings {
+internal fun decodeSettingsBackup(input: InputStream, local: AppSettings? = null): AppSettings {
     val output = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     while (true) {
@@ -41,7 +43,14 @@ internal fun decodeSettingsBackup(input: InputStream): AppSettings {
     val backup = OpenNowJson.decodeFromString<SettingsBackup>(bytes.toString(Charsets.UTF_8))
     require(backup.format == SETTINGS_BACKUP_FORMAT) { "Choose a compatible UnlimitNOW settings backup" }
     require(backup.version == SETTINGS_BACKUP_VERSION) { "Unsupported settings backup version" }
-    return backup.settings.withCurrentStreamPresentationDefaults()
+    // Keep the local route when importing either a redacted backup or a legacy
+    // file containing a proxy. Importing a file cannot redirect future sessions.
+    val incoming = backup.settings
+    val settings = incoming.copy(stream = incoming.stream.copy(
+        sessionProxyEnabled = local?.stream?.sessionProxyEnabled == true,
+        sessionProxyUrl = local?.stream?.sessionProxyUrl.orEmpty(),
+    ))
+    return settings.withCurrentStreamPresentationDefaults()
         .normalizedForAndroid()
         .normalizingGameTouchLayouts()
 }

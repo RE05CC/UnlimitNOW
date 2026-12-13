@@ -63,7 +63,7 @@ internal fun SettingsBackupPanel(viewModel: OpenNowViewModel) {
             scope.launch {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use(::decodeSettingsBackup)
+                        context.contentResolver.openInputStream(uri)?.use { decodeSettingsBackup(it, viewModel.state.value.settings) }
                             ?: error("Could not open backup file")
                     }
                 }
