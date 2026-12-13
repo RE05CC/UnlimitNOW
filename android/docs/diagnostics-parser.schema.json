@@ -1986,6 +1986,16 @@
                         }
                     ]
                 },
+                "longestDecodeIntervalMs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
                 "jitterBufferMs": {
                     "anyOf": [
                         {

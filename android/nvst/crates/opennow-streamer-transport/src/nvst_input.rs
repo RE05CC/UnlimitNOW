@@ -1,6 +1,7 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use smallvec::{SmallVec, smallvec};
 use str0m::Rtc;
 use str0m::channel::{ChannelConfig, ChannelId, Reliability};
 
@@ -371,30 +372,7 @@ pub(crate) fn input_protocol_version(bytes: &[u8]) -> Option<u16> {
 /// Bifrost's current Windows client dispatches 0x010f (system cursor) and
 /// 0x0110 (bitmap cursor) through ServerControl. The separately negotiated
 /// `cursor_channel` is not used for these notifications by current GFN hosts.
-#[cfg(test)]
 pub(crate) fn server_cursor_updates(bytes: &[u8]) -> Vec<Vec<u8>> {
-    server_cursor_messages(bytes)
-        .into_iter()
-        .filter_map(|message| message.normalized)
-        .collect()
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct NvstServerCursorMessage {
-    pub(crate) command: u16,
-    pub(crate) offset: usize,
-    pub(crate) raw: Vec<u8>,
-    pub(crate) cursor_id: Option<u32>,
-    pub(crate) position: Option<(u16, u16)>,
-    pub(crate) visible: Option<bool>,
-    pub(crate) normalized: Option<Vec<u8>>,
-}
-
-/// Scans a data-channel message for cursor commands instead of assuming that
-/// the host always places them at byte zero on `control_channel_reliable`.
-/// This is deliberately cursor-specific: arbitrary custom-channel payloads
-/// must not be interpreted as general NVST control traffic.
-pub(crate) fn server_cursor_messages(bytes: &[u8]) -> Vec<NvstServerCursorMessage> {
     let mut updates = Vec::new();
     let mut offset = 0_usize;
     while bytes.len().saturating_sub(offset) >= 4 {
@@ -413,13 +391,6 @@ pub(crate) fn server_cursor_messages(bytes: &[u8]) -> Vec<NvstServerCursorMessag
             COMMAND_SYSTEM_CURSOR if payload.len() >= 4 => {
                 let cursor_id =
                     u32::from_le_bytes([payload[0], payload[1], payload[2], payload[3]]);
-                let position = (payload.len() >= 8).then(|| {
-                    (
-                        u16::from_le_bytes([payload[4], payload[5]]),
-                        u16::from_le_bytes([payload[6], payload[7]]),
-                    )
-                });
-                let visible = payload.get(8).map(|value| *value != 0);
                 let normalized = u8::try_from(cursor_id).ok().map(|cursor_id| {
                     // Platform cursor wire shape:
                     // type, id, hotspot x/y, empty MIME/image, optional x/y.
@@ -434,30 +405,12 @@ pub(crate) fn server_cursor_messages(bytes: &[u8]) -> Vec<NvstServerCursorMessag
                     }
                     normalized
                 });
-                updates.push(NvstServerCursorMessage {
-                    command: code,
-                    offset,
-                    raw: bytes[offset..payload_end].to_vec(),
-                    cursor_id: Some(cursor_id),
-                    position,
-                    visible,
-                    normalized,
-                });
+                if let Some(cursor) = normalized {
+                    updates.push(cursor);
+                }
             }
-            COMMAND_BITMAP_CURSOR => {
-                // Bitmap cursor payloads have a distinct native pixel layout.
-                // Keep detecting them explicitly so they cannot be mistaken for
-                // input/control commands while raw bitmap support is added.
-                updates.push(NvstServerCursorMessage {
-                    command: code,
-                    offset,
-                    raw: bytes[offset..payload_end].to_vec(),
-                    cursor_id: None,
-                    position: None,
-                    visible: None,
-                    normalized: None,
-                });
-            }
+            // Do not parse embedded bitmap bytes as input or system cursors.
+            COMMAND_BITMAP_CURSOR => {}
             _ => {
                 offset += 1;
                 continue;
@@ -466,38 +419,6 @@ pub(crate) fn server_cursor_messages(bytes: &[u8]) -> Vec<NvstServerCursorMessag
         offset = payload_end;
     }
     updates
-}
-
-pub(crate) fn native_input_types(packet: &[u8]) -> Result<Vec<u32>, NvstInputCodecError> {
-    native_events(packet, 0).map(|events| {
-        events
-            .into_iter()
-            .filter_map(|event| read_u32_le(event.bytes, 0))
-            .collect()
-    })
-}
-
-pub(crate) fn native_input_type_name(input_type: u32) -> &'static str {
-    match input_type {
-        INPUT_HEARTBEAT => "heartbeat",
-        INPUT_KEY_DOWN => "key-down",
-        INPUT_KEY_UP => "key-up",
-        INPUT_MOUSE_ABSOLUTE => "mouse-absolute",
-        INPUT_MOUSE_RELATIVE => "mouse-relative",
-        INPUT_MOUSE_BUTTON_DOWN => "mouse-button-down",
-        INPUT_MOUSE_BUTTON_UP => "mouse-button-up",
-        INPUT_MOUSE_WHEEL => "mouse-wheel",
-        INPUT_GAMEPAD => "gamepad",
-        INPUT_HAPTICS_ENABLED => "haptics-enabled",
-        INPUT_LOCK_KEYS_SYNC => "lock-keys-sync",
-        INPUT_TEXT => "text",
-        INPUT_TOUCH => "touch",
-        _ => "unknown",
-    }
-}
-
-pub(crate) fn native_input_type_is_motion(input_type: u32) -> bool {
-    matches!(input_type, INPUT_MOUSE_ABSOLUTE | INPUT_MOUSE_RELATIVE)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -545,9 +466,9 @@ impl NvstInputCodec {
         &mut self,
         packet: &[u8],
         fallback_timestamp_us: u64,
-    ) -> Result<Vec<NvstEncodedInput>, NvstInputCodecError> {
+    ) -> Result<SmallVec<[NvstEncodedInput; 2]>, NvstInputCodecError> {
         let events = native_events(packet, fallback_timestamp_us)?;
-        let mut encoded = Vec::new();
+        let mut encoded = SmallVec::new();
         for event in events {
             let input_type = read_u32_le(event.bytes, 0)
                 .ok_or(NvstInputCodecError::Malformed("missing input type"))?;
@@ -561,28 +482,10 @@ impl NvstInputCodec {
                     let key = read_u16_be(event.bytes, 4).expect("keyboard length checked");
                     let modifiers = read_u16_be(event.bytes, 6).expect("keyboard length checked");
                     let timestamp = read_u64_be(event.bytes, 10).unwrap_or(event.timestamp_us);
-                    encoded.push(remote_input_message(
-                        remote_input_packet(
-                            input_type,
-                            &[
-                                (key >> 8) as u8,
-                                key as u8,
-                                (modifiers >> 8) as u8,
-                                modifiers as u8,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                                0,
-                            ],
-                        ),
-                        timestamp,
-                    ));
+                    let mut body = [0; 14];
+                    body[..2].copy_from_slice(&key.to_be_bytes());
+                    body[2..4].copy_from_slice(&modifiers.to_be_bytes());
+                    encoded.push(remote_input_message(input_type, &body, timestamp));
                 }
                 INPUT_MOUSE_RELATIVE => {
                     require_len(event.bytes, 22, "short relative mouse packet")?;
@@ -595,7 +498,8 @@ impl NvstInputCodec {
                         0,
                     ];
                     encoded.push(remote_input_message(
-                        remote_input_packet(input_type, &body),
+                        input_type,
+                        &body,
                         read_u64_be(event.bytes, 14).unwrap_or(event.timestamp_us),
                     ));
                 }
@@ -614,14 +518,16 @@ impl NvstInputCodec {
                         event.bytes[13],
                     ];
                     encoded.push(remote_input_message(
-                        remote_input_packet(input_type, &body),
+                        input_type,
+                        &body,
                         read_u64_be(event.bytes, 18).unwrap_or(event.timestamp_us),
                     ));
                 }
                 INPUT_MOUSE_BUTTON_DOWN | INPUT_MOUSE_BUTTON_UP => {
                     require_len(event.bytes, 18, "short mouse button packet")?;
                     encoded.push(remote_input_message(
-                        remote_input_packet(input_type, &[event.bytes[4], 0]),
+                        input_type,
+                        &[event.bytes[4], 0],
                         read_u64_be(event.bytes, 10).unwrap_or(event.timestamp_us),
                     ));
                 }
@@ -636,7 +542,8 @@ impl NvstInputCodec {
                         0,
                     ];
                     encoded.push(remote_input_message(
-                        remote_input_packet(input_type, &body),
+                        input_type,
+                        &body,
                         read_u64_be(event.bytes, 14).unwrap_or(event.timestamp_us),
                     ));
                 }
@@ -657,18 +564,19 @@ impl NvstInputCodec {
                         let previous_bitmap = self.gamepad_bitmap.unwrap_or_default();
                         for id in 0..self.gamepad_sequences.len() {
                             if previous_bitmap & (1 << id) != 0 && bitmap & (1 << id) == 0 {
-                                let mut neutral = event.bytes[..38].to_vec();
+                                let mut neutral = [0; 38];
+                                neutral.copy_from_slice(&event.bytes[..38]);
                                 neutral[6..8].copy_from_slice(&(id as u16).to_le_bytes());
                                 neutral[8..10].copy_from_slice(&previous_bitmap.to_le_bytes());
                                 neutral[12..24].fill(0);
-                                let mut payload = Vec::with_capacity(48);
+                                let mut payload = control_header(COMMAND_GAMEPAD, 48);
                                 payload.push(0x23);
                                 payload.extend_from_slice(&timestamp.to_be_bytes());
                                 payload.push(0x22);
                                 payload.extend_from_slice(&neutral);
                                 encoded.push(NvstEncodedInput {
                                     route: NvstInputRoute::ControlReliable,
-                                    bytes: control_command(COMMAND_GAMEPAD, &payload),
+                                    bytes: payload,
                                 });
                             }
                             if bitmap & (1 << id) == 0 {
@@ -705,7 +613,8 @@ impl NvstInputCodec {
                 INPUT_LOCK_KEYS_SYNC => {
                     require_len(event.bytes, 5, "short lock-key sync packet")?;
                     encoded.push(remote_input_message(
-                        remote_input_packet(input_type, &[event.bytes[4]]),
+                        input_type,
+                        &[event.bytes[4]],
                         event.timestamp_us,
                     ));
                 }
@@ -715,7 +624,8 @@ impl NvstInputCodec {
                         return Err(NvstInputCodecError::Malformed("trailing touch data"));
                     }
                     encoded.push(remote_input_message(
-                        remote_input_packet(INPUT_TOUCH, &event.bytes[4..]),
+                        INPUT_TOUCH,
+                        &event.bytes[4..],
                         event.timestamp_us,
                     ));
                 }
@@ -736,7 +646,7 @@ struct NativeEvent<'a> {
 fn native_events(
     packet: &[u8],
     fallback_timestamp_us: u64,
-) -> Result<Vec<NativeEvent<'_>>, NvstInputCodecError> {
+) -> Result<SmallVec<[NativeEvent<'_>; 2]>, NvstInputCodecError> {
     if packet.is_empty() {
         return Err(NvstInputCodecError::Malformed("empty packet"));
     }
@@ -746,13 +656,13 @@ fn native_events(
                 "unknown leading 0x22 packet",
             ));
         }
-        return Ok(vec![NativeEvent {
+        return Ok(smallvec![NativeEvent {
             bytes: &packet[1..],
             timestamp_us: fallback_timestamp_us,
         }]);
     }
     if packet[0] != 0x23 {
-        return Ok(vec![NativeEvent {
+        return Ok(smallvec![NativeEvent {
             bytes: packet,
             timestamp_us: fallback_timestamp_us,
         }]);
@@ -760,7 +670,7 @@ fn native_events(
     require_len(packet, 10, "short protocol-v3 wrapper")?;
     let timestamp_us = read_u64_be(packet, 1).expect("wrapper length checked");
     let mut cursor = 9;
-    let mut events = Vec::new();
+    let mut events = SmallVec::new();
     while cursor < packet.len() {
         match packet[cursor] {
             0x22 => {
@@ -850,17 +760,24 @@ fn touch_event_length(bytes: &[u8]) -> Result<usize, NvstInputCodecError> {
     Ok(length)
 }
 
-fn remote_input_message(inner: Vec<u8>, timestamp_us: u64) -> NvstEncodedInput {
-    let input_type = read_u32_le(&inner, 4).expect("remote input packet has type");
-    let mut body = inner;
-    let padded = 24.max(body.len().div_ceil(8) * 8);
-    body.resize(padded, 0);
+// Write the nested control and remote-input records directly into one allocation.
+// Each timestamp belongs to the inner padded data; lengths use the wire byte order.
+fn remote_input_message(input_type: u32, data: &[u8], timestamp_us: u64) -> NvstEncodedInput {
+    let padded = 24.max((8 + data.len()).div_ceil(8) * 8);
     let timestamp_count = usize::from(matches!(
         input_type,
         INPUT_KEY_DOWN | INPUT_KEY_UP | INPUT_MOUSE_ABSOLUTE
     )) + 1;
+    let length = padded + 8 * timestamp_count;
+    let mut bytes = control_header(COMMAND_REMOTE_INPUT, 8 + length);
+    bytes.extend_from_slice(&(4_u32 + length as u32).to_be_bytes());
+    bytes.extend_from_slice(&0x0e_u32.to_le_bytes());
+    bytes.extend_from_slice(&(4_u32 + data.len() as u32).to_be_bytes());
+    bytes.extend_from_slice(&input_type.to_le_bytes());
+    bytes.extend_from_slice(data);
+    bytes.resize(12 + padded, 0);
     for _ in 0..timestamp_count {
-        body.extend_from_slice(&timestamp_us.to_le_bytes());
+        bytes.extend_from_slice(&timestamp_us.to_le_bytes());
     }
     NvstEncodedInput {
         route: if matches!(input_type, INPUT_MOUSE_RELATIVE | INPUT_MOUSE_ABSOLUTE) {
@@ -868,20 +785,12 @@ fn remote_input_message(inner: Vec<u8>, timestamp_us: u64) -> NvstEncodedInput {
         } else {
             NvstInputRoute::ControlReliable
         },
-        bytes: control_command(COMMAND_REMOTE_INPUT, &remote_input_packet(0x0e, &body)),
+        bytes,
     }
 }
 
-fn remote_input_packet(input_type: u32, body: &[u8]) -> Vec<u8> {
-    let mut packet = Vec::with_capacity(8 + body.len());
-    packet.extend_from_slice(&(4_u32 + body.len() as u32).to_be_bytes());
-    packet.extend_from_slice(&input_type.to_le_bytes());
-    packet.extend_from_slice(body);
-    packet
-}
-
 fn gamepad_command(packet: &[u8], timestamp_us: u64, sequence: u16) -> Vec<u8> {
-    let mut payload = Vec::with_capacity(54);
+    let mut payload = control_header(COMMAND_GAMEPAD, 54);
     payload.push(0x23);
     payload.extend_from_slice(&timestamp_us.to_be_bytes());
     payload.extend_from_slice(&[0x26, packet[6]]);
@@ -889,7 +798,7 @@ fn gamepad_command(packet: &[u8], timestamp_us: u64, sequence: u16) -> Vec<u8> {
     payload.push(0x21);
     payload.extend_from_slice(&38_u16.to_be_bytes());
     payload.extend_from_slice(&packet[..38]);
-    control_command(COMMAND_GAMEPAD, &payload)
+    payload
 }
 
 fn text_messages(event: &NativeEvent<'_>) -> Result<Vec<NvstEncodedInput>, NvstInputCodecError> {
@@ -903,14 +812,10 @@ fn text_messages(event: &NativeEvent<'_>) -> Result<Vec<NvstEncodedInput>, NvstI
         let (virtual_key, modifiers) =
             text_keystroke(character).ok_or(NvstInputCodecError::UnsupportedText)?;
         for input_type in [INPUT_KEY_DOWN, INPUT_KEY_UP] {
-            let mut body = Vec::with_capacity(14);
-            body.extend_from_slice(&virtual_key.to_be_bytes());
-            body.extend_from_slice(&modifiers.to_be_bytes());
-            body.resize(14, 0);
-            messages.push(remote_input_message(
-                remote_input_packet(input_type, &body),
-                event.timestamp_us,
-            ));
+            let mut body = [0; 14];
+            body[..2].copy_from_slice(&virtual_key.to_be_bytes());
+            body[2..4].copy_from_slice(&modifiers.to_be_bytes());
+            messages.push(remote_input_message(input_type, &body, event.timestamp_us));
         }
     }
     Ok(messages)
@@ -999,7 +904,7 @@ fn enable_input(counter: u32, enabled: bool) -> Vec<u8> {
 }
 
 fn device_descriptor(timestamp_us: u64, bitmap: u16) -> Vec<u8> {
-    let mut payload = Vec::with_capacity(48);
+    let mut payload = control_header(COMMAND_GAMEPAD, 48);
     payload.push(0x23);
     payload.extend_from_slice(&timestamp_us.to_be_bytes());
     let mut body = [
@@ -1009,7 +914,7 @@ fn device_descriptor(timestamp_us: u64, bitmap: u16) -> Vec<u8> {
     ];
     body[9..11].copy_from_slice(&bitmap.to_le_bytes());
     payload.extend_from_slice(&body);
-    control_command(COMMAND_GAMEPAD, &payload)
+    payload
 }
 
 fn state_change(code: u16, state: u32, frame_number: u32) -> Vec<u8> {
@@ -1025,10 +930,15 @@ fn state_change(code: u16, state: u32, frame_number: u32) -> Vec<u8> {
     control_command(code, &payload)
 }
 
-fn control_command(code: u16, payload: &[u8]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(4 + payload.len());
+fn control_header(code: u16, length: usize) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(4 + length);
     bytes.extend_from_slice(&code.to_le_bytes());
-    bytes.extend_from_slice(&(payload.len() as u16).to_le_bytes());
+    bytes.extend_from_slice(&(length as u16).to_le_bytes());
+    bytes
+}
+
+fn control_command(code: u16, payload: &[u8]) -> Vec<u8> {
+    let mut bytes = control_header(code, payload.len());
     bytes.extend_from_slice(payload);
     bytes
 }
@@ -1310,6 +1220,32 @@ mod tests {
             include_str!("../../../../app/src/test/resources/nvst-android-gamepad-report.hex")
                 .trim(),
         )
+    }
+
+    #[test]
+    #[ignore = "synthetic host input translation cost, excludes transport and Android"]
+    fn android_gamepad_translation_benchmark() {
+        use std::hint::black_box;
+        const ITERATIONS: u32 = 250_000;
+        let report = android_virtual_gamepad_report();
+        let mut wrapper = vec![0x23];
+        wrapper.extend_from_slice(&999_u64.to_be_bytes());
+        wrapper.push(0x21);
+        wrapper.extend_from_slice(&38_u16.to_be_bytes());
+        wrapper.extend_from_slice(&report);
+        let mut codec = NvstInputCodec::default();
+        assert_eq!(codec.encode(&wrapper, 0).unwrap().len(), 2);
+        for _ in 0..11 {
+            let mut bytes = 0;
+            let start = std::time::Instant::now();
+            for _ in 0..ITERATIONS {
+                let messages = black_box(codec.encode(black_box(&wrapper), 0).unwrap());
+                bytes += messages[0].bytes.len();
+            }
+            let ns = start.elapsed().as_nanos() / u128::from(ITERATIONS);
+            assert_eq!(bytes, ITERATIONS as usize * 58);
+            println!("input_translation_ns_per_report={ns}");
+        }
     }
 
     #[test]
@@ -1611,9 +1547,37 @@ mod tests {
             .iter()
             .flat_map(|character| codec.encode(&[0x22, 23, 0, 0, 0, *character], 17).unwrap())
             .collect();
-        assert_eq!(messages, typed);
+        assert_eq!(messages.as_slice(), typed.as_slice());
         assert_eq!(&messages[0].bytes[20..24], &[0, b'A', 0, 0]);
         assert_eq!(&messages[6].bytes[20..24], &[0, b'2', 0, 1]); // @ = Shift+2
+    }
+
+    #[test]
+    fn variable_sized_batches_keep_order_after_inline_capacity() {
+        let mut batch = vec![0x23];
+        batch.extend_from_slice(&41_u64.to_be_bytes());
+        for state in 0..16_u8 {
+            batch.push(0x22);
+            batch.extend_from_slice(&INPUT_LOCK_KEYS_SYNC.to_le_bytes());
+            batch.push(state);
+        }
+        let mut codec = NvstInputCodec::default();
+        let single = codec.encode(&batch[..15], 0).unwrap();
+        assert!(!single.spilled());
+        let messages = codec.encode(&batch, 0).unwrap();
+        assert_eq!(messages.len(), 16);
+        for (index, message) in messages.iter().enumerate() {
+            assert_eq!(message.route, NvstInputRoute::ControlReliable);
+            assert_eq!(message.bytes[20], index as u8);
+            assert_eq!(&message.bytes[36..], &41_u64.to_le_bytes());
+        }
+        assert!(codec.encode(&batch[..batch.len() - 1], 0).is_err());
+    }
+
+    #[test]
+    fn bitmap_bytes_are_not_interpreted_as_cursor_commands() {
+        let bitmap = hex("100108000f01040001000000");
+        assert!(server_cursor_updates(&bitmap).is_empty());
     }
 
     #[test]

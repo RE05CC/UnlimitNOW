@@ -16,6 +16,7 @@ opennow-streamer-protocol = { path = "../opennow-streamer-protocol" }
 serde_json.workspace = true
 sha1.workspace = true
 socket2.workspace = true
+smallvec = "1.16.6"
 subtle.workspace = true
 thiserror.workspace = true
 

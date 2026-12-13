@@ -6,10 +6,6 @@ import kotlinx.serialization.json.*
 import org.webrtc.*
 import java.nio.ByteBuffer
 import java.net.URI
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
@@ -200,23 +196,19 @@ internal class NvstTransport(
     private var needsKeyframe = true
     private val firstDecoded = java.util.concurrent.atomic.AtomicBoolean()
     private val lastDecodedAt = AtomicLong(SystemClock.elapsedRealtime())
-    private val decodedFrames = AtomicInteger()
-    private val receivedFrames = AtomicInteger()
-    private val receivedBytes = AtomicLong()
+    private val decodeWindow = NvstDecodeWindow()
+    // Only the JNI media loop handles video and network events. Opus has
+    // a separate worker, and codec callbacks have their own window above.
+    private var receivedFrames = 0
+    private var receivedBytes = 0L
     private var statsAt = SystemClock.elapsedRealtime()
     private var attachmentRttReported = false
     @Volatile private var codecName: String? = null
     @Volatile private var decodedResolution: String? = null
-    @Volatile private var decodeTimeMs: Double? = null
     private var decoderInput: NvstDecoderInput? = null
     private val decodeInfo = VideoDecoder.DecodeInfo(false, 0)
     private val decodedSize = DecodedResolutionTracker()
     private val initialDecoderSize = nvstDecoderInitialSize(session, settings)
-    private val inputWorker = ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(128), { task -> Thread({
-            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
-            task.run()
-        }, "OpenNOW-NVST-input") }, ThreadPoolExecutor.AbortPolicy())
 
     fun start() {
         Thread({
@@ -232,7 +224,6 @@ internal class NvstTransport(
             } finally {
                 stopped = true
                 inputReady = false
-                inputWorker.shutdownNow()
                 microphone.stop()
                 microphone.awaitStopped()
                 runCatching { decoder?.release() }
@@ -246,7 +237,6 @@ internal class NvstTransport(
         microphone.stop()
         stopped = true
         inputReady = false
-        inputWorker.shutdownNow()
         NvstBridge.stop(handle)
     }
 
@@ -254,14 +244,13 @@ internal class NvstTransport(
 
     fun sendInput(bytes: ByteArray, partial: Boolean): Boolean {
         if (stopped || !inputReady) return false
-        return try {
-            inputWorker.execute {
-                if (!stopped && !NvstBridge.input(handle, bytes, partial)) {
-                    NativeInputDiagnostics.retain("nvst.input", "NVST input send rejected")
-                }
-            }
-            true
-        } catch (_: java.util.concurrent.RejectedExecutionException) { false }
+        // JNI copies into Rust's bounded FIFO. The UDP worker owns encoding,
+        // SCTP and all network I/O. Report backpressure to the producer now.
+        val queued = NvstBridge.input(handle, bytes, partial)
+        if (!queued) NativeInputDiagnostics.retainThrottled("nvst.input", 1_000) {
+            "NVST input unavailable or queue full"
+        }
+        return queued
     }
 
     @Keep fun onNativeInput(bytes: ByteArray) {
@@ -296,15 +285,22 @@ internal class NvstTransport(
             }
             val attachmentRttMs = network.pingMs.takeUnless { attachmentRttReported }
             if (attachmentRttMs != null) attachmentRttReported = true
-            val decodedCount = decodedFrames.getAndSet(0)
-            val videoBytes = receivedBytes.getAndSet(0)
+            val decoded = decodeWindow.drain()
+            val decodedCount = decoded.frames
+            val videoBytes = receivedBytes
+            val videoFrames = receivedFrames
+            receivedBytes = 0
+            receivedFrames = 0
             val decodedFps = (decodedCount / seconds).roundToInt()
             stats(StreamRuntimeStats(
                 transport = PerformanceTransport.NVST,
                 codec = codecName,
                 fps = decodedFps,
-                decodeMs = decodeTimeMs.takeIf { decodedCount > 0 },
-                receivedFps = (receivedFrames.getAndSet(0) / seconds).roundToInt(),
+                decodeMs = decoded.meanDecodeMs,
+                interFrameMs = decoded.meanIntervalMs,
+                interFrameDeviationMs = decoded.intervalDeviationMs,
+                longestDecodeIntervalMs = decoded.longestIntervalMs,
+                receivedFps = (videoFrames / seconds).roundToInt(),
                 decodedFps = decodedFps,
                 bitrateKbps = (videoBytes * 8 / seconds / 1000).toInt(),
                 jitterMs = network.jitterMs,
@@ -335,8 +331,8 @@ internal class NvstTransport(
             }
             return true
         }
-        receivedFrames.incrementAndGet()
-        receivedBytes.addAndGet(bytes.remaining().toLong())
+        receivedFrames++
+        receivedBytes += bytes.remaining()
         if (!contiguous) needsKeyframe = true
         if (needsKeyframe && !keyframe) return false
         val activeDecoder = decoder ?: nvstDecoderOperation("initialization") {
@@ -349,9 +345,9 @@ internal class NvstTransport(
                     decodedSize.observe(frame.rotatedWidth, frame.rotatedHeight)?.let { size ->
                         decodedResolution = "${size.width}x${size.height}"
                     }
-                    decodeTimeMs = decodeMs?.toDouble()
-                    decodedFrames.incrementAndGet()
-                    lastDecodedAt.set(SystemClock.elapsedRealtime())
+                    val nowNs = SystemClock.elapsedRealtimeNanos()
+                    decodeWindow.decoded(nowNs, decodeMs)
+                    lastDecodedAt.set(nowNs / 1_000_000L)
                     sink()?.onFrame(frame)
                     if (firstDecoded.compareAndSet(false, true)) event("streaming", "")
                 }

@@ -2267,6 +2267,7 @@ data class StreamRuntimeStats(
     val nvstAttachmentRttMs: Int? = null,
     val interFrameMs: Double? = null,
     val interFrameDeviationMs: Double? = null,
+    val longestDecodeIntervalMs: Double? = null,
     val jitterBufferMs: Double? = null,
     val droppedFramesDelta: Long? = null,
     val freezeCountDelta: Long? = null,

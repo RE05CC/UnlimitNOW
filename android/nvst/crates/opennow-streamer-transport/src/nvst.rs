@@ -38,8 +38,8 @@ use super::nvst_control::{
     QOS_REPORT_INTERVAL, QosReport, batch_control_records, frame_ack, idr_request, nack_v2,
 };
 use super::nvst_input::{
-    NvstInputChannelState, NvstInputChannels, NvstInputCodec, native_input_type_is_motion,
-    native_input_type_name, native_input_types, next_control_keepalive, server_cursor_messages,
+    NvstInputChannelState, NvstInputChannels, NvstInputCodec, next_control_keepalive,
+    server_cursor_updates,
 };
 use super::{
     EncodedMediaFrame, MediaConsumer, TransportError, deliver_media_frame, install_crypto,
@@ -165,18 +165,6 @@ const GFN_RED_PAYLOAD_TYPE: u8 = 63;
 const GFN_OPUS_PAYLOAD_TYPE: u8 = 111;
 const MAX_REDUNDANT_AUDIO_BLOCKS: usize = 8;
 const MAX_OPUS_PACKET_BYTES: usize = 1_275;
-
-fn diagnostic_hex(bytes: &[u8], limit: usize) -> String {
-    let mut value = bytes
-        .iter()
-        .take(limit)
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
-    if bytes.len() > limit {
-        value.push_str("...");
-    }
-    value
-}
 
 type Aes256Ctr = Ctr128BE<Aes256>;
 type Aes128Ctr = Ctr128BE<Aes128>;
@@ -1476,7 +1464,6 @@ pub enum NvstReceiveEvent {
     TransportReady(&'static str),
     InputReady(u16),
     InputUnavailable(String),
-    Cursor(Vec<u8>),
     ServerInput(Vec<u8>),
     RoundTripTime {
         rtt: Option<Duration>,
@@ -2248,12 +2235,11 @@ impl VideoAccessUnitAssembler {
             if !self.first_start_payload_logged {
                 self.first_start_payload_logged = true;
                 eprintln!(
-                    "NVST first {} start payload: frame={} bytes={} frameHeader={} raw={}",
+                    "NVST first {} start payload: frame={} bytes={} frameHeader={}",
                     self.codec.label(),
                     header.frame_index,
                     payload.len(),
                     frame_header_size,
-                    diagnostic_hex(payload, 64),
                 );
             }
             if self.codec == NvstVideoCodec::Av1 {
@@ -2335,12 +2321,11 @@ impl VideoAccessUnitAssembler {
         if !self.first_access_unit_logged {
             self.first_access_unit_logged = true;
             eprintln!(
-                "NVST first {} access unit: frame={} bytes={} keyframeHint={} raw={}",
+                "NVST first {} access unit: frame={} bytes={} keyframeHint={}",
                 self.codec.label(),
                 header.frame_index,
                 bytes.len(),
                 self.keyframe_hint,
-                diagnostic_hex(&bytes, 64),
             );
         }
         self.current_frame = None;
@@ -4985,12 +4970,10 @@ fn run_nvst_webrtc_bundle(
     let mut input_state = NvstInputChannelState::default();
     let mut pending_input_version = None;
     let mut input_codec = NvstInputCodec::default();
-    let mut last_input_types = Vec::new();
     let mut input_queue_max_us = 0_u128;
     let mut input_packets = 0_u64;
     let mut socket_timeout = None;
     let mut stun_response_guard = stun_rtt::StunResponseGuard::default();
-    let mut mouse_motion_packets = 0_u64;
     let mut server_cursor_confirmed = false;
     let mut cursor_capture_retry_at: Option<Instant> = None;
     let mut cursor_capture_attempts = 0_u8;
@@ -5054,51 +5037,6 @@ fn run_nvst_webrtc_bundle(
                     if input_state.is_ready()
                         && let Some(channels) = input_channels
                     {
-                        let input_types = native_input_types(&bytes);
-                        let should_log = verbose_diagnostics_enabled()
-                            && match input_types.as_ref() {
-                                Ok(types) => {
-                                    let only_motion = !types.is_empty()
-                                        && types.iter().all(|input_type| {
-                                            native_input_type_is_motion(*input_type)
-                                        });
-                                    if only_motion {
-                                        mouse_motion_packets = mouse_motion_packets.wrapping_add(1);
-                                    }
-                                    let changed = *types != last_input_types;
-                                    if changed {
-                                        last_input_types.clone_from(types);
-                                    }
-                                    changed || !only_motion || mouse_motion_packets % 120 == 1
-                                }
-                                Err(_) => true,
-                            };
-                        if should_log {
-                            match input_types.as_ref() {
-                                Ok(types) => {
-                                    let names = types
-                                        .iter()
-                                        .map(|input_type| {
-                                            format!(
-                                                "{}({input_type})",
-                                                native_input_type_name(*input_type)
-                                            )
-                                        })
-                                        .collect::<Vec<_>>()
-                                        .join(",");
-                                    eprintln!(
-                                        "NVST native input rx: events=[{names}] bytes={} raw={}",
-                                        bytes.len(),
-                                        diagnostic_hex(&bytes, 128),
-                                    );
-                                }
-                                Err(error) => eprintln!(
-                                    "NVST native input rx undecodable: error={error} bytes={} raw={}",
-                                    bytes.len(),
-                                    diagnostic_hex(&bytes, 128),
-                                ),
-                            }
-                        }
                         let timestamp_us = transport_origin
                             .elapsed()
                             .as_micros()
@@ -5108,14 +5046,6 @@ fn run_nvst_webrtc_bundle(
                         match input_codec.encode(&bytes, timestamp_us) {
                             Ok(messages) => {
                                 for message in messages {
-                                    if should_log {
-                                        eprintln!(
-                                            "NVST encoded input tx: route={:?} bytes={} raw={}",
-                                            message.route,
-                                            message.bytes.len(),
-                                            diagnostic_hex(&message.bytes, 128),
-                                        );
-                                    }
                                     if !channels.send_encoded(&mut rtc, &message) {
                                         sent = false;
                                         // Topology changes must be retried before state if the
@@ -5534,76 +5464,19 @@ fn run_nvst_webrtc_bundle(
                                 let _ = event_sender
                                     .send(NvstReceiveEvent::ServerInput(data.data.to_vec()));
                             }
-                            let label = channels.label(data.id);
-                            let cursor_messages = server_cursor_messages(&data.data);
-                            for message in cursor_messages {
-                                eprintln!(
-                                    "NVST cursor wire rx: channel={label} id={:?} command=0x{:04x} offset={} cursorId={:?} position={:?} visible={:?} bytes={} raw={}",
-                                    data.id,
-                                    message.command,
-                                    message.offset,
-                                    message.cursor_id,
-                                    message.position,
-                                    message.visible,
-                                    message.raw.len(),
-                                    diagnostic_hex(&message.raw, 512),
-                                );
-                                if let Some(cursor) = message.normalized {
-                                    cursor_capture_retry_at = None;
-                                    // Android renders the server-composited cursor.
-                                    if application_ready
-                                        && !server_cursor_confirmed
-                                        && channels.send_mouse_cursor_capture(&mut rtc, true)
-                                    {
-                                        server_cursor_confirmed = true;
-                                        eprintln!(
-                                            "NVST cursor capture tx: channel={} command=0x0308 enabled=true reason=android-server-cursor",
-                                            channels.label(channels.control_reliable),
-                                        );
-                                    }
-                                    eprintln!(
-                                        "NVST cursor dispatch: source={label} type={} id={} bytes={} raw={}",
-                                        cursor[0],
-                                        cursor[1],
-                                        cursor.len(),
-                                        diagnostic_hex(&cursor, 512),
-                                    );
-                                    let _ = event_sender.send(NvstReceiveEvent::Cursor(cursor));
-                                }
-                            }
-
-                            if data.id == channels.cursor {
+                            // Android uses a server-composited cursor. Acknowledge it
+                            // once; do not copy and forward ignored cursor images to JNI.
+                            if !server_cursor_confirmed
+                                && (data.id == channels.cursor
+                                    || !server_cursor_updates(&data.data).is_empty())
+                            {
                                 cursor_capture_retry_at = None;
-                                if application_ready
-                                    && !server_cursor_confirmed
-                                    && channels.send_mouse_cursor_capture(&mut rtc, true)
-                                {
+                                if application_ready && channels.send_mouse_cursor_capture(&mut rtc, true) {
                                     server_cursor_confirmed = true;
-                                    eprintln!(
-                                        "NVST cursor capture tx: channel={} command=0x0308 enabled=true reason=android-server-cursor",
-                                        channels.label(channels.control_reliable),
-                                    );
                                 }
-                                eprintln!(
-                                    "NVST cursor-channel raw rx: id={:?} bytes={} type={:?} cursorId={:?} raw={}",
-                                    data.id,
-                                    data.data.len(),
-                                    data.data.first(),
-                                    data.data.get(1),
-                                    diagnostic_hex(&data.data, 512),
-                                );
-                                let _ =
-                                    event_sender.send(NvstReceiveEvent::Cursor(data.data.to_vec()));
-                                continue;
                             }
-
-                            if verbose_diagnostics_enabled() {
-                                eprintln!(
-                                    "NVST data channel rx: channel={label} id={:?} bytes={} raw={}",
-                                    data.id,
-                                    data.data.len(),
-                                    diagnostic_hex(&data.data, 128),
-                                );
+                            if data.id == channels.cursor {
+                                continue;
                             }
                         }
                         if let Some(channels) = input_channels
