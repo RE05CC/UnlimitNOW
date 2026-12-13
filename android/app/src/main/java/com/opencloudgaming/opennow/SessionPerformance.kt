@@ -12,6 +12,7 @@ internal enum class PerformanceMetric {
     StreamFps, ReceivedFps, DecodedFps, RttMs, NvstAttachmentRttMs, VideoKbps, DecodeMs, JitterMs, BufferMs, InterFrameMs, InterFrameDeviationMs,
     LossPercent, NvstCumulativeLossPercent, HighRttSamples, LostPackets, ReceivedPackets, DroppedFrames, Freezes, BatteryPercent, BatteryC,
     RenderedFps,
+    NvstProbeRttMs, NvstInputQueueMs, NvstAssemblyMs, NvstSubmissionMs, NvstIntervalLossPercent, LongestDecodeIntervalMs,
 }
 
 /** Across observation intervals, with independent coverage for each metric. */
@@ -118,6 +119,7 @@ internal data class SessionPerformance(
     val observedCharging: Boolean?, val worstThermal: AndroidThermalStatus?,
     val videoTiming: SessionVideoTiming? = null,
     val rttDistribution: SampledRttDistribution? = null,
+    val nvstRttDistribution: SampledRttDistribution? = null,
 )
 
 /** Main-thread session owner. No frame callbacks, polling, network or disk operations. */
@@ -155,6 +157,7 @@ internal class SessionPerformanceCollector(
     private var belowTargetMs = 0.0
     private var observedIceOutageMs: Double? = null
     private val rttHistogram = RttHistogram()
+    private var nvstHistogram: RttHistogram? = null
 
     private fun bucket(now: Long): MutableMap<PerformanceMetric, RangeBuilder> {
         lastElapsed = maxOf(now, lastElapsed)
@@ -209,6 +212,18 @@ internal class SessionPerformanceCollector(
                 stats.pingMs?.takeIf { it >= 0 }?.let { observe(PerformanceMetric.HighRttSamples, if (it >= 100) 1 else 0) }
             }
             observe(PerformanceMetric.NvstAttachmentRttMs, stats.nvstAttachmentRttMs)
+            stats.nvstReceiver?.let { sample ->
+                sample.probeRttMs?.let { rtt ->
+                    val histogram = nvstHistogram ?: RttHistogram().also { nvstHistogram = it }
+                    histogram.observe(rtt)
+                    observe(PerformanceMetric.NvstProbeRttMs, rtt)
+                }
+                observe(PerformanceMetric.NvstInputQueueMs, sample.peakInputQueueMs)
+                observe(PerformanceMetric.NvstAssemblyMs, sample.peakAssemblyMs)
+                observe(PerformanceMetric.NvstSubmissionMs, sample.peakSubmissionMs)
+                observe(PerformanceMetric.NvstIntervalLossPercent, sample.recentLossPct)
+            }
+            observe(PerformanceMetric.LongestDecodeIntervalMs, stats.longestDecodeIntervalMs)
             observe(PerformanceMetric.VideoKbps, stats.bitrateKbps)
             observe(PerformanceMetric.DecodeMs, stats.decodeMs)
             observe(PerformanceMetric.JitterMs, stats.jitterMs)
@@ -273,7 +288,7 @@ internal class SessionPerformanceCollector(
                 startupToVideoMs, targetFps, observedFpsMs.roundToLong(), decodedFrameCount, belowTargetMs.roundToLong(),
                 observedIceOutageMs?.roundToLong(), completedRecoveries, completedRecoveryMs, longestRecoveryMs,
                 recoveringSinceMs?.let { (now - it).coerceAtLeast(0) },
-            ), rttHistogram.snapshot(),
+            ), rttHistogram.snapshot(), nvstHistogram?.snapshot(),
         )
     }
 

@@ -327,7 +327,7 @@ impl CompletedFrameFeedback {
 struct FramePacketTiming {
     frame_number: u32,
     first_at: Instant,
-    assembled: bool,
+    assembled_at: Option<Instant>,
 }
 
 #[derive(Debug)]
@@ -449,7 +449,7 @@ impl NvstFeedbackState {
             .rev()
             .find(|entry| entry.frame_number == frame.frame_index)
         {
-            timing.assembled = true;
+            timing.assembled_at = Some(Instant::now());
         }
         self.last_completed_frame_number
             .store(frame.frame_index, Ordering::Release);
@@ -483,7 +483,7 @@ impl NvstFeedbackState {
             .rev()
             .find(|entry| entry.frame_number == frame_number)
         {
-            if !timing.assembled {
+            if timing.assembled_at.is_none() {
                 timing.first_at = timing.first_at.min(received_at);
             }
             return;
@@ -494,7 +494,7 @@ impl NvstFeedbackState {
         timings.push_back(FramePacketTiming {
             frame_number,
             first_at: received_at,
-            assembled: false,
+            assembled_at: None,
         });
     }
 
@@ -505,17 +505,18 @@ impl NvstFeedbackState {
             .retain(|entry| entry.frame_number != frame_number);
     }
 
-    pub fn publish_accepted_frame(&self, frame_number: u32, bytes: u32) {
-        let first_packet_at = {
+    /// Intervals on the local monotonic clock only. The second includes
+    /// handoff, JNI dispatch and decoder submission, not decoded output.
+    pub fn publish_accepted_frame(&self, frame_number: u32, bytes: u32) -> Option<(Duration, Duration)> {
+        let timing = {
             let mut timings = self
                 .frame_packet_timings
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             timings
                 .iter()
-                .position(|entry| entry.frame_number == frame_number && entry.assembled)
+                .position(|entry| entry.frame_number == frame_number && entry.assembled_at.is_some())
                 .and_then(|position| timings.remove(position))
-                .map(|timing| timing.first_at)
         };
         let mut pending = self
             .pending_frame_acks
@@ -527,8 +528,15 @@ impl NvstFeedbackState {
         pending.push_back(CompletedFrameFeedback {
             frame_number,
             bytes,
-            first_packet_at,
+            first_packet_at: timing.map(|it| it.first_at),
         });
+        drop(pending);
+        let timing = timing?;
+        let assembled = timing.assembled_at?;
+        Some((
+            assembled.checked_duration_since(timing.first_at)?,
+            Instant::now().checked_duration_since(assembled)?,
+        ))
     }
 
     fn take_completed_frame(&self) -> Option<CompletedFrameFeedback> {
@@ -569,7 +577,7 @@ impl NvstFeedbackState {
 
     // QoS has independent interval accounting: sending RTCP or reading the UI
     // must not consume the 50 ms loss window. Commit the snapshot only on send.
-    fn qos_packet_snapshot(&self) -> (u32, u32) {
+    pub fn qos_packet_snapshot(&self) -> (u32, u32) {
         let base = self.base_sequence.load(Ordering::Acquire);
         if base == u32::MAX {
             return (0, 0);
@@ -1468,6 +1476,7 @@ pub enum NvstReceiveEvent {
     RoundTripTime {
         rtt: Option<Duration>,
         duplicate_responses: u64,
+        input_queue_peak_us: Option<u64>,
     },
     Dropped(NvstDropReason),
     RecoveryNeeded(NvstRecovery),
@@ -4970,7 +4979,7 @@ fn run_nvst_webrtc_bundle(
     let mut input_state = NvstInputChannelState::default();
     let mut pending_input_version = None;
     let mut input_codec = NvstInputCodec::default();
-    let mut input_queue_max_us = 0_u128;
+    let mut input_queue_max_us: Option<u64> = None;
     let mut input_packets = 0_u64;
     let mut socket_timeout = None;
     let mut stun_response_guard = stun_rtt::StunResponseGuard::default();
@@ -5031,7 +5040,8 @@ fn run_nvst_webrtc_bundle(
                     _permit,
                     reply,
                 }) => {
-                    input_queue_max_us = input_queue_max_us.max(queued_at.elapsed().as_micros());
+                    let age_us = u64::try_from(queued_at.elapsed().as_micros()).unwrap_or(u64::MAX);
+                    input_queue_max_us = Some(input_queue_max_us.unwrap_or_default().max(age_us));
                     input_packets += 1;
                     let mut sent = true;
                     if input_state.is_ready()
@@ -5263,10 +5273,9 @@ fn run_nvst_webrtc_bundle(
                 opennow_streamer_protocol::log::log_async(
                     "INFO",
                     "nvst-input",
-                    &format!("packets={input_packets} max_queue_us={input_queue_max_us}"),
+                    &format!("packets={input_packets}"),
                 );
                 input_packets = 0;
-                input_queue_max_us = 0;
             }
             last_control_stats_log = now;
         }
@@ -5404,12 +5413,12 @@ fn run_nvst_webrtc_bundle(
                 }
                 Ok(Output::Event(event)) => match event {
                     Event::PeerStats(stats) => {
-                        let rtt = stats
-                            .selected_candidate_pair
-                            .and_then(|pair| pair.current_round_trip_time);
+                        let rtt = stun_response_guard.take_rtt()
+                            .filter(|_| stats.selected_candidate_pair.is_some());
                         let _ = event_sender.send(NvstReceiveEvent::RoundTripTime {
                             rtt,
                             duplicate_responses: stun_response_guard.duplicates,
+                            input_queue_peak_us: input_queue_max_us.take(),
                         });
                     }
                     Event::IceConnectionStateChange(state) => {

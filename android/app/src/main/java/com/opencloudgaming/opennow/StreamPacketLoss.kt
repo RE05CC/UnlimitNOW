@@ -2,6 +2,10 @@ package com.opencloudgaming.opennow
 
 import java.util.ArrayDeque
 
+/** Never present lifetime NVST loss as the current connection condition. */
+internal val StreamRuntimeStats.currentLossPct: Double?
+    get() = if (transport == PerformanceTransport.NVST) nvstReceiver?.recentLossPct else packetLossPct
+
 internal data class StreamPacketDelta(
     val lost: Long,
     val received: Long,

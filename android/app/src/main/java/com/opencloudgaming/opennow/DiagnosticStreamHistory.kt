@@ -40,6 +40,12 @@ internal fun StreamRuntimeStats.finiteDiagnosticValues(): StreamRuntimeStats = c
     interFrameMs = interFrameMs?.takeIf(Double::isFinite),
     interFrameDeviationMs = interFrameDeviationMs?.takeIf(Double::isFinite),
     longestDecodeIntervalMs = longestDecodeIntervalMs?.takeIf(Double::isFinite),
+    nvstReceiver = nvstReceiver?.copy(
+        peakInputQueueMs = nvstReceiver.peakInputQueueMs?.takeIf(Double::isFinite),
+        peakAssemblyMs = nvstReceiver.peakAssemblyMs?.takeIf(Double::isFinite),
+        peakSubmissionMs = nvstReceiver.peakSubmissionMs?.takeIf(Double::isFinite),
+        recentLossPct = nvstReceiver.recentLossPct?.takeIf { it in 0.0..100.0 },
+    ),
     jitterBufferMs = jitterBufferMs?.takeIf(Double::isFinite),
     packetLossPct = packetLossPct?.takeIf(Double::isFinite),
     processCpuPercent = processCpuPercent?.takeIf(Double::isFinite),

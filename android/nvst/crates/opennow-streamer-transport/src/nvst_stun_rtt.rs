@@ -10,12 +10,14 @@ struct Probe {
     transaction: [u8; 12],
     sent_at: Instant,
     completed: bool,
+    retransmitted: bool,
 }
 
 #[derive(Default)]
 pub(super) struct StunResponseGuard {
     probes: VecDeque<Probe>,
     pub(super) duplicates: u64,
+    latest_rtt: Option<Duration>,
 }
 
 impl StunResponseGuard {
@@ -25,11 +27,14 @@ impl StunResponseGuard {
         }
         self.expire(now);
         let transaction = packet[8..20].try_into().expect("STUN header checked");
-        if self
+        if let Some(probe) = self
             .probes
-            .iter()
-            .any(|probe| probe.transaction == transaction)
+            .iter_mut()
+            .find(|probe| probe.transaction == transaction)
         {
+            // A response can refer to either send. Let ICE process it but
+            // do not include the ambiguous interval in the user's RTT.
+            probe.retransmitted = true;
             return;
         }
         if self.probes.len() == MAX_PROBES {
@@ -39,6 +44,7 @@ impl StunResponseGuard {
             transaction,
             sent_at: now,
             completed: false,
+            retransmitted: false,
         });
     }
 
@@ -76,7 +82,16 @@ impl StunResponseGuard {
             return true;
         }
         probe.completed = true;
+        if !probe.retransmitted {
+            self.latest_rtt = now.checked_duration_since(probe.sent_at);
+        }
         false
+    }
+
+    /// One authenticated measurement at most once, even if the peer's
+    /// candidate stats keep repeating their last successful check.
+    pub(super) fn take_rtt(&mut self) -> Option<Duration> {
+        self.latest_rtt.take()
     }
 
     fn expire(&mut self, now: Instant) {
@@ -201,6 +216,35 @@ mod tests {
         assert!(!guard.duplicate(&response, &credentials, now));
         assert!(guard.duplicate(&response, &credentials, now));
         assert_eq!(guard.duplicates, 1);
+    }
+
+    #[test]
+    fn only_fresh_authenticated_unambiguous_probes_are_measured() {
+        let credentials = credentials();
+        let now = Instant::now();
+        let mut guard = StunResponseGuard::default();
+        for id in 1..=2 {
+            let request = build_stun_binding_request(&credentials, &[id; 12]);
+            let response = synthesize_ice_binding_success(
+                &[id; 12],
+                "192.0.2.1:5000".parse().unwrap(),
+                &credentials.remote_password,
+            );
+            guard.sent(&request, now);
+            if id == 2 {
+                guard.sent(&request, now + Duration::from_millis(5));
+            }
+            let mut invalid = response.clone();
+            invalid[24] ^= 1;
+            assert!(!guard.duplicate(&invalid, &credentials, now));
+            assert_eq!(guard.take_rtt(), None);
+            let elapsed = Duration::from_millis(31);
+            assert!(!guard.duplicate(&response, &credentials, now + elapsed));
+            assert_eq!(guard.take_rtt(), (id == 1).then_some(elapsed));
+            assert_eq!(guard.take_rtt(), None);
+            assert!(guard.duplicate(&response, &credentials, now + elapsed));
+            assert_eq!(guard.take_rtt(), None);
+        }
     }
 
     #[test]

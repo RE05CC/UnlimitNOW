@@ -2,6 +2,7 @@
 mod audio_worker;
 mod microphone;
 mod nvst_rtsp;
+mod telemetry;
 
 use jni::{
     JNIEnv,
@@ -353,8 +354,7 @@ fn run(
     feedback.set_application_ready(true);
     event(env, callback, "connected", "NVST encrypted UDP").map_err(|e| e.to_string())?;
     let mut last_stats = Instant::now();
-    let mut round_trip_ms = None;
-    let mut duplicate_stun_responses = 0;
+    let mut measurements = telemetry::ReceiverWindow::default();
     while !state.stopped.load(Ordering::Acquire) {
         audio_worker.check()?;
         for notification in pending_events.drain(..).chain(events.try_iter()).take(128) {
@@ -362,9 +362,9 @@ fn run(
                 NvstReceiveEvent::RoundTripTime {
                     rtt,
                     duplicate_responses,
+                    input_queue_peak_us,
                 } => {
-                    round_trip_ms = rtt.map(|value| value.as_secs_f64() * 1000.0);
-                    duplicate_stun_responses = duplicate_responses;
+                    measurements.probe(rtt, duplicate_responses, input_queue_peak_us);
                 }
                 NvstReceiveEvent::ServerInput(bytes) => {
                     env.with_local_frame(4, |env| -> jni::errors::Result<()> {
@@ -398,7 +398,11 @@ fn run(
                 let accepted = deliver_frame(env, callback, &frame)?;
                 if let Some(index) = frame.frame_index {
                     if accepted {
-                        feedback.publish_accepted_frame(index, frame.payload.len() as u32);
+                        if let Some((assembly, submission)) =
+                            feedback.publish_accepted_frame(index, frame.payload.len() as u32)
+                        {
+                            measurements.frame(assembly, submission);
+                        }
                     } else {
                         feedback.retire_undelivered_frame(index);
                         feedback.request_keyframe();
@@ -411,14 +415,7 @@ fn run(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if last_stats.elapsed() >= Duration::from_secs(1) {
-            let metrics = feedback
-                .network_metrics()
-                .map(|(jitter, loss)| format!("{jitter},{loss}"))
-                .unwrap_or_else(|| ",".into());
-            let detail = format!(
-                "{metrics},{},{duplicate_stun_responses}",
-                round_trip_ms.map(|rtt| rtt.to_string()).unwrap_or_default()
-            );
+            let detail = measurements.take(feedback.network_metrics(), feedback.qos_packet_snapshot());
             event(env, callback, "network", &detail).map_err(|e| e.to_string())?;
             last_stats = Instant::now();
         }

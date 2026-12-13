@@ -321,11 +321,17 @@ private val primarySeries = listOf(
     HistorySeries(R.string.performance_received_fps, PerformanceMetric.ReceivedFps),
     HistorySeries(R.string.performance_rendered_fps, PerformanceMetric.RenderedFps),
     HistorySeries(R.string.performance_rtt, PerformanceMetric.RttMs),
+    HistorySeries(R.string.performance_nvst_probe, PerformanceMetric.NvstProbeRttMs),
     HistorySeries(R.string.performance_bitrate, PerformanceMetric.VideoKbps, 0.001),
     HistorySeries(R.string.performance_packet_loss, PerformanceMetric.LossPercent),
     HistorySeries(R.string.performance_nvst_loss, PerformanceMetric.NvstCumulativeLossPercent),
+    HistorySeries(R.string.performance_nvst_interval_loss, PerformanceMetric.NvstIntervalLossPercent),
+    HistorySeries(R.string.performance_nvst_queue, PerformanceMetric.NvstInputQueueMs),
+    HistorySeries(R.string.performance_nvst_assembly, PerformanceMetric.NvstAssemblyMs),
+    HistorySeries(R.string.performance_nvst_submission, PerformanceMetric.NvstSubmissionMs),
     HistorySeries(R.string.performance_decode, PerformanceMetric.DecodeMs),
     HistorySeries(R.string.performance_frame_interval, PerformanceMetric.InterFrameMs),
+    HistorySeries(R.string.performance_decoder_gap, PerformanceMetric.LongestDecodeIntervalMs),
     HistorySeries(R.string.performance_temperature, PerformanceMetric.BatteryC),
     HistorySeries(R.string.performance_battery, PerformanceMetric.BatteryPercent),
 )
@@ -347,7 +353,7 @@ private fun PerformanceReports(sessions: List<SessionPerformance>) {
             }
         }
         items(primarySeries.filter { series ->
-            series.metric != PerformanceMetric.RenderedFps || reports.any { it.range(series.metric) != null }
+            reports.any { it.range(series.metric) != null }
         }) { series -> HistoryChartCard(reports, colors, series) }
         item {
             ReportCard(stringResource(R.string.performance_session_events)) {
@@ -364,6 +370,12 @@ private fun PerformanceReports(sessions: List<SessionPerformance>) {
                         ), colors[i])
                         MetricReadout(stringResource(
                             R.string.performance_severe_rtt, SampledRttDistribution.SEVERE_RTT_MS, rtt.severeEpisodes,
+                        ), colors[i])
+                    }
+                    session.nvstRttDistribution?.let { rtt ->
+                        MetricReadout(stringResource(
+                            R.string.performance_nvst_distribution, rttLabel(rtt.medianMs), rttLabel(rtt.p95Ms),
+                            rttLabel(rtt.p99Ms), rtt.samples,
                         ), colors[i])
                     }
                     session.videoTiming?.let { timing ->

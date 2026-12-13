@@ -24,10 +24,10 @@ internal fun streamNetworkWarning(
             stats.packetsLostDelta >= 0L &&
             stats.packetsReceivedDelta >= 0L &&
             stats.packetsLostDelta + stats.packetsReceivedDelta > 0L
-        stats.packetLossPct
+        stats.currentLossPct
             ?.takeIf {
-                packetDeltaIsUsable &&
-                    it >= 0.0 &&
+                (packetDeltaIsUsable || stats.nvstReceiver?.recentLossPct != null) &&
+                    it in 0.0..100.0 &&
                     StreamQuality.packetLoss(it) == StreamQualityLevel.Poor
             }
             ?.let { add("loss" to "${"%.2f".format(Locale.US, it)}% packet loss") }

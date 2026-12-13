@@ -2245,6 +2245,15 @@ data class RuntimeCodecReport(
 )
 
 @Serializable
+data class NvstReceiverSample(
+    val probeRttMs: Int? = null,
+    val peakInputQueueMs: Double? = null,
+    val peakAssemblyMs: Double? = null,
+    val peakSubmissionMs: Double? = null,
+    val recentLossPct: Double? = null,
+)
+
+@Serializable
 data class StreamRuntimeStats(
     val bitrateKbps: Int? = null,
     val availableIncomingBitrateKbps: Int? = null,
@@ -2265,6 +2274,7 @@ data class StreamRuntimeStats(
     val cpuLogicalCoreCount: Int? = null,
     val transport: PerformanceTransport? = null,
     val nvstAttachmentRttMs: Int? = null,
+    val nvstReceiver: NvstReceiverSample? = null,
     val interFrameMs: Double? = null,
     val interFrameDeviationMs: Double? = null,
     val longestDecodeIntervalMs: Double? = null,

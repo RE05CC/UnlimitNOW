@@ -519,7 +519,7 @@ private fun StreamStatsMetricItems(
         }
     }
     if (metrics.packetLoss) {
-        streamStats.packetLossPct?.let { loss ->
+        streamStats.currentLossPct?.let { loss ->
             // %.2f, matching the session report — %.1f hid the 0.5% boundary the ladder cares about.
             val formatted = "%.2f".format(Locale.US, loss)
             StreamStatsText(

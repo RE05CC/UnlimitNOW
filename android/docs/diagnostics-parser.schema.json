@@ -1966,6 +1966,16 @@
                         }
                     ]
                 },
+                "nvstReceiver": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/NvstReceiverSample"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
                 "interFrameMs": {
                     "anyOf": [
                         {
@@ -2070,6 +2080,63 @@
                     "anyOf": [
                         {
                             "type": "boolean"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [],
+            "additionalProperties": true
+        },
+        "NvstReceiverSample": {
+            "type": "object",
+            "properties": {
+                "probeRttMs": {
+                    "anyOf": [
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "peakInputQueueMs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "peakAssemblyMs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "peakSubmissionMs": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "recentLossPct": {
+                    "anyOf": [
+                        {
+                            "type": "number"
                         },
                         {
                             "type": "null"

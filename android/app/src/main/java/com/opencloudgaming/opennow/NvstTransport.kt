@@ -14,15 +14,20 @@ internal data class NvstNetworkMetrics(
     val lossPct: Double?,
     val pingMs: Int?,
     val duplicateStunResponses: Long? = null,
+    val receiver: NvstReceiverSample? = null,
 )
 
 internal fun parseNvstNetworkMetrics(detail: String): NvstNetworkMetrics {
     val values = detail.split(',')
     fun value(index: Int) = values.getOrNull(index)?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+    val ping = value(2)?.takeIf { it <= Int.MAX_VALUE }?.roundToInt()
     return NvstNetworkMetrics(
         value(0), value(1)?.takeIf { it <= 100 },
-        value(2)?.takeIf { it <= Int.MAX_VALUE }?.roundToInt(),
+        ping,
         values.getOrNull(3)?.toLongOrNull()?.takeIf { it >= 0 },
+        if (values.size >= 8) NvstReceiverSample(
+            ping, value(4), value(5), value(6), value(7)?.takeIf { it <= 100 },
+        ) else null,
     )
 }
 
@@ -307,6 +312,7 @@ internal class NvstTransport(
                 packetLossPct = network.lossPct,
                 pingMs = network.pingMs,
                 nvstAttachmentRttMs = attachmentRttMs,
+                nvstReceiver = network.receiver,
                 resolution = decodedResolution,
                 videoIntervalMs = seconds * 1000.0,
                 decodedFramesDelta = decodedCount.toLong(),
