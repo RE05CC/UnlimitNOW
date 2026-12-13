@@ -245,7 +245,11 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.5.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.5.0")
 
-    implementation("com.squareup.okhttp3:logging-interceptor:5.5.0")
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Keep Media3 and ML Kit on the fixed Android collections implementation")
+        }
+    }
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("com.google.android.play:app-update:2.1.0")
