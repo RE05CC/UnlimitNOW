@@ -1017,7 +1017,7 @@ private fun OpenNowAppContent(
 }
 
 @Composable
-private fun MainShell(
+internal fun MainShell(
     state: OpenNowUiState,
     viewModel: OpenNowViewModel,
     musicControl: TopBarMusicControl,
@@ -1993,7 +1993,7 @@ private fun AppNavigationRailItem(
     }
 }
 
-private data class TopBarMusicControl(
+internal data class TopBarMusicControl(
     val visible: Boolean,
     val playing: Boolean,
     val muted: Boolean,
