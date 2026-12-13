@@ -14,10 +14,10 @@ internal class GamepadStateBurstLimiter(
         require(minimumIntervalMs > 0L)
     }
 
-    private var lastSentAtMs: Long? = null
+    private var lastSentAtMs = Long.MIN_VALUE
     private var pendingControllerId: Int? = null
-    private val motionControlsByController = mutableMapOf<Int, Long>()
-    private val neutralSticksByController = mutableMapOf<Int, Int>()
+    private val motionControlsByController = LongArray(GAMEPAD_MAX_CONTROLLERS)
+    private val neutralSticksByController = IntArray(GAMEPAD_MAX_CONTROLLERS) { -1 }
 
     fun offer(
         controllerId: Int,
@@ -29,12 +29,14 @@ internal class GamepadStateBurstLimiter(
     ): Int? {
         val controls = (hatButtons.toLong() shl 16) or
             ((leftTrigger.toLong() and 0xff) shl 8) or (rightTrigger.toLong() and 0xff)
-        val controlsChanged = controls != (motionControlsByController.put(controllerId, controls) ?: 0L)
-        val previousNeutralSticks = neutralSticks?.let { neutralSticksByController.put(controllerId, it) }
-        val stickReleased = neutralSticks != null && previousNeutralSticks != null &&
+        val controlsChanged = controls != motionControlsByController[controllerId]
+        motionControlsByController[controllerId] = controls
+        val previousNeutralSticks = neutralSticksByController[controllerId]
+        if (neutralSticks != null) neutralSticksByController[controllerId] = neutralSticks
+        val stickReleased = neutralSticks != null && previousNeutralSticks >= 0 &&
             (neutralSticks and previousNeutralSticks.inv()) != 0
         val lastSent = lastSentAtMs
-        if (controlsChanged || stickReleased || lastSent == null || nowMs - lastSent >= minimumIntervalMs) {
+        if (controlsChanged || stickReleased || lastSent == Long.MIN_VALUE || nowMs - lastSent >= minimumIntervalMs) {
             pendingControllerId = null
             lastSentAtMs = nowMs
             return controllerId
@@ -45,7 +47,7 @@ internal class GamepadStateBurstLimiter(
 
     fun delayUntilFlushMs(nowMs: Long): Long? {
         if (pendingControllerId == null) return null
-        val lastSent = lastSentAtMs ?: return 0L
+        val lastSent = lastSentAtMs
         return (minimumIntervalMs - (nowMs - lastSent)).coerceAtLeast(0L)
     }
 
@@ -57,9 +59,9 @@ internal class GamepadStateBurstLimiter(
     }
 
     fun reset() {
-        lastSentAtMs = null
+        lastSentAtMs = Long.MIN_VALUE
         pendingControllerId = null
-        motionControlsByController.clear()
-        neutralSticksByController.clear()
+        motionControlsByController.fill(0L)
+        neutralSticksByController.fill(-1)
     }
 }

@@ -1286,10 +1286,13 @@ internal fun androidGamepadConnectionBitmap(
 }
 
 internal fun androidGamepadConnectionBitmapForSlots(
-    connectedSlots: Set<Int>,
+    connectedSlots: Collection<Int>,
     controllerFamilies: Map<Int, AndroidControllerFamily>,
     playStationRumbleCompatibility: Boolean = false,
-): Int = connectedSlots.fold(0) { bitmap, slot ->
+    virtualConnected: Boolean = false,
+): Int = connectedSlots.fold(
+    if (virtualConnected && 0 !in connectedSlots) androidGamepadConnectionBitmap(0, true, null) else 0,
+) { bitmap, slot ->
     bitmap or androidGamepadConnectionBitmap(
         controllerId = slot,
         connected = true,
@@ -1427,8 +1430,13 @@ internal object AndroidControllerInput {
     private const val SONY_VENDOR_ID = 0x054c
 }
 
+internal const val GAMEPAD_MAX_CONTROLLERS = 4
+
+internal fun controllerScanIntervalMs(listening: Boolean, activeInput: Boolean): Long =
+    if (listening && !activeInput) 5_000L else 1_000L
+
 internal data class AndroidControllerSlotAssignment(
-    val slot: Int,
+    val slot: Int?,
     val removedDevices: Map<Int, Int>,
 )
 
@@ -1469,7 +1477,8 @@ internal object AndroidControllerSlotRegistry {
             return AndroidControllerSlotAssignment(existingSlot, removedDevices)
         }
         val usedSlots = controllerSlots.values.toSet()
-        val slot = (0 until maxControllers).firstOrNull { it !in usedSlots } ?: 0
+        val slot = (0 until maxControllers).firstOrNull { it !in usedSlots }
+            ?: return AndroidControllerSlotAssignment(null, removedDevices)
         controllerSlots[stableDeviceId] = slot
         return AndroidControllerSlotAssignment(slot, removedDevices)
     }

@@ -470,7 +470,8 @@ class NativeStreamClient(
     private var activeControllerId = 0
     private val controllerSlots = linkedMapOf<Int, Int>()
     private val controllerFamiliesBySlot = mutableMapOf<Int, AndroidControllerFamily>()
-    private val controllerAxisAvailability = mutableMapOf<Int, AndroidGamepadAxisAvailability>()
+    private val controllerMotionRanges = android.util.SparseArray<ControllerMotionRanges>()
+    private var overflowControllerId: Int? = null
     private var controllerCapabilitiesJob: Job? = null
     private var controllerCapabilitiesSampleAtMs = Long.MIN_VALUE
     private var controllerCapabilitiesDeviceIds = emptyList<Int>()
@@ -1159,8 +1160,9 @@ class NativeStreamClient(
         controllerMouseRightButtonDown = false
         activeControllerId = 0
         controllerSlots.clear()
+        overflowControllerId = null
         controllerFamiliesBySlot.clear()
-        controllerAxisAvailability.clear()
+        controllerMotionRanges.clear()
         controllerCapabilitiesJob?.cancel()
         controllerCapabilitiesJob = null
         controllerCapabilitiesSampleAtMs = Long.MIN_VALUE
@@ -3847,15 +3849,18 @@ class NativeStreamClient(
                 override fun onInputDeviceChanged(deviceId: Int) = refreshConnectedPhysicalControllers()
             }
             // This coroutine runs on Main, so connection changes and input dispatch share a thread.
-            inputManager?.registerInputDeviceListener(listener, null)
+            val listening = inputManager != null &&
+                runCatching { inputManager.registerInputDeviceListener(listener, null) }.isSuccess
             try {
                 primeConnectedGamepadState(reason = "keepalive start")
-                var connectedScanCountdown = 10
+                var scannedAt = SystemClock.elapsedRealtime()
                 while (true) {
-                    delay(100L)
-                    connectedScanCountdown -= 1
-                    if (connectedScanCountdown <= 0) {
-                        connectedScanCountdown = 10
+                    delay(if (hasAnyControllerState()) 100L else 1_000L)
+                    val now = SystemClock.elapsedRealtime()
+                    // Device callbacks are immediate. Keep the short reconciliation
+                    // window for held inputs and platforms without a working listener.
+                    if (now - scannedAt >= controllerScanIntervalMs(listening, hasActiveControllerInput())) {
+                        scannedAt = now
                         refreshConnectedPhysicalControllers()
                     }
                     if (
@@ -3866,11 +3871,16 @@ class NativeStreamClient(
                         )
                     ) {
                         sendCurrentGamepadState()
+                        if (settings.multiControllerEnabled) {
+                            for (slot in 1 until GAMEPAD_MAX_CONTROLLERS) {
+                                if (physicalGamepadStates[slot].isActive()) sendCurrentGamepadState(slot)
+                            }
+                        }
                     }
                     updateHapticsAdvertisement()
                 }
             } finally {
-                inputManager?.unregisterInputDeviceListener(listener)
+                if (listening) runCatching { inputManager?.unregisterInputDeviceListener(listener) }
             }
         }
     }
@@ -4225,7 +4235,7 @@ class NativeStreamClient(
     }
 
     private fun dispatchJoystick(event: MotionEvent): Boolean {
-        val controllerId = controllerIdFor(event)
+        val controllerId = controllerIdFor(event) ?: return true
         activeControllerId = controllerId
         if (!physicalControllerActive) {
             NativeInputDiagnostics.addRetained(
@@ -4236,7 +4246,8 @@ class NativeStreamClient(
         physicalControllerConnected = true
         physicalControllerActive = true
         val raw = event.rawGamepadAxes()
-        val axes = AndroidGamepadAxisMapping.resolve(raw, event.axisAvailability())
+        val ranges = event.motionRanges()
+        val axes = AndroidGamepadAxisMapping.resolve(raw, ranges.sticks)
         if (!physicalGamepadAxisLogged) {
             physicalGamepadAxisLogged = true
             NativeInputDiagnostics.addRetained(
@@ -4246,21 +4257,14 @@ class NativeStreamClient(
                     "rx=${raw.rx.formatAxis()} ry=${raw.ry.formatAxis()} hatX=${raw.hatX.formatAxis()} hatY=${raw.hatY.formatAxis()}",
             )
         }
-        val hasAnalogL = event.device?.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null ||
-                         event.device?.getMotionRange(MotionEvent.AXIS_BRAKE) != null
-        val ltRaw = if (hasAnalogL) {
-            max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), normalizeTriggerAxis(event.getAxisValue(MotionEvent.AXIS_BRAKE)))
-        } else {
-            if (physicalLeftTriggerButtonPressed) 1f else 0f
-        }
-
-        val hasAnalogR = event.device?.getMotionRange(MotionEvent.AXIS_RTRIGGER) != null ||
-                         event.device?.getMotionRange(MotionEvent.AXIS_GAS) != null
-        val rtRaw = if (hasAnalogR) {
-            max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), normalizeTriggerAxis(event.getAxisValue(MotionEvent.AXIS_GAS)))
-        } else {
-            if (physicalRightTriggerButtonPressed) 1f else 0f
-        }
+        val ltRaw = ranges.left.position(
+            event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE),
+            physicalLeftTriggerButtonPressed,
+        )
+        val rtRaw = ranges.right.position(
+            event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS),
+            physicalRightTriggerButtonPressed,
+        )
         val lt = physicalInputSettings.triggerValue(ltRaw)
         val rt = physicalInputSettings.triggerValue(rtRaw)
         val rawLeftX = axes.leftX.takeIf(Float::isFinite) ?: 0f
@@ -4312,11 +4316,12 @@ class NativeStreamClient(
                 "eventTimeMs=${event.eventTime} source=0x${event.source.toString(16)} " +
                 "raw=[${ControllerInputDiagnostics.axes(event)}] " +
                 "resolvedLeft=${axes.leftSource} resolvedRight=${axes.rightSource} hatAsLeft=${axes.hatUsedAsLeftStick} " +
-                "analogTriggers=$hasAnalogL,$hasAnalogR triggerInput=$ltRaw,$rtRaw " +
+                "analogTriggers=${ranges.left.hasAnalog},${ranges.right.hasAnalog} triggerInput=$ltRaw,$rtRaw " +
                 "outputLeft=$lastLeftStickX,$lastLeftStickY outputRight=$lastRightStickX,$lastRightStickY " +
                 "outputTriggers=$lastLeftTrigger,$lastRightTrigger outputButtons=${physicalButtons or physicalHatButtons} " +
                 "mouseEmulation=$controllerMouseEmulationActive mouseAssist=$controllerMouseAssistActive " +
-                "settings=$physicalInputSettings sendAccepted=$sent ${inputChannelStateSummary()}"
+                "stickDeadZone=${physicalInputSettings.stickDeadZone} triggerDeadZone=${physicalInputSettings.triggerDeadZone} " +
+                "sendAccepted=$sent ${inputChannelStateSummary()}"
         }
         if (
             abs(leftX) > ANALOG_ACTIVITY_THRESHOLD ||
@@ -4383,7 +4388,7 @@ class NativeStreamClient(
         if (mapping != null || numbered) {
             // An unbound extra button cannot materialize a host controller or fall through to Android's A fallback.
             if (numbered && mapping == null && event.deviceId !in controllerSlots) return true
-            activeControllerId = controllerIdFor(event)
+            activeControllerId = controllerIdFor(event) ?: return true
             val mask = activePhysicalGamepadState.buttonEdge(event.deviceId, keyCode, pressed, mapping, event.scanCode)
                 ?: return true
             if (!physicalControllerActive) {
@@ -4408,15 +4413,14 @@ class NativeStreamClient(
         }
         when (keyCode) {
             KeyEvent.KEYCODE_BUTTON_L2 -> {
-                activeControllerId = controllerIdFor(event)
+                activeControllerId = controllerIdFor(event) ?: return true
                 if (!physicalControllerActive) {
                     NativeInputDiagnostics.add("physical gamepad key source=${event.source} device=${event.deviceId} slot=$activeControllerId key=${event.keyCode}")
                 }
                 physicalControllerConnected = true
                 physicalControllerActive = true
                 physicalLeftTriggerButtonPressed = pressed
-                val hasAnalogTrigger = event.device?.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null ||
-                                       event.device?.getMotionRange(MotionEvent.AXIS_BRAKE) != null
+                val hasAnalogTrigger = event.motionRanges().left.hasAnalog
                 if (!hasAnalogTrigger) {
                     lastLeftTrigger = if (pressed) 255 else 0
                 }
@@ -4431,15 +4435,14 @@ class NativeStreamClient(
                 }
             }
             KeyEvent.KEYCODE_BUTTON_R2 -> {
-                activeControllerId = controllerIdFor(event)
+                activeControllerId = controllerIdFor(event) ?: return true
                 if (!physicalControllerActive) {
                     NativeInputDiagnostics.add("physical gamepad key source=${event.source} device=${event.deviceId} slot=$activeControllerId key=${event.keyCode}")
                 }
                 physicalControllerConnected = true
                 physicalControllerActive = true
                 physicalRightTriggerButtonPressed = pressed
-                val hasAnalogTrigger = event.device?.getMotionRange(MotionEvent.AXIS_RTRIGGER) != null ||
-                                       event.device?.getMotionRange(MotionEvent.AXIS_GAS) != null
+                val hasAnalogTrigger = event.motionRanges().right.hasAnalog
                 if (!hasAnalogTrigger) {
                     lastRightTrigger = if (pressed) 255 else 0
                 }
@@ -4700,6 +4703,7 @@ class NativeStreamClient(
             virtualRightStickActive
 
     private fun hasActiveControllerInput(): Boolean =
+        (settings.multiControllerEnabled && physicalGamepadStates.any { it.isActive() }) ||
         physicalButtons != 0 ||
             physicalHatButtons != 0 ||
             virtualButtons != 0 ||
@@ -4920,8 +4924,19 @@ class NativeStreamClient(
         physicalRightStickY = 0f
     }
 
+    private fun releaseControllerSlot(slot: Int) {
+        synchronized(gamepadStateBurstLock) {
+            gamepadStateBurstFlushJobs[slot]?.cancel()
+            gamepadStateBurstFlushJobs[slot] = null
+            gamepadStateBurstLimiters[slot].reset()
+        }
+        controllerFamiliesBySlot.remove(slot)
+        physicalGamepadStates[slot].reset()
+    }
+
     private fun refreshConnectedPhysicalControllers() {
-        controllerAxisAvailability.clear()
+        overflowControllerId = null
+        controllerMotionRanges.clear()
         val connectedDevices = connectedControllerDevices()
         val connectedDeviceIds = connectedDevices.mapTo(mutableSetOf()) { it.id }
         val removedControllerSlots = AndroidControllerSlotRegistry.retainConnected(
@@ -4930,8 +4945,7 @@ class NativeStreamClient(
         )
         if (removedControllerSlots.isNotEmpty()) {
             removedControllerSlots.values.forEach { slot ->
-                controllerFamiliesBySlot.remove(slot)
-                physicalGamepadStates[slot].reset()
+                releaseControllerSlot(slot)
             }
             NativeInputDiagnostics.add(
                 "physical gamepad slots released=${removedControllerSlots.entries.joinToString { "${it.key}:${it.value}" }}",
@@ -4947,7 +4961,7 @@ class NativeStreamClient(
                         connectedDeviceIds = connectedDeviceIds,
                         maxControllers = GAMEPAD_MAX_CONTROLLERS,
                     )
-                    newlyAssignedSlots += assignment.slot
+                    assignment.slot?.let { newlyAssignedSlots += it }
                 }
             }
         }
@@ -4974,19 +4988,21 @@ class NativeStreamClient(
         }
         physicalControllerConnected = connected
         if (connected && !physicalControllerActive && controllerSlots.isEmpty()) {
-            activeControllerId = controllerIdFor(connectedDevices.first().id)
+            activeControllerId = controllerIdFor(connectedDevices.first().id) ?: 0
         }
         if (physicalControllerActive && (!connected || activeControllerDisconnected)) {
             clearPhysicalControllerInputState()
             if (connected) {
-                activeControllerId = controllerIdFor(connectedDevices.first().id)
+                activeControllerId = controllerIdFor(connectedDevices.first().id) ?: 0
             }
-            sendCurrentGamepadState()
+            sendCurrentGamepadState(reliable = true)
         }
         if (settings.multiControllerEnabled) {
             // The host learns controller presence from the full bitmap in each snapshot.
             // Publish additions and removals even before either player moves a stick.
-            (newlyAssignedSlots + removedControllerSlots.values).distinct().forEach(::sendCurrentGamepadState)
+            (newlyAssignedSlots + removedControllerSlots.values).distinct().forEach {
+                sendCurrentGamepadState(it, reliable = true)
+            }
         }
         updateHapticsAdvertisement(force = connectionChanged)
     }
@@ -5297,13 +5313,16 @@ class NativeStreamClient(
         (appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.cancel()
     }
 
-    private fun controllerIdFor(event: KeyEvent): Int = controllerIdFor(event.deviceId)
-    private fun controllerIdFor(event: MotionEvent): Int = controllerIdFor(event.deviceId)
+    private fun controllerIdFor(event: KeyEvent): Int? = controllerIdFor(event.deviceId)
+    private fun controllerIdFor(event: MotionEvent): Int? = controllerIdFor(event.deviceId)
 
-    private fun controllerIdFor(deviceId: Int): Int {
+    private fun controllerIdFor(deviceId: Int): Int? {
         // Device callbacks and the keepalive scan reconcile slots. Avoid enumerating every
         // Android input device from the UI thread for each event from an established controller.
-        if (deviceId >= 0) controllerSlots[deviceId]?.let { return it }
+        if (deviceId >= 0) {
+            controllerSlots[deviceId]?.let { return it }
+            if (deviceId == overflowControllerId && controllerSlots.size == GAMEPAD_MAX_CONTROLLERS) return null
+        }
         val connectedDevices = connectedControllerDevices()
         val connectedDeviceIds = connectedDevices.mapTo(mutableSetOf()) { it.id }
         val assignment = AndroidControllerSlotRegistry.assign(
@@ -5317,19 +5336,22 @@ class NativeStreamClient(
         }
         if (assignment.removedDevices.isNotEmpty()) {
             assignment.removedDevices.values.forEach { slot ->
-                controllerFamiliesBySlot.remove(slot)
-                physicalGamepadStates[slot].reset()
+                releaseControllerSlot(slot)
             }
             NativeInputDiagnostics.add(
                 "physical gamepad slots reconciled removed=${assignment.removedDevices.entries.joinToString { "${it.key}:${it.value}" }} " +
                     "device=$deviceId slot=${assignment.slot}",
             )
         }
+        val slot = assignment.slot ?: run {
+            if (deviceId >= 0) overflowControllerId = deviceId
+            return null
+        }
         connectedDevices
-            .firstOrNull { controllerSlots[it.id] == assignment.slot }
+            .firstOrNull { controllerSlots[it.id] == slot }
             ?.let(AndroidControllerInput::controllerFamily)
-            ?.let { controllerFamiliesBySlot[assignment.slot] = it }
-        return assignment.slot
+            ?.let { controllerFamiliesBySlot[slot] = it }
+        return slot
     }
 
     private fun connectedControllerDevices(): List<InputDevice> =
@@ -5354,11 +5376,11 @@ class NativeStreamClient(
             preference = hapticsOutputPreference,
         )
         if (settings.multiControllerEnabled) {
-            val occupiedSlots = controllerSlots.values.toSet() + if (virtualConnected) setOf(0) else emptySet()
             return androidGamepadConnectionBitmapForSlots(
-                connectedSlots = occupiedSlots,
+                connectedSlots = controllerSlots.values,
                 controllerFamilies = controllerFamiliesBySlot,
                 playStationRumbleCompatibility = playStationRumbleCompatibility,
+                virtualConnected = virtualConnected,
             )
         }
         if (!physicalControllerConnected && !physicalControllerActive && !virtualConnected) return 0
@@ -5417,31 +5439,14 @@ class NativeStreamClient(
             hatY = getAxisValue(MotionEvent.AXIS_HAT_Y),
         )
 
-    private fun MotionEvent.axisAvailability(): AndroidGamepadAxisAvailability {
-        val cacheKey = deviceId
-        if (cacheKey >= 0) {
-            controllerAxisAvailability[cacheKey]?.let { return it }
+    private fun android.view.InputEvent.motionRanges(): ControllerMotionRanges {
+        val id = deviceId
+        if (id >= 0) controllerMotionRanges[id]?.let { return it }
+        val input = device
+        return ControllerMotionRanges.read(input, source).also {
+            // A transient null during USB enumeration is not a capability report.
+            if (id >= 0 && input != null) controllerMotionRanges.put(id, it)
         }
-        return AndroidGamepadAxisAvailability(
-            x = hasMotionAxis(MotionEvent.AXIS_X),
-            y = hasMotionAxis(MotionEvent.AXIS_Y),
-            z = hasMotionAxis(MotionEvent.AXIS_Z),
-            rz = hasMotionAxis(MotionEvent.AXIS_RZ),
-            rx = hasMotionAxis(MotionEvent.AXIS_RX),
-            ry = hasMotionAxis(MotionEvent.AXIS_RY),
-            hatX = hasMotionAxis(MotionEvent.AXIS_HAT_X),
-            hatY = hasMotionAxis(MotionEvent.AXIS_HAT_Y),
-        ).also { availability ->
-            if (cacheKey >= 0) {
-                controllerAxisAvailability[cacheKey] = availability
-            }
-        }
-    }
-
-    private fun MotionEvent.hasMotionAxis(axis: Int): Boolean {
-        val inputDevice = device ?: return false
-        return inputDevice.getMotionRange(axis, source) != null ||
-            inputDevice.getMotionRange(axis) != null
     }
 
     private fun KeyEvent.isGamepadEvent(): Boolean {
@@ -5479,7 +5484,6 @@ class NativeStreamClient(
         private const val ANDROID_TV_CODEC_RELEASE_SETTLE_MS = 180L
         private const val LIVE_BITRATE_UPDATE_DEBOUNCE_MS = 350L
         private const val EXTERNAL_MOUSE_ABSOLUTE_DELTA_LIMIT_PX = 240f
-        private const val GAMEPAD_MAX_CONTROLLERS = 4
         private const val RUMBLE_EFFECT_MS = 90L
         private const val RUMBLE_THROTTLE_MS = 35L
         private const val HAPTICS_LOG_INTERVAL_MS = 5000L
@@ -5500,7 +5504,6 @@ class NativeStreamClient(
 
     private fun normalizeToInt16(value: Float): Int = (value.coerceIn(-1f, 1f) * 32767).roundToInt().coerceIn(-32768, 32767)
     private fun normalizeToUint8(value: Float): Int = (value.coerceIn(0f, 1f) * 255).roundToInt().coerceIn(0, 255)
-    private fun normalizeTriggerAxis(value: Float): Float = if (value < 0f) ((value + 1f) / 2f).coerceIn(0f, 1f) else value.coerceIn(0f, 1f)
     private fun Float.formatAxis(): String = String.format(Locale.US, "%.3f", this)
 }
 

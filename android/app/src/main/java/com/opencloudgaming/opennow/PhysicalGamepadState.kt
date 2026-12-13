@@ -35,10 +35,13 @@ internal class PhysicalGamepadState {
         return released.takeUnless { it in heldKeys.values }
     }
 
-    fun releaseForUi(): Boolean {
-        val active = heldKeys.isNotEmpty() || buttons != 0 || hatButtons != 0 ||
+    fun isActive(): Boolean =
+        heldKeys.isNotEmpty() || buttons != 0 || hatButtons != 0 ||
             leftTriggerButtonPressed || rightTriggerButtonPressed || leftTrigger != 0 || rightTrigger != 0 ||
             leftStickX != 0 || leftStickY != 0 || rightStickX != 0 || rightStickY != 0
+
+    fun releaseForUi(): Boolean {
+        val active = isActive()
         if (active) reset()
         return active
     }
