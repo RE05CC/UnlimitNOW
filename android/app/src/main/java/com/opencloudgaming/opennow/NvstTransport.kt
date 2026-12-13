@@ -330,7 +330,7 @@ internal class NvstTransport(
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
                     NvstAudioOutput(lowLatencyGameAudio, recordingAudio).also {
                         audio = it
-                        NativeInputDiagnostics.addRetained("nvst.audio-worker", "NVST audio independentWorker=true pollMs=5 queuePackets=8")
+                        NativeInputDiagnostics.addRetained("nvst.audio-worker", "NVST audio independentWorker=true pollMs=5 idlePollMs=25 queuePackets=8")
                     }
                 }
                 output.feed(bytes, timestampNs / 1000, muted)
@@ -380,8 +380,11 @@ internal class NvstTransport(
         } finally { image.release() }
     }
 
-    @Keep fun onNativeAudioTick() {
-        if (!stopped) audioOperation { audio?.drain() }
+    @Keep fun onNativeAudioTick(): Boolean {
+        if (stopped) return false
+        val output = audio ?: return false
+        audioOperation { output.drain() }
+        return output.hasPendingPcm
     }
 
     private inline fun audioOperation(block: () -> Unit) {

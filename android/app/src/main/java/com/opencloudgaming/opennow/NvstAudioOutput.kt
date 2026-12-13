@@ -9,7 +9,6 @@ import android.os.SystemClock
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-private const val NVST_AUDIO_PENDING_LIMIT_BYTES = 19_200
 private const val NVST_AUDIO_DIAGNOSTIC_INTERVAL_MS = 5_000L
 
 /** Android's Opus decoder; partial writes retain PCM within a bounded 100 ms queue. */
@@ -18,18 +17,18 @@ internal class NvstAudioOutput(
     private val recordingAudio: (ByteBuffer) -> Unit,
 ) {
     private val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS)
-    private val track: AudioTrack
+    private var track: AudioTrack
     private val info = MediaCodec.BufferInfo()
-    private val pending = java.util.ArrayDeque<ByteBuffer>()
-    private var pendingBytes = 0
-    private var peakPendingBytes = 0
-    private var droppedPcmBytes = 0L
+    private val pending = NvstPcmQueue()
+    private val pendingWriter: (ByteBuffer) -> Int = ::writePcm
+    private val recovery = NvstTrackRecovery()
+    private var underrunsBeforeReopen = 0
+    private var muted = false
     private var droppedOpusPackets = 0L
     private var lastPressureLoggedAtMs = -NVST_AUDIO_DIAGNOSTIC_INTERVAL_MS
     private var appliedMute: Boolean? = null
 
     init {
-        var openedTrack: AudioTrack? = null
         try {
             val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, 48000, 2)
             val head = ByteBuffer.allocate(19).order(ByteOrder.LITTLE_ENDIAN)
@@ -39,30 +38,55 @@ internal class NvstAudioOutput(
             format.setByteBuffer("csd-2", ByteBuffer.allocate(8).order(ByteOrder.nativeOrder()).putLong(80_000_000).apply { flip() })
             codec.configure(format, null, null, 0)
             codec.start()
-            openedTrack = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(streamAudioUsage(lowLatencyGameAudio)).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                .setBufferSizeInBytes(maxOf(3840, AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)))
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .apply {
-                    if (shouldUseLowLatencyStreamAudio(android.os.Build.VERSION.SDK_INT, lowLatencyGameAudio)) {
-                        setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-                    }
-                }
-                .build()
-            check(openedTrack.state == AudioTrack.STATE_INITIALIZED) { "NVST audio output unavailable" }
-            openedTrack.play()
-            track = openedTrack
+            track = openTrack()
         } catch (error: Exception) {
-            openedTrack?.release()
             codec.release()
             throw error
         }
     }
 
+    private fun openTrack(): AudioTrack {
+        val request = shouldUseLowLatencyStreamAudio(android.os.Build.VERSION.SDK_INT, lowLatencyGameAudio)
+        return try {
+            createTrack(request)
+        } catch (error: RuntimeException) {
+            // Some routes reject the optional performance hint at creation.
+            if (!request || (error !is IllegalArgumentException && error !is UnsupportedOperationException)) throw error
+            NativeInputDiagnostics.retain("nvst.audio-mode", "NVST low-latency track rejected, using default mixer")
+            createTrack(false)
+        }
+    }
+
+    private fun createTrack(requestLowLatency: Boolean): AudioTrack {
+        val openedTrack = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(streamAudioUsage(lowLatencyGameAudio)).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+            .setBufferSizeInBytes(maxOf(3840, AudioTrack.getMinBufferSize(48000, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .apply {
+                if (requestLowLatency && android.os.Build.VERSION.SDK_INT >= 26) {
+                    setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                }
+            }
+            .build()
+        try {
+            check(openedTrack.state == AudioTrack.STATE_INITIALIZED) { "NVST audio output unavailable" }
+            if (muted) check(openedTrack.setVolume(0f) == AudioTrack.SUCCESS) { "NVST audio mute failed" }
+            appliedMute = muted
+            openedTrack.play()
+            return openedTrack
+        } catch (error: Exception) {
+            openedTrack.release()
+            throw error
+        }
+    }
+
     fun feed(bytes: ByteBuffer, ptsUs: Long, muted: Boolean) {
+        this.muted = muted
         if (appliedMute != muted) {
-            if (track.setVolume(if (muted) 0f else 1f) == AudioTrack.SUCCESS) appliedMute = muted
+            val result = track.setVolume(if (muted) 0f else 1f)
+            if (result == AudioTrack.ERROR_DEAD_OBJECT) reopenTrack()
+            else if (result == AudioTrack.SUCCESS) appliedMute = muted
         }
         drain()
         // This dedicated audio worker can wait briefly without holding up video or input.
@@ -79,7 +103,7 @@ internal class NvstAudioOutput(
     }
 
     fun drain() {
-        drainPcm()
+        if (pending.size != 0) pending.drain(pendingWriter)
         repeat(8) {
             val output = codec.dequeueOutputBuffer(info, 0)
             if (output == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED || output == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) return@repeat
@@ -89,54 +113,46 @@ internal class NvstAudioOutput(
                     pcm.position(info.offset)
                     pcm.limit(info.offset + info.size)
                     if (pcm.hasRemaining()) {
-                        runCatching {
-                            recordingAudio(pcm.duplicate().apply {
-                                position(info.offset)
-                                limit(info.offset + info.size)
-                            })
-                        }
+                        // Borrowed until the callback returns. Only a live recorder duplicates it.
+                        runCatching { recordingAudio(pcm) }
                     }
-                    if (pending.isEmpty()) writePcm(pcm)
+                    if (pending.size == 0 && pcm.hasRemaining()) writePcm(pcm)
                     if (pcm.hasRemaining()) {
-                        // A stalled output cannot retain unbounded audio or block the video worker.
-                        val previousDroppedBytes = droppedPcmBytes
-                        while (pending.isNotEmpty() && pendingBytes + pcm.remaining() > NVST_AUDIO_PENDING_LIMIT_BYTES) {
-                            val droppedBytes = pending.removeFirst().remaining()
-                            pendingBytes -= droppedBytes
-                            droppedPcmBytes += droppedBytes
-                        }
-                        if (pcm.remaining() <= NVST_AUDIO_PENDING_LIMIT_BYTES) {
-                            val retained = ByteBuffer.allocateDirect(pcm.remaining()).apply { put(pcm); flip() }
-                            pendingBytes += retained.remaining()
-                            peakPendingBytes = maxOf(peakPendingBytes, pendingBytes)
-                            pending.addLast(retained)
-                        } else {
-                            droppedPcmBytes += pcm.remaining()
-                        }
-                        if (droppedPcmBytes != previousDroppedBytes) {
-                            recordPressure("pcm-queue-overflow")
-                        }
+                        val dropped = pending.dropped
+                        pending.append(pcm)
+                        if (pending.dropped != dropped) recordPressure("pcm-queue-overflow")
                     }
                 }
             } finally { codec.releaseOutputBuffer(output, false) }
         }
     }
 
-    private fun drainPcm() {
-        while (pending.isNotEmpty()) {
-            val pcm = pending.first()
-            val written = writePcm(pcm)
-            if (written <= 0) return
-            pendingBytes -= written
-            if (pcm.hasRemaining()) return
-            pending.removeFirst()
+    val hasPendingPcm: Boolean get() = pending.size > 0
+
+    private fun writePcm(pcm: ByteBuffer): Int {
+        // Fail closed if a driver rejected mute. The recording tap remains independent.
+        if (muted && appliedMute != true) {
+            val count = pcm.remaining()
+            pcm.position(pcm.limit())
+            return count
         }
+        var written = track.write(pcm, pcm.remaining(), AudioTrack.WRITE_NON_BLOCKING)
+        if (written == AudioTrack.ERROR_DEAD_OBJECT) {
+            // Android reports the dead object on a call that transferred zero bytes.
+            reopenTrack()
+            written = track.write(pcm, pcm.remaining(), AudioTrack.WRITE_NON_BLOCKING)
+        }
+        check(written >= 0) { "NVST audio output write failed: $written" }
+        return written
     }
 
-    private fun writePcm(pcm: ByteBuffer): Int =
-        track.write(pcm, pcm.remaining(), AudioTrack.WRITE_NON_BLOCKING).also {
-            check(it >= 0) { "NVST audio output write failed: $it" }
-        }
+    private fun reopenTrack() {
+        check(recovery.tryReopen(SystemClock.elapsedRealtime())) { "Repeated NVST audio route failure" }
+        underrunsBeforeReopen += runCatching { track.underrunCount }.getOrDefault(0)
+        track.release()
+        track = openTrack()
+        NativeInputDiagnostics.retain("nvst.audio-route", "NVST replaced dead AudioTrack count=${recovery.attempts}")
+    }
 
     private fun recordPressure(event: String) {
         val now = SystemClock.elapsedRealtime()
@@ -147,13 +163,14 @@ internal class NvstAudioOutput(
 
     private fun diagnosticSummary(event: String): String =
         "NVST audio event=$event droppedOpusPackets=$droppedOpusPackets " +
-            "droppedPcmBytes=$droppedPcmBytes pendingPcmBytes=$pendingBytes peakPendingPcmBytes=$peakPendingBytes"
+            "droppedPcmBytes=${pending.dropped} pendingPcmBytes=${pending.size} peakPendingPcmBytes=${pending.peak} " +
+            "pendingMs=${pending.size / 192} routeReopens=${recovery.attempts}"
 
     fun close() {
         try {
             NativeInputDiagnostics.addRetained(
                 "nvst.audio-summary",
-                "${diagnosticSummary("close")} trackUnderruns=${track.underrunCount}",
+                "${diagnosticSummary("close")} trackUnderruns=${underrunsBeforeReopen + track.underrunCount}",
             )
         } finally {
             try { codec.stop() } finally {

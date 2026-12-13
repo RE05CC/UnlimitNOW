@@ -83,3 +83,24 @@ Validation: 193 Rust tests passed (one existing test ignored), all 1,454 Android
 unit tests passed, and the four-ABI debug APK built. The Android 17 arm64 emulator
 passed the final-packet/restart instrumentation test. Physical NTE/controller
 playback remains unverified.
+
+## Renaissance candidate
+
+The native worker keeps the 5 ms drain period for incoming audio, pending PCM
+and the first 100 ms without either. During longer silence it checks every 25 ms.
+A new packet wakes the receiver immediately. Kotlin and Rust must be rebuilt
+together because the idle callback now returns whether PCM remains queued.
+
+The queue copies partial writes to one 19,200-byte direct ring. At 48 kHz,
+16-bit stereo this is 100 ms of pending PCM at most. An overflow discards the
+oldest complete frames needed to fit the new audio. The normal path goes straight
+to the track. Only an active recorder needs a separate buffer view. Diagnostics
+report current and peak queue size, discarded bytes, underruns and track reopens.
+Queue time excludes MediaCodec, mixer, device and transport delay.
+
+On Android ERROR_DEAD_OBJECT the audio worker tries a new track with the same
+route policy and mute state, then retries the unwritten data once. Repeated
+failures within five seconds propagate to existing session recovery. Compare
+speaker, USB audio, Bluetooth and disconnects during muted and recorded sessions
+on the target phone. The JVM FIFO simulation and Rust scheduling suite do not
+measure audio/video skew or hardware route latency.

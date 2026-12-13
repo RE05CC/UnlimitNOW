@@ -2646,7 +2646,7 @@ class NativeStreamClient(
                     sink = { renderer },
                     recordingAudio = { pcm ->
                         streamRecorder?.queueAudio(
-                            pcm,
+                            pcm.duplicate(),
                             bitsPerSample = 16,
                             sampleRate = 48_000,
                             numberOfChannels = 2,

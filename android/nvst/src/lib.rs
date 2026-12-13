@@ -279,11 +279,12 @@ fn run(
         let result = work.run(|frame| {
             if let Some(frame) = frame {
                 deliver_frame(&mut env, audio_callback.as_obj(), &frame)?;
+                Ok(true)
             } else {
-                env.call_method(audio_callback.as_obj(), "onNativeAudioTick", "()V", &[])
-                    .map_err(|error| error.to_string())?;
+                env.call_method(audio_callback.as_obj(), "onNativeAudioTick", "()Z", &[])
+                    .and_then(|value| value.z())
+                    .map_err(|error| error.to_string())
             }
-            Ok(())
         });
         // Never leave a pending Java exception on a thread attached by Rust.
         if env.exception_check().unwrap_or(false) {

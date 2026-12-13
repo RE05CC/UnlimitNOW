@@ -15,13 +15,20 @@ pub struct AudioWorkLoop {
     stopped: Arc<AtomicBool>,
 }
 
+// recv_timeout wakes immediately for new audio. Back off only when the lane is
+// silent and Java has had a full 100 ms to drain any late decoder output.
+fn poll_timeout(empty_ticks: u8) -> Duration {
+    Duration::from_millis(if empty_ticks >= 20 { 25 } else { 5 })
+}
+
 impl AudioWorkLoop {
     pub fn run(
         self,
-        mut consume: impl FnMut(Option<EncodedMediaFrame>) -> Result<(), String>,
+        mut consume: impl FnMut(Option<EncodedMediaFrame>) -> Result<bool, String>,
     ) -> Result<(), String> {
+        let mut empty_ticks = 0u8;
         while !self.stopped.load(Ordering::Acquire) {
-            let frame = match self.frames.recv_timeout(Duration::from_millis(5)) {
+            let frame = match self.frames.recv_timeout(poll_timeout(empty_ticks)) {
                 Ok(frame) => Some(frame),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -30,7 +37,13 @@ impl AudioWorkLoop {
                 break;
             }
             // Idle ticks drain decoded PCM even if no further network packet arrives.
-            consume(frame)?;
+            let received = frame.is_some();
+            let pending = consume(frame)?;
+            empty_ticks = if received || pending {
+                0
+            } else {
+                empty_ticks.saturating_add(1)
+            };
         }
         Ok(())
     }
@@ -115,6 +128,14 @@ mod tests {
     }
 
     #[test]
+    fn idle_tick_backoff_preserves_full_queue_window() {
+        assert_eq!(poll_timeout(0), Duration::from_millis(5));
+        assert_eq!(poll_timeout(19), Duration::from_millis(5));
+        assert_eq!(poll_timeout(20), Duration::from_millis(25));
+        assert_eq!(poll_timeout(u8::MAX), Duration::from_millis(25));
+    }
+
+    #[test]
     fn audio_keeps_playing_while_video_queue_is_full() {
         let (played, playback) = mpsc::channel();
         let worker = AudioWorker::start(move |work| {
@@ -122,7 +143,7 @@ mod tests {
                 if let Some(frame) = frame {
                     played.send(frame.rtp_timestamp).unwrap();
                 }
-                Ok(())
+                Ok(false)
             })
         })
         .unwrap();
@@ -151,7 +172,7 @@ mod tests {
         let worker = AudioWorker::start(move |work| {
             work.run(|frame| {
                 tick.send(frame.is_none()).unwrap();
-                Ok(())
+                Ok(false)
             })
         })
         .unwrap();
