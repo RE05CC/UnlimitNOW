@@ -45,10 +45,13 @@ for abi, target, clang_target in [
     if ninja.exists():
         env.setdefault('CMAKE_GENERATOR', 'Ninja')
         env['PATH'] = str(ninja.parent) + os.pathsep + env.get('PATH', '')
-    env['OPUS_NO_PKG'] = '1'
-    env['OPENNOW_ANDROID_NDK'] = str(ndk)
-    env['OPENNOW_ANDROID_ABI'] = abi
-    env['CMAKE_TOOLCHAIN_FILE'] = str(root / 'android-toolchain.cmake')
+    # opusic-sys builds static Opus from its locked sources, choosing the NDK
+    # toolchain and ABI from ANDROID_NDK_HOME and Cargo's target triple.
+    env['ANDROID_NDK_HOME'] = str(ndk)
+    env['ANDROID_PLATFORM'] = 'android-23'
+    env['ANDROID_STL'] = 'none'
+    env['ANDROID_ARM_MODE'] = 'thumb'
+    env['ANDROID_ARM_NEON'] = 'TRUE'
     env['CARGO_TARGET_DIR'] = str(root / 'target')
     env['RUSTFLAGS'] = env.get('RUSTFLAGS', '') + ' -C link-arg=-Wl,-z,max-page-size=16384'
     if target == 'aarch64-linux-android':

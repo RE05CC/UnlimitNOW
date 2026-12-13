@@ -115,7 +115,10 @@ bounded server input notifications to the Android haptics parser, and initially 
 disabled until Android supplies the actual user/device capability. Android's microphone sender
 uses the native bundle format verified by the desktop streamer in dev commits 8b959ef5d and
 866bc2e5d: MID 2, SSRC 1, and plain Opus PT 111 at 48 kHz / 10 ms / 16 kbps mono.
-Opus is built from the Cargo-locked audiopus_sys sources, statically per ABI.
+Opus 1.6.1 is built statically per ABI from the Cargo-locked opusic-sys sources.
+Renaissance replaces the unmaintained audiopus_sys binding and uses str0m 0.26
+with the RustCrypto provider for Android. The minimum str0m compiler is Rust 1.89.
+The JNI audio format and negotiation remain unchanged.
 
 Rumble ServerControl framing (0x010b, reserved/controller/low-frequency/high-frequency) follows
 wire facts documented in Moonlight's ControlStream.c; no Moonlight implementation code is copied:
