@@ -2285,6 +2285,7 @@ data class StreamRuntimeStats(
     val decodedFramesDelta: Long? = null,
     val receivedVideoBytesDelta: Long? = null,
     val renderedFps: Int? = null,
+    val surfaceRender: SurfaceRenderSample? = null,
     val icePathDownForVideoInterval: Boolean? = null,
 )
 

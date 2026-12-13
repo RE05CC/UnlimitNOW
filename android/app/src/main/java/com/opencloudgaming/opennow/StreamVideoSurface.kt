@@ -31,7 +31,12 @@ internal fun aspectFitStreamSurfaceSize(
 }
 
 /** Owns separate surface producers so MediaCodec and EGL never connect to the same Surface. */
-class StreamVideoSurface(context: Context, private val hdr: Boolean, preferDirectSdr: Boolean = false) : FrameLayout(context), VideoSink {
+class StreamVideoSurface(
+    context: Context,
+    private val hdr: Boolean,
+    preferDirectSdr: Boolean = false,
+    private val measureRendering: Boolean = false,
+) : FrameLayout(context), VideoSink {
     private val sdr = if (hdr) null else SurfaceViewRenderer(context)
     private val direct = if (hdr || preferDirectSdr) SurfaceView(context) else null
     private val surfaces = listOfNotNull(direct, sdr)
@@ -100,7 +105,7 @@ class StreamVideoSurface(context: Context, private val hdr: Boolean, preferDirec
                 decoderTarget = when {
                     !acceptingFrames || (!hdr && !prefersDirectSdr) -> null
                     hdr && StreamHdr.displayProfile(context) == null -> null
-                    else -> DecoderSurfaceTarget(holder.surface)
+                    else -> DecoderSurfaceTarget(holder.surface, measureRendering)
                 }
                 if (hdr && acceptingFrames && decoderTarget == null) NativeInputDiagnostics.add("HDR surface unavailable: display no longer supports HDR10")
             }

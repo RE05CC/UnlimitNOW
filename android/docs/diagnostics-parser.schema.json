@@ -2076,6 +2076,16 @@
                         }
                     ]
                 },
+                "surfaceRender": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/SurfaceRenderSample"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
                 "icePathDownForVideoInterval": {
                     "anyOf": [
                         {
@@ -2145,6 +2155,38 @@
                 }
             },
             "required": [],
+            "additionalProperties": true
+        },
+        "SurfaceRenderSample": {
+            "type": "object",
+            "properties": {
+                "fps": {
+                    "type": "integer"
+                },
+                "intervals": {
+                    "type": "integer"
+                },
+                "meanMs": {
+                    "type": "number"
+                },
+                "p95Ms": {
+                    "type": "number"
+                },
+                "p99Ms": {
+                    "type": "number"
+                },
+                "longestMs": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "fps",
+                "intervals",
+                "meanMs",
+                "p95Ms",
+                "p99Ms",
+                "longestMs"
+            ],
             "additionalProperties": true
         },
         "SessionInfo": {

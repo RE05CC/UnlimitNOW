@@ -13,6 +13,7 @@ internal enum class PerformanceMetric {
     LossPercent, NvstCumulativeLossPercent, HighRttSamples, LostPackets, ReceivedPackets, DroppedFrames, Freezes, BatteryPercent, BatteryC,
     RenderedFps,
     NvstProbeRttMs, NvstInputQueueMs, NvstAssemblyMs, NvstSubmissionMs, NvstIntervalLossPercent, LongestDecodeIntervalMs,
+    SurfaceFps, SurfaceIntervalMs, SurfaceP95Ms, SurfaceP99Ms, SurfaceLongestMs,
 }
 
 /** Across observation intervals, with independent coverage for each metric. */
@@ -224,6 +225,13 @@ internal class SessionPerformanceCollector(
                 observe(PerformanceMetric.NvstIntervalLossPercent, sample.recentLossPct)
             }
             observe(PerformanceMetric.LongestDecodeIntervalMs, stats.longestDecodeIntervalMs)
+            stats.surfaceRender?.let { surface ->
+                observe(PerformanceMetric.SurfaceFps, surface.fps)
+                observe(PerformanceMetric.SurfaceIntervalMs, surface.meanMs)
+                observe(PerformanceMetric.SurfaceP95Ms, surface.p95Ms)
+                observe(PerformanceMetric.SurfaceP99Ms, surface.p99Ms)
+                observe(PerformanceMetric.SurfaceLongestMs, surface.longestMs)
+            }
             observe(PerformanceMetric.VideoKbps, stats.bitrateKbps)
             observe(PerformanceMetric.DecodeMs, stats.decodeMs)
             observe(PerformanceMetric.JitterMs, stats.jitterMs)

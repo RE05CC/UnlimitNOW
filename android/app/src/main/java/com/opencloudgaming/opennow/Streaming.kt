@@ -666,7 +666,12 @@ class NativeStreamClient(
     }
 
     fun createRenderer(context: Context, settings: StreamSettings): StreamVideoSurface =
-        StreamVideoSurface(context, settings.hdrEnabled, shouldPreferDirectSdrSurface(settings)).also { rendererView ->
+        StreamVideoSurface(
+            context, settings.hdrEnabled, shouldPreferDirectSdrSurface(settings),
+            measureRendering = (appContext as OpenNowApplication).settingsStore.settings.value.let {
+                it.recordPerformanceHistory || it.showStatsOnLaunch
+            },
+        ).also { rendererView ->
             renderer?.let { oldRenderer ->
                 releaseRendererInternal(oldRenderer)
             }
@@ -2694,7 +2699,12 @@ class NativeStreamClient(
                             }
                         }
                     } },
-                    stats = { value -> scope.launch { if (generation == transportGeneration && !released) onStats(value) } },
+                    stats = { value ->
+                        val rendered = if (generation == transportGeneration) surfaceRenderSample() else null
+                        scope.launch {
+                            if (generation == transportGeneration && !released) onStats(value.copy(surfaceRender = rendered))
+                        }
+                    },
                     rumble = { command -> scope.launch {
                         if (generation == transportGeneration && !released) {
                             applyGamepadRumble(command.controllerId, command.weakMagnitude, command.strongMagnitude)
@@ -3624,6 +3634,9 @@ class NativeStreamClient(
         scope.launch { onStats(stats) }
     }
 
+    private fun surfaceRenderSample() =
+        renderer?.decoderTarget?.renderWindow?.get()?.drain(System.nanoTime())
+
     private fun ensureInputDataChannels(pc: PeerConnection, offerSdp: String) {
         if (reliableInput == null) {
             val reliableInit = DataChannel.Init().apply {
@@ -3997,6 +4010,7 @@ class NativeStreamClient(
         return RuntimeStatsSnapshot(
             stats = interval.copy(
                 transport = PerformanceTransport.WebRTC,
+                surfaceRender = surfaceRenderSample(),
                 availableIncomingBitrateKbps = availableIncomingBitrateKbps,
                 pingMs = pingMs,
                 fps = explicitFps?.roundToInt() ?: interval.decodedFps,

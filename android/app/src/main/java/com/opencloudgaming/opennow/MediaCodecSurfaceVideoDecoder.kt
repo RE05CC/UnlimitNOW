@@ -45,7 +45,9 @@ internal class MediaCodecSurfaceBuffer(
     }
 }
 
-internal class DecoderSurfaceTarget(val surface: Surface)
+internal class DecoderSurfaceTarget(val surface: Surface, val measureRendering: Boolean = false) {
+    val renderWindow = java.util.concurrent.atomic.AtomicReference<SurfaceRenderWindow?>()
+}
 
 internal data class SurfaceDecoderConfiguration(
     val name: String,
@@ -73,13 +75,14 @@ internal class MediaCodecSurfaceVideoDecoder(
     private var inputCount = 0
     private var outputCount = 0
     private var outputCallbackCount = 0
-    private var presentedCount = 0
+    private var submittedCount = 0
     private var peakQueueDepth = 0
     private var peakDecodeMs = 0
     private var peakSubmitGapNs = 0L
     private var previousSubmissionNs: Long = 0
     private var codec: MediaCodec? = null
     private var outputSurface: DecoderSurfaceTarget? = null
+    private var renderWindow: SurfaceRenderWindow? = null
     private var callback: VideoDecoder.Callback? = null
     private var width = 0
     private var height = 0
@@ -138,13 +141,27 @@ internal class MediaCodecSurfaceVideoDecoder(
                 // Publish before configuring so failures and late callbacks can be released safely.
                 codec = decoder
                 val codecGeneration = generation
-                decoder.setCallback(codecCallbacks(codecGeneration), Handler(callbackThread!!.looper))
+                val handler = Handler(callbackThread!!.looper)
+                decoder.setCallback(codecCallbacks(codecGeneration), handler)
                 selected.format.setInteger(MediaFormat.KEY_ROTATION, rotation)
                 decoder.configure(selected.format, target.surface, null, 0)
                 decoder.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT)
                 outputSurface = target
                 decoder.start()
                 selected.onStarted(decoder)
+                // Android 14+ guarantees one notification per rendered frame
+                // while executing. A failed optional listener must not break playback.
+                if (target.measureRendering && android.os.Build.VERSION.SDK_INT >= 34) {
+                    val window = SurfaceRenderWindow()
+                    runCatching {
+                        decoder.setOnFrameRenderedListener({ _, _, atNs -> window.rendered(atNs) }, handler)
+                    }.onSuccess {
+                        renderWindow = window
+                        target.renderWindow.set(window)
+                    }.onFailure {
+                        NativeInputDiagnostics.add("MediaCodec surface timing unavailable: ${it.javaClass.simpleName}")
+                    }
+                }
                 failureReason = null
                 NativeInputDiagnostics.addRetained("surface-decoder",
                     "MediaCodec direct surface decoder=${selected.name} size=${width}x$height fps=$fps hdr=$hdr async=true presentation=$presentationMode")
@@ -221,11 +238,11 @@ internal class MediaCodecSurfaceVideoDecoder(
                                 if (present) {
                                     val nowNs = System.nanoTime()
                                     decoder.releaseOutputBuffer(index, presentationClock.next(frame.timestampNs, nowNs))
-                                    if (presentedCount > 0) {
+                                    if (submittedCount > 0) {
                                         peakSubmitGapNs = maxOf(peakSubmitGapNs, nowNs - previousSubmissionNs)
                                     }
                                     previousSubmissionNs = nowNs
-                                    presentedCount++
+                                    submittedCount++
                                     retainProgressLocked()
                                 } else decoder.releaseOutputBuffer(index, false)
                                 present
@@ -293,7 +310,7 @@ internal class MediaCodecSurfaceVideoDecoder(
         failureReason = reason
         NativeInputDiagnostics.addRetained("surface-decoder-error",
             "MediaCodec direct surface failure=$reason hdr=$hdr input=$inputCount output=$outputCount " +
-                "presented=$presentedCount callbacks=$outputCallbackCount pending=${pendingFrames.size} inCodec=${frames.size()}")
+                "submitted=$submittedCount callbacks=$outputCallbackCount pending=${pendingFrames.size} inCodec=${frames.size()}")
         return VideoCodecStatus.ERROR
     }
 
@@ -327,6 +344,8 @@ internal class MediaCodecSurfaceVideoDecoder(
         generation++
         val previous = codec
         codec = null
+        renderWindow?.let { outputSurface?.renderWindow?.compareAndSet(it, null) }
+        renderWindow = null
         outputSurface = null
         frames.clear()
         inputSlots.clear()
@@ -338,7 +357,7 @@ internal class MediaCodecSurfaceVideoDecoder(
         inputCount = 0
         outputCount = 0
         outputCallbackCount = 0
-        presentedCount = 0
+        submittedCount = 0
         peakQueueDepth = 0
         peakDecodeMs = 0
         peakSubmitGapNs = 0
@@ -365,9 +384,9 @@ internal class MediaCodecSurfaceVideoDecoder(
     override fun getImplementationName() = "OpenNOW-MediaCodec-${if (hdr) "HDR10" else "SDR"}-Surface"
 
     private fun retainProgressLocked() {
-        if (presentedCount == 1 || presentedCount % fps.coerceAtLeast(1) == 0) {
+        if (submittedCount == 1 || submittedCount % fps.coerceAtLeast(1) == 0) {
             NativeInputDiagnostics.addRetained("surface-decoder-progress",
-                "MediaCodec direct surface progress input=$inputCount output=$outputCount presented=$presentedCount " +
+                "MediaCodec direct surface progress input=$inputCount output=$outputCount submitted=$submittedCount " +
                     "pending=${pendingFrames.size} inCodec=${frames.size()} queuedBytes=$queuedBytes hdr=$hdr " +
                     "peakQueueDepth=$peakQueueDepth peakDecodeMs=$peakDecodeMs peakSubmitGapUs=${peakSubmitGapNs / 1000}")
             peakQueueDepth = frames.size() + pendingFrames.size
