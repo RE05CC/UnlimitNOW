@@ -277,13 +277,7 @@ internal object AndroidRuntimeDiagnostics {
     private fun readNetwork(context: Context): NetworkDiagnostics {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val capabilities = connectivity?.getNetworkCapabilities(connectivity.activeNetwork)
-        val kind = when {
-            capabilities == null -> AndroidNetworkKind.None
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> AndroidNetworkKind.Wifi
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> AndroidNetworkKind.Cellular
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> AndroidNetworkKind.Ethernet
-            else -> AndroidNetworkKind.Other
-        }
+        val kind = capabilities.networkKind()
         return NetworkDiagnostics(
             kind = kind,
             signalBars = if (kind == AndroidNetworkKind.Cellular) {

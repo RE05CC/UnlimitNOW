@@ -3,6 +3,7 @@ package com.opencloudgaming.opennow
 /** Track ICE's soft disconnect separately from a hard failure or signaling retry. Main-thread only. */
 internal class IceDisconnectRecovery(private val startedAtMs: Long) {
     private var lastMediaProgressAtMs = startedAtMs
+    val hasProgress get() = lastMediaProgressAtMs > startedAtMs
 
     fun observe(sampledAtMs: Long, stats: StreamRuntimeStats) {
         val intervalMs = stats.videoIntervalMs ?: return

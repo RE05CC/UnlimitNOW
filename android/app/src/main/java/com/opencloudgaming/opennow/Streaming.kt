@@ -250,6 +250,12 @@ class NativeStreamClient(
 ) : TouchOverlayInput {
     private val appContext = context.applicationContext
     private val wifiPerformance = StreamWifiPerformanceLock(appContext)
+    private val routeMonitor = StreamRouteMonitor(appContext) { route ->
+        if (route.useWifiLock) wifiPerformance.acquire() else wifiPerformance.release()
+        recordStreamDiagnostic(
+            "default network=${route.kind.logValue} validated=${route.validated} metered=${route.metered}",
+        )
+    }
     private val initialAndroidTvProfile = isAndroidTvProfile(appContext)
     private val eglBase: EglBase = EglBase.create()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -415,6 +421,7 @@ class NativeStreamClient(
     private var iceRecoveryJob: Job? = null
     private var softIceRecoveryJob: Job? = null
     private var softIceRecovery: IceDisconnectRecovery? = null
+    private var networkWaitProgress: IceDisconnectRecovery? = null
     private var offerTimeoutJob: Job? = null
     private var bitrateUpdateJob: Job? = null
     internal var settings: StreamSettings = StreamSettings()
@@ -1027,7 +1034,8 @@ class NativeStreamClient(
         recordStreamDiagnostic(
             "start session=${streamDiagnosticId(session.sessionId)} status=${session.status} server=${session.serverIp.take(96)} signaling=${signalingUrlForDiagnostics(session.signalingUrl, session.sessionId)} settings=${settings.resolution}/${settings.fps}/${settings.codec} bitrate=${settings.maxBitrateMbps} microphone=${settings.microphoneMode.name}",
         )
-        val bitrate = StreamNetworkAdaptation.bitrateRange(settings)
+        val bitrate = if (session.usesNvstTransport(settings)) StreamNetworkAdaptation.nvstBitrateRange(settings)
+            else StreamNetworkAdaptation.bitrateRange(settings)
         recordStreamDiagnostic(
             "network adaptation=${if (settings.experimentalDynamicNetworkAdjustment) "dynamic" else "fixed_profile"} " +
                 "dynamicMode=${StreamNetworkAdaptation.dynamicStreamingMode(settings)} " +
@@ -2588,7 +2596,7 @@ class NativeStreamClient(
     }
 
     private fun startTransport(session: SessionInfo, settings: StreamSettings, generation: Int) {
-        wifiPerformance.acquire()
+        routeMonitor.start()
         inputDropLogged = false
         lastIceState = null
         iceUnreachableSinceMs = null
@@ -2717,6 +2725,8 @@ class NativeStreamClient(
 
     private fun closeTransport(clearInputState: Boolean, cancelRecovery: Boolean = true) {
         cancelSoftIceRecovery()
+        networkWaitProgress = null
+        routeMonitor.stop()
         wifiPerformance.release()
         val closingNvst = nvstTransport
         closingNvst?.stop()
@@ -3376,6 +3386,7 @@ class NativeStreamClient(
                     ) return@launch
                     iceRecoveryJob?.cancel()
                     iceRecoveryJob = null
+                    networkWaitProgress = null
                     livenessWatchdog.markConnected(SystemClock.elapsedRealtime())
                     if (reconnectAttempts > 0) {
                         signaling?.requestKeyframe(
@@ -3422,7 +3433,14 @@ class NativeStreamClient(
             while (generation == transportGeneration && lastIceState == PeerConnection.IceConnectionState.DISCONNECTED) {
                 val remainingMs = recovery.remainingMs(SystemClock.elapsedRealtime())
                 if (remainingMs == 0L) {
-                    if (iceRecoveryJob?.isActive != true) restartTransport("ICE disconnected without video progress")
+                    if (iceRecoveryJob?.isActive == true) return@launch
+                    if (routeMonitor.waitingForNetwork) {
+                        routeMonitor.awaitReady()
+                        if (generation != transportGeneration || iceRecoveryJob?.isActive == true) return@launch
+                        // Packets may resume before Android validates the new network.
+                        if (recovery.remainingMs(SystemClock.elapsedRealtime()) > 0L) continue
+                    }
+                    restartTransport("ICE disconnected without video progress", allowRouteWait = false)
                     return@launch
                 }
                 delay(remainingMs)
@@ -3478,8 +3496,30 @@ class NativeStreamClient(
         reason: String,
         videoFailure: Boolean = false,
         consumeReconnectAttempt: Boolean = true,
+        allowRouteWait: Boolean = true,
     ) {
         val currentSession = session ?: return
+        if (allowRouteWait && routeMonitor.waitingForNetwork) {
+            if (networkWaitProgress != null && iceRecoveryJob?.isActive == true) return
+            // Do not consume the bounded reconnect budget during an Android
+            // handoff. Normal ICE recovery and stop() cancel this same job.
+            val generation = transportGeneration
+            val progress = IceDisconnectRecovery(SystemClock.elapsedRealtime())
+            networkWaitProgress = progress
+            recordStreamDiagnostic("transport retry waiting for default network generation=$generation")
+            iceRecoveryJob = scope.launch {
+                val ready = routeMonitor.awaitReady()
+                if (generation != transportGeneration || released) return@launch
+                networkWaitProgress = null
+                if (videoFailure && progress.hasProgress && lastIceState != PeerConnection.IceConnectionState.FAILED) {
+                    recordStreamDiagnostic("video resumed during network handoff generation=$generation")
+                    return@launch
+                }
+                recordStreamDiagnostic("transport retry networkReady=$ready generation=$generation")
+                restartTransport(reason, videoFailure, consumeReconnectAttempt, allowRouteWait = false)
+            }
+            return
+        }
         val currentSettings = settings
         val hadStableMedia = transportHasStableMedia
         if (
@@ -3977,6 +4017,7 @@ class NativeStreamClient(
 
     private fun handleMediaLiveness(snapshot: RuntimeStatsSnapshot) {
         softIceRecovery?.observe(snapshot.sampledAtMs, snapshot.stats)
+        networkWaitProgress?.observe(snapshot.sampledAtMs, snapshot.stats)
         val connected = lastIceState == PeerConnection.IceConnectionState.CONNECTED ||
             lastIceState == PeerConnection.IceConnectionState.COMPLETED
         val action = livenessWatchdog.observe(
