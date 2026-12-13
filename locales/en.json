@@ -846,6 +846,17 @@
     "boosteroid_library_failed": "Could not update the Library."
   },
   "androidSetup": {
+    "queue_minimize_hint": "Minimize to keep browsing while you wait.",
+    "settings_input_short": "Controllers, keyboard, mouse and audio",
+    "settings_controls_short": "Touch buttons, layouts and appearance",
+    "search_voice_unavailable": "Voice search is unavailable on this device.",
+    "library_collection_all": "All",
+    "library_search_prompt": "Search your library",
+    "account_nvidia_fallback": "NVIDIA account",
+    "account_sync_hint": "Sign in to sync your GeForce NOW account",
+    "account_manage_hint": "Manage account",
+    "accent_mint": "Classic mint",
+    "unlimit_home": "Home",
     "catalog_sign_in_rejected": "GeForce NOW rejected your sign-in. Sign out and back in to reload games.",
     "stream_statusbar_metric_clock": "Clock",
     "stream_statusbar_metric_wifi_ssid": "Wi-Fi name (SSID)",

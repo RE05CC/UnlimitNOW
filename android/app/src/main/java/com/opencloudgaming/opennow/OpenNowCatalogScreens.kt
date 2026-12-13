@@ -66,6 +66,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -316,10 +317,7 @@ internal fun HomeScreen(
                             .fillMaxWidth()
                             .padding(horizontal = OpenNowSpacing.ScreenEdge),
                         query = state.catalogSearch,
-                        onQueryChange = { next ->
-                            viewModel.setCatalogSearch(next)
-                            if (next.isBlank()) onSearchDismissed()
-                        },
+                        onQueryChange = viewModel::setCatalogSearch,
                         placeholder = stringResource(R.string.search_games),
                         searching = searchingCatalog,
                         focusRequester = searchFocusRequester,
@@ -586,9 +584,13 @@ internal fun LibraryScreen(
     val filterOptions = remember(IdentityKey(orderedGames), touchFilterLabel, state.settings.demoMode) {
         libraryStoreFilterOptions(orderedGames, touchFilterLabel, state.settings.demoMode)
     }
-    val games = remember(IdentityKey(orderedGames), state.librarySearch, state.libraryFilterIds, state.settings.demoMode) {
+    val collection = if (tvProfile) LibraryCollection.All else state.settings.libraryCollection
+    val sectionGames = remember(IdentityKey(orderedGames), collection, state.settings.favoriteGameIds) {
+        libraryCollectionGames(orderedGames, collection, state.settings.favoriteGameIds)
+    }
+    val games = remember(IdentityKey(sectionGames), state.librarySearch, state.libraryFilterIds, state.settings.demoMode) {
         val searchTerms = searchTermsFor(state.librarySearch)
-        orderedGames.filter { game ->
+        sectionGames.filter { game ->
             gameMatchesSearch(game, searchTerms) && gameMatchesLibraryFilters(game, state.libraryFilterIds, state.settings.demoMode)
         }
     }
@@ -644,11 +646,8 @@ internal fun LibraryScreen(
                             .fillMaxWidth()
                             .padding(horizontal = OpenNowSpacing.ScreenEdge),
                         query = state.librarySearch,
-                        onQueryChange = { next ->
-                            viewModel.setLibrarySearch(next)
-                            if (next.isBlank()) onSearchDismissed()
-                        },
-                        placeholder = "Search library",
+                        onQueryChange = viewModel::setLibrarySearch,
+                        placeholder = stringResource(R.string.library_search_prompt),
                         focusRequester = searchFocusRequester,
                         gamepadImeMode = tvProfile,
                     )
@@ -665,6 +664,11 @@ internal fun LibraryScreen(
                         focusRequester = localAppsFocusRequester,
                         topFocusRequester = topBarFocusRequester,
                     )
+                }
+                if (!tvProfile && !showSearch && !hideScrollChrome) {
+                    LibraryCollections(collection, state.libraryGames, Modifier.padding(horizontal = OpenNowSpacing.ScreenEdge)) { next ->
+                        viewModel.editSettings { it.copy(libraryCollection = next) }
+                    }
                 }
                 LibraryFilterControls(
                     gameCount = games.size,
@@ -707,7 +711,7 @@ internal fun LibraryScreen(
                         topContentPadding = OpenNowSpacing.xs,
                         emptyContent = {
                             val hasSearch = state.librarySearch.isNotBlank()
-                            val hasFilters = state.libraryFilterIds.isNotEmpty()
+                            val hasFilters = state.libraryFilterIds.isNotEmpty() || collection != LibraryCollection.All
                             if ((hasSearch || hasFilters) && state.libraryGames.isNotEmpty()) {
                                 SearchEmptyState(
                                     title = stringResource(R.string.library_empty_search_title),
@@ -725,7 +729,10 @@ internal fun LibraryScreen(
                                         null
                                     },
                                     onClearFilters = if (hasFilters) {
-                                        { viewModel.clearLibraryFilters() }
+                                        {
+                                        viewModel.clearLibraryFilters()
+                                        viewModel.editSettings { it.copy(libraryCollection = LibraryCollection.All) }
+                                    }
                                     } else {
                                         null
                                     },
@@ -1252,29 +1259,30 @@ private fun StoreStartRailsSkeleton(
         landscape = landscapeLayout,
         landscapeEnabled = settings.landscapeNewGamesHero,
     )
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = if (landscapeLayout) 0.dp else 2.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.lg),
-    ) {
-        if (showFeaturedHero) {
+    HomeSections(
+        tvProfile = tvProfile,
+        settings = settings,
+        heroVisible = showFeaturedHero,
+        railCount = railCount.coerceAtLeast(1),
+        hero = { height ->
             StoreHeroSkeleton(
                 settings = settings,
                 tvProfile = tvProfile,
                 landscapeLayout = landscapeLayout,
+                phoneHeight = height,
             )
-        }
-        repeat(railCount.coerceAtLeast(1)) {
+        },
+        rail = { _, alongside ->
             StoreRailSectionSkeleton(
                 expressiveUi = settings.expressiveUi,
                 tvProfile = tvProfile,
                 landscapeLayout = landscapeLayout,
                 cardScale = settings.posterSizeScale,
                 showFavoriteIcon = shouldShowCatalogFavoriteIcon(settings),
+                alongside = alongside,
             )
-        }
-    }
+        },
+    )
 }
 
 /** Mirrors the configured Coming next hero so the first loaded frame does not reshape the Store. */
@@ -1283,24 +1291,25 @@ private fun StoreHeroSkeleton(
     settings: AppSettings,
     tvProfile: Boolean,
     landscapeLayout: Boolean,
+    phoneHeight: Dp?,
 ) {
-    val shape = RoundedCornerShape(if (settings.expressiveUi) 24.dp else 16.dp)
+    val shape = RoundedCornerShape(if (settings.expressiveUi) 16.dp else 10.dp)
     Column(
         Modifier
             .fillMaxWidth()
             .padding(top = if (landscapeLayout && !tvProfile) 0.dp else 6.dp),
         verticalArrangement = Arrangement.spacedBy(
-            if (landscapeLayout && !tvProfile) OpenNowSpacing.sm else OpenNowSpacing.md,
+            if (!tvProfile) OpenNowSpacing.sm else OpenNowSpacing.md,
         ),
     ) {
         SkeletonSectionHeader(
-            showSubtitle = true,
+            showSubtitle = tvProfile,
             reserveTrailingAction = landscapeLayout && !tvProfile,
         )
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(heroAspectRatio(tvProfile, landscapeLayout))
+                .heroSize(phoneHeight, tvProfile, landscapeLayout)
                 .border(
                     1.dp,
                     storeHeroBorderColor(LocalGameCardBordersEnabled.current),
@@ -1373,11 +1382,14 @@ private fun StoreRailSectionSkeleton(
     landscapeLayout: Boolean,
     cardScale: Float,
     showFavoriteIcon: Boolean,
+    alongside: Boolean = false,
 ) {
     val spacing = OpenNowSpacing.md
-    val contentInset = OpenNowSpacing.ScreenEdge
+    val contentInset = if (alongside) 0.dp else OpenNowSpacing.ScreenEdge
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SkeletonSectionHeader()
+        Box(Modifier.heightIn(min = if (alongside) 48.dp else 0.dp), contentAlignment = Alignment.CenterStart) {
+            SkeletonSectionHeader()
+        }
         BoxWithConstraints(
             Modifier
                 .horizontalBleed(contentInset)
@@ -1873,14 +1885,20 @@ private fun StoreStartRails(
         }
     }
     if (startRails.isEmpty && featured.isEmpty()) return
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = if (landscape) 0.dp else 2.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.lg),
-    ) {
-        if (featured.isNotEmpty()) {
-            val collapseAvailable = shouldOfferStoreHeroCollapse(tvProfile, landscape)
+    val personal = remember(startRails) {
+        buildList<StorePersonalRail?> {
+            if (startRails.continuePlaying.isNotEmpty()) add(StorePersonalRail.ContinuePlaying)
+            if (startRails.inQueue.isNotEmpty()) add(StorePersonalRail.InQueue)
+            if (startRails.favorites.isNotEmpty()) add(null)
+        }
+    }
+    val collapseAvailable = shouldOfferStoreHeroCollapse(tvProfile, landscape)
+    HomeSections(
+        tvProfile = tvProfile,
+        settings = settings,
+        heroVisible = featured.isNotEmpty(),
+        railCount = personal.size,
+        hero = { height ->
             StoreComingNextCarousel(
                 title = stringResource(R.string.catalog_sort_new_games),
                 games = featured,
@@ -1893,57 +1911,40 @@ private fun StoreStartRails(
                 onFavorite = onFavorite,
                 onPlay = onPlay,
                 onChooseStore = onChooseStore,
+                phoneHeight = height,
                 collapsed = collapseAvailable && settings.landscapeNewGamesHeroCollapsed,
-                onCollapsedChange = if (collapseAvailable) {
-                    onLandscapeNewGamesCollapsedChange
-                } else null,
+                onCollapsedChange = if (collapseAvailable) onLandscapeNewGamesCollapsedChange else null,
             )
-        }
-        StoreStartRail(
-            R.string.store_continue_playing,
-            startRails.continuePlaying,
-            favoriteIds,
-            settings,
-            tvProfile,
-            controllerActionMode,
-            topFocusRequester,
-            onSelect,
-            onFavorite,
-            onPlay,
-            onChooseStore,
-            StorePersonalRail.ContinuePlaying,
-        )
-        StoreStartRail(
-            R.string.store_in_queue,
-            startRails.inQueue,
-            favoriteIds,
-            settings,
-            tvProfile,
-            controllerActionMode,
-            topFocusRequester.takeIf { featured.isEmpty() && startRails.continuePlaying.isEmpty() },
-            onSelect,
-            onFavorite,
-            onPlay,
-            onChooseStore,
-            StorePersonalRail.InQueue,
-        )
-        StoreStartRail(
-            R.string.store_favorites,
-            startRails.favorites,
-            favoriteIds,
-            settings,
-            tvProfile,
-            controllerActionMode,
-            topFocusRequester.takeIf {
-                featured.isEmpty() && startRails.continuePlaying.isEmpty() && startRails.inQueue.isEmpty()
-            },
-            onSelect,
-            onFavorite,
-            onPlay,
-            onChooseStore,
-            null,
-        )
-    }
+        },
+        rail = { index, alongside ->
+            val source = personal[index]
+            key(source) {
+                StoreRailSection(
+                    title = stringResource(when (source) {
+                        StorePersonalRail.ContinuePlaying -> R.string.store_continue_playing
+                        StorePersonalRail.InQueue -> R.string.store_in_queue
+                        null -> R.string.store_favorites
+                    }),
+                    games = when (source) {
+                        StorePersonalRail.ContinuePlaying -> startRails.continuePlaying
+                        StorePersonalRail.InQueue -> startRails.inQueue
+                        null -> startRails.favorites
+                    },
+                    favoriteIds = favoriteIds,
+                    settings = settings,
+                    tvProfile = tvProfile,
+                    controllerActionMode = controllerActionMode,
+                    upFocusRequester = topFocusRequester.takeIf { index == 0 && (featured.isEmpty() || alongside) },
+                    onSelect = onSelect,
+                    onFavorite = onFavorite,
+                    onPlay = onPlay,
+                    onChooseStore = onChooseStore,
+                    sourceRail = source,
+                    alongside = alongside,
+                )
+            }
+        },
+    )
 }
 
 internal fun shouldShowStoreDiscoverySections(searchActive: Boolean, filterActive: Boolean): Boolean =
@@ -1977,37 +1978,44 @@ internal fun storeScreenTopPadding(controlsInTopBar: Boolean, phoneLandscapeHero
 }
 
 /** Small wrapper so Store start rails share one section implementation. */
+/** The loading and loaded catalog use the same insets and orientation policy. */
 @Composable
-private fun StoreStartRail(
-    @StringRes titleRes: Int,
-    games: List<GameInfo>,
-    favoriteIds: List<String>,
-    settings: AppSettings,
+private fun HomeSections(
     tvProfile: Boolean,
-    controllerActionMode: Boolean,
-    upFocusRequester: FocusRequester?,
-    onSelect: (GameInfo, StorePersonalRail?) -> Unit,
-    onFavorite: (String) -> Unit,
-    onPlay: (GameInfo) -> Unit,
-    onChooseStore: (GameInfo) -> Unit,
-    sourceRail: StorePersonalRail?,
+    settings: AppSettings,
+    heroVisible: Boolean,
+    railCount: Int,
+    hero: @Composable (Dp?) -> Unit,
+    rail: @Composable (Int, Boolean) -> Unit,
 ) {
-    if (games.isEmpty()) return
-    StoreRailSection(
-        title = stringResource(titleRes),
-        games = games,
-        favoriteIds = favoriteIds,
-        settings = settings,
-        tvProfile = tvProfile,
-        controllerActionMode = controllerActionMode,
-        upFocusRequester = upFocusRequester,
-        onSelect = onSelect,
-        onFavorite = onFavorite,
-        onPlay = onPlay,
-        onChooseStore = onChooseStore,
-        sourceRail = sourceRail,
-    )
+    val config = LocalConfiguration.current
+    val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val poster = storeRailCardWidth(tvProfile, landscape, settings.posterSizeScale)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val split = !tvProfile && landscape && heroVisible && splitHomeSpotlight(
+            maxWidth.value, config.screenHeightDp, poster.value, config.fontScale, railCount,
+            settings.landscapeNewGamesHeroCollapsed,
+        )
+        val gap = OpenNowSpacing.lg
+        val fullHeight = phoneHeroHeightDp(maxWidth.value, config.screenHeightDp, landscape).dp
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            if (split) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Box(Modifier.weight(0.58f)) {
+                        hero((poster / GAME_BOX_ART_ASPECT_RATIO).coerceIn(132.dp, fullHeight))
+                    }
+                    Box(Modifier.weight(0.42f)) { rail(0, true) }
+                }
+            } else if (heroVisible) {
+                hero(if (tvProfile) null else fullHeight)
+            }
+            for (index in (if (split) 1 else 0) until railCount) rail(index, false)
+        }
+    }
 }
+
+private fun Modifier.heroSize(phoneHeight: Dp?, tvProfile: Boolean, landscape: Boolean): Modifier =
+    if (phoneHeight != null) height(phoneHeight) else aspectRatio(heroAspectRatio(tvProfile, landscape))
 
 /**
  * The one heading treatment used by every catalog section — rails, the hero, and the
@@ -2095,6 +2103,7 @@ private fun StoreComingNextCarousel(
     onFavorite: (String) -> Unit,
     onPlay: (GameInfo) -> Unit,
     onChooseStore: (GameInfo) -> Unit,
+    phoneHeight: Dp? = null,
     collapsed: Boolean = false,
     onCollapsedChange: ((Boolean) -> Unit)? = null,
 ) {
@@ -2147,7 +2156,7 @@ private fun StoreComingNextCarousel(
             .fillMaxWidth()
             .padding(top = if (landscape && !tvProfile) 0.dp else 6.dp),
         verticalArrangement = Arrangement.spacedBy(
-            if (landscape && !tvProfile) OpenNowSpacing.sm else OpenNowSpacing.md,
+            if (!tvProfile) OpenNowSpacing.sm else OpenNowSpacing.md,
         ),
     ) {
         val toggleCollapsed: () -> Unit = {
@@ -2165,7 +2174,7 @@ private fun StoreComingNextCarousel(
         )
         SectionHeader(
             title = title,
-            subtitle = stringResource(R.string.store_coming_next_subtitle),
+            subtitle = if (tvProfile) stringResource(R.string.store_coming_next_subtitle) else null,
             modifier = if (onCollapsedChange == null) {
                 Modifier
             } else {
@@ -2208,7 +2217,7 @@ private fun StoreComingNextCarousel(
                 val featured = games[targetPage.coerceIn(games.indices)]
                 val selected = featured.id == selectedGameId
                 val selectedOutline = shouldShowActiveSelectionOutline(selected, LocalActiveSelectionEnabled.current)
-                val shape = RoundedCornerShape(if (settings.expressiveUi) 24.dp else 16.dp)
+                val shape = RoundedCornerShape(if (settings.expressiveUi) 16.dp else 10.dp)
                 val transitionRegistry = LocalGameDetailsTransitionRegistry.current
                 val transitionAnchor = remember(featured.id) { GameDetailsTransitionAnchor() }
                 val selectFromHero = {
@@ -2220,9 +2229,7 @@ private fun StoreComingNextCarousel(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        // Aspect ratio rather than a fixed height, so the hero scales with the screen
-                        // instead of dominating a small phone and looking stunted on a tablet.
-                        .aspectRatio(heroAspectRatio(tvProfile, landscape))
+                        .heroSize(phoneHeight, tvProfile, landscape)
                         .draggable(
                             state = carouselDragState,
                             orientation = Orientation.Horizontal,
@@ -2384,7 +2391,7 @@ private fun StoreComingNextCarousel(
                 }
                 ControllerFocusFrame(
                     visible = enhancedControllerFocus || selectedOutline || (focused && LocalAbsoluteCinemaEffects.current),
-                    cornerRadius = if (settings.expressiveUi) 24.dp else 16.dp,
+                    cornerRadius = if (settings.expressiveUi) 16.dp else 10.dp,
                     tint = if (selectedOutline || LocalAbsoluteCinemaEffects.current) LocalActiveSelectionColor.current else Color.White,
                     secondaryTint = if (selectedOutline || LocalAbsoluteCinemaEffects.current) LocalActiveSelectionSecondaryColor.current else Color.White,
                 )
@@ -2460,6 +2467,7 @@ private fun StoreRailSection(
     onPlay: (GameInfo) -> Unit,
     onChooseStore: (GameInfo) -> Unit,
     sourceRail: StorePersonalRail?,
+    alongside: Boolean = false,
 ) {
     val landscapeLayout = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val railState = rememberLazyListState()
@@ -2469,13 +2477,13 @@ private fun StoreRailSection(
     val animateLoading = LocalImageLoadingAnimationsEnabled.current && !railScrolling
     val favoriteIdSet = remember(favoriteIds) { favoriteIds.toHashSet() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm)) {
-        SectionHeader(title = title)
+        SectionHeader(title = title, modifier = Modifier.heightIn(min = if (alongside) 48.dp else 0.dp))
         // The row breaks out of the grid's edge padding and re-applies it as content padding, so
         // cards scroll all the way under the screen edge instead of stopping short of it. The
         // header stays aligned to the content because the bleed is only on the row.
-        BoxWithConstraints(Modifier.horizontalBleed(OpenNowSpacing.ScreenEdge)) {
+        val contentInset = if (alongside) 0.dp else OpenNowSpacing.ScreenEdge
+        BoxWithConstraints(Modifier.horizontalBleed(contentInset)) {
             val spacing = OpenNowSpacing.md
-            val contentInset = OpenNowSpacing.ScreenEdge
             // Use the persisted scale as an actual width multiplier. The old implementation used
             // it only to choose a whole-number card count, then stretched cards to fill the row;
             // most slider movements therefore appeared to do nothing. Matching the handheld rail

@@ -12,20 +12,23 @@ import com.opencloudgaming.opennow.StreamQualityLevel
  */
 object OpenNowPalette {
     // Core surfaces
-    val Background = Color(0xff090b0d)
-    val Panel = Color(0xff11161a)
-    val PanelAlt = Color(0xff171d22)
+    val Background = Color(0xff090d14)
+    val Panel = Color(0xff111822)
+    val PanelAlt = Color(0xff1b2432)
+    val Divider = Color(0xff283443)
+    val Brand = Color(0xff6fe7df)
 
     // Text
-    val TextPrimary = Color(0xffeef3f5)
-    val TextMuted = Color(0xff98a4aa)
+    val TextPrimary = Color(0xfff3f6fb)
+    val TextMuted = Color(0xffa6b4c7)
 
     /** Sits on top of the accent — near-black so bright accents stay legible. */
     val OnAccent = Color(0xff08090c)
 
     // Accents (mirrors UiAccent in Models.kt)
-    val AccentDefault = Color(0xff6af0a0)
-    val AccentDefaultSecondary = Color(0xfff4fff7)
+    val AccentDefault = Brand
+    val AccentDefaultSecondary = Color(0xffe3fffa)
+    val AccentMint = Color(0xff6af0a0)
     val AccentPixel = Color(0xff8ab4f8)
     val AccentHotPink = Color(0xffff4fb8)
     val AccentLime = Color(0xffc7ef6b)

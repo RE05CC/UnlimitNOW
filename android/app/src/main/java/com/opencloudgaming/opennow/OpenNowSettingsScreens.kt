@@ -19,6 +19,8 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,6 +53,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import com.opencloudgaming.opennow.SettingsOutlinedButton as OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -308,9 +311,10 @@ internal fun SettingsScreen(
     onSearchQueryChange: (String) -> Unit,
     onDetailRouteChange: (Boolean) -> Unit,
     spacePresentation: Boolean = false,
+    onCloseSearch: () -> Unit = { onSearchQueryChange("") },
 ) {
     var showSessionProxyWarning by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf<SettingsCategory?>(null) }
+    var selectedCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     val scrollState = rememberScrollState()
     val landingListState = rememberLazyListState()
     val detailListState = rememberLazyListState()
@@ -383,12 +387,12 @@ internal fun SettingsScreen(
             SettingsRouteTarget.Interface -> SettingsCategory.Interface
         }
         if (selectedCategory != routeCategory || searchQuery.isNotBlank()) {
-            onSearchQueryChange("")
+            onCloseSearch()
             selectedCategory = routeCategory
         }
         viewModel.consumeSettingsRouteTarget(routeTarget)
     }
-    BackHandler(enabled = selectedCategory != null) {
+    BackHandler(enabled = selectedCategory != null && !showSearch) {
         selectedCategory = settingsCategoryParent(selectedCategory)
     }
     LaunchedEffect(selectedCategory, controllerNavigationEnabled) {
@@ -499,7 +503,7 @@ internal fun SettingsScreen(
                             categories = categories,
                             detailFocusRequester = detailFocusRequester,
                             onSelectCategory = {
-                                onSearchQueryChange("")
+                                onCloseSearch()
                                 selectedCategory = it
                             },
                             onBack = { selectedCategory = settingsCategoryParent(selectedCategory) },
@@ -519,15 +523,15 @@ internal fun SettingsScreen(
                         .fillMaxSize(),
                     state = listState,
                     contentPadding = PaddingValues(
-                        start = 14.dp,
-                        top = 14.dp,
-                        end = 14.dp,
+                        start = 16.dp,
+                        top = if (tvProfile) 14.dp else 4.dp,
+                        end = 16.dp,
                         bottom = AppScrollEndSpacing,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        AnimatedVisibility(visible = showSearch) {
+                    if (showSearch) item(key = "settings-search") {
+                        Box {
                             NativeSearchField(
                                 query = searchQuery,
                                 onQueryChange = onSearchQueryChange,
@@ -554,7 +558,7 @@ internal fun SettingsScreen(
                                 categories = categories,
                                 detailFocusRequester = detailFocusRequester,
                                 onSelectCategory = {
-                                    onSearchQueryChange("")
+                                    onCloseSearch()
                                     selectedCategory = it
                                 },
                                 onBack = { selectedCategory = settingsCategoryParent(selectedCategory) },
@@ -2004,7 +2008,7 @@ private fun SettingsCategoryLanding(
     categories: List<SettingsCategory>,
     onSelectCategory: (SettingsCategory) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingsAccountCard(
             state = state,
             onClick = { onSelectCategory(SettingsCategory.Account) },
@@ -2015,24 +2019,40 @@ private fun SettingsCategoryLanding(
             onOpenUpdates = { onSelectCategory(SettingsCategory.General) },
             onDismiss = viewModel::dismissAndroidUpdateNotice,
         )
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                categories.filterNot { it == SettingsCategory.Account }.forEach { category ->
-                    SettingsCategoryRow(
-                        category = category,
-                        onClick = { onSelectCategory(category) },
-                    )
+        val rows = remember(categories) { categories.filterNot { it == SettingsCategory.Account } }
+        val scale = LocalDensity.current.fontScale
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = settingsLandingColumns(maxWidth.value, scale, state.androidTvProfile)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    for (row in rows.indices step columns) {
+                        if (row > 0) {
+                            HorizontalDivider(Modifier.padding(horizontal = 14.dp),
+                                color = SettingsText.copy(alpha = 0.07f), thickness = 0.5.dp)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            repeat(columns) { offset ->
+                                val category = rows.getOrNull(row + offset)
+                                Box(Modifier.weight(1f)) {
+                                    if (category != null) SettingsCategoryRow(category = category) {
+                                        onSelectCategory(category)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
-        // About/Thanks used to be pasted in here because the category had no row of its own. It has
-        // one now, so this duplicate is gone and About renders once, inside its own category.
     }
 }
+
+internal fun settingsLandingColumns(width: Float, fontScale: Float, tvProfile: Boolean): Int =
+    if (!tvProfile && width >= 620f * fontScale.coerceAtLeast(1f)) 2 else 1
 
 @Composable
 private fun AdvancedOptionsSettings(settings: AppSettings, viewModel: OpenNowViewModel) {
@@ -2102,21 +2122,22 @@ private fun SettingsAccountCard(state: OpenNowUiState, onClick: () -> Unit) {
         ?: state.savedAccounts.firstOrNull()
     val displayName = account?.displayName?.takeIf { it.isNotBlank() }
         ?: state.authSession?.user?.displayName?.takeIf { it.isNotBlank() }
-        ?: "NVIDIA Account"
+        ?: stringResource(R.string.account_nvidia_fallback)
     val email = account?.email?.takeIf { it.isNotBlank() }
         ?: state.authSession?.user?.email?.takeIf { it.isNotBlank() }
     val tier = state.subscriptionInfo?.membershipTier?.takeIf { it.isNotBlank() }
         ?: state.authSession?.user?.membershipTier?.takeIf { it.isNotBlank() }
         ?: account?.membershipTier?.takeIf { it.isNotBlank() }
-    val detail = listOfNotNull(email, tier).joinToString(" - ").ifBlank {
-        if (state.authSession == null && account == null) "Sign in to sync your GeForce NOW account" else "Manage account"
+    val detail = listOfNotNull(tier, email).joinToString(" · ").ifBlank {
+        stringResource(if (state.authSession == null && account == null) R.string.account_sync_hint else R.string.account_manage_hint)
     }
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(16.dp)
     Box(Modifier.fillMaxWidth()) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 58.dp)
                 .clip(shape)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(onClick = onClick),
@@ -2124,12 +2145,12 @@ private fun SettingsAccountCard(state: OpenNowUiState, onClick: () -> Unit) {
             color = if (focused) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    modifier = Modifier.size(52.dp),
+                    modifier = Modifier.size(42.dp),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,
                 ) {
@@ -2155,7 +2176,7 @@ private fun SettingsAccountCard(state: OpenNowUiState, onClick: () -> Unit) {
                     Text(
                         detail,
                         color = SettingsTextMuted,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -2164,13 +2185,13 @@ private fun SettingsAccountCard(state: OpenNowUiState, onClick: () -> Unit) {
                     painter = painterResource(R.drawable.ic_chevron_right),
                     contentDescription = null,
                     tint = SettingsTextMuted,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
         }
         InteractionFocusFrame(
             visible = focused,
-            cornerRadius = 28.dp,
+            cornerRadius = 16.dp,
             cinemaEffectEnabled = LocalAbsoluteCinemaEffects.current,
         )
     }
@@ -2187,25 +2208,26 @@ private fun SettingsCategoryRow(category: SettingsCategory, onClick: () -> Unit)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 58.dp)
                 .clip(shape)
                 .onFocusChanged { focused = it.isFocused || it.hasFocus }
                 .background(if (focused) accent.copy(alpha = 0.22f) else Color.Transparent)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(
-                modifier = Modifier.size(42.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = if (focused) accent else accent.copy(alpha = 0.16f),
+                modifier = Modifier.size(34.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = if (focused) accent else accent.copy(alpha = 0.10f),
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
                         imageVector = category.icon,
                         contentDescription = null,
                         tint = if (focused) MaterialTheme.colorScheme.onPrimary else accent,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }
@@ -2214,15 +2236,21 @@ private fun SettingsCategoryRow(category: SettingsCategory, onClick: () -> Unit)
                     stringResource(category.titleRes),
                     color = if (focused) Color.White else SettingsText,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (focused) FontWeight.ExtraBold else FontWeight.Medium,
-                    maxLines = 1,
+                    fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    stringResource(category.summaryRes),
+                    stringResource(
+                        when (category) {
+                            SettingsCategory.Input -> R.string.settings_input_short
+                            SettingsCategory.OnScreenControls -> R.string.settings_controls_short
+                            else -> category.summaryRes
+                        },
+                    ),
                     color = if (focused) Color.White.copy(alpha = 0.86f) else SettingsTextMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -2230,7 +2258,7 @@ private fun SettingsCategoryRow(category: SettingsCategory, onClick: () -> Unit)
                 painter = painterResource(R.drawable.ic_chevron_right),
                 contentDescription = null,
                 tint = if (focused) accent else SettingsTextMuted,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(19.dp),
             )
         }
         InteractionFocusFrame(

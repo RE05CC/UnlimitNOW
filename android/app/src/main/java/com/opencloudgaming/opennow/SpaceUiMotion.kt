@@ -58,7 +58,9 @@ internal fun rememberSpaceInteraction(focused: Boolean, tile: Boolean = false, e
     }, tween(if (reduceMotion) 0 else if (fast) 45 else if (pressed) 80 else 180, easing = FastOutSlowInEasing), label = "space-scale")
     val lift = with(LocalDensity.current) { (if (tile) 3.dp else 0.dp).toPx() }
     val liftEnabled = !reduceMotion && !pressed
-    val usesLayer = !tile || remember(scale, emphasis, liftEnabled) {
+    // Attach on the focus/press event itself. Waiting for the first animated
+    // value forced another composition on the most time-sensitive frame.
+    val usesLayer = !tile || (!reduceMotion && (engaged || pressed)) || remember(scale, emphasis, liftEnabled) {
         derivedStateOf { scale.value != 1f || (liftEnabled && emphasis.value != 0f) }
     }.value
     val transform = if (usesLayer) Modifier.graphicsLayer {

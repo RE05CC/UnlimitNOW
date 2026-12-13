@@ -81,6 +81,7 @@ enum class UiAccent {
     /** Magenta/blue Absolute Cinema accent, selectable independently from its optional effects. */
     AbsoluteCinema,
     Switch,
+    Mint,
 }
 
 @Serializable
@@ -684,6 +685,7 @@ data class AppSettings(
     val catalogSortDefaultVersion: Int = 0,
     val catalogFilterIds: List<String> = emptyList(),
     val librarySortId: String = "library",
+    val libraryCollection: LibraryCollection = LibraryCollection.All,
     val libraryFilterIds: List<String> = emptyList(),
     val launchPage: AppLaunchPage = AppLaunchPage.Store,
     val nerdMode: Boolean = false,

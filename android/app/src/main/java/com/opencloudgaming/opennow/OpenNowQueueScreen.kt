@@ -21,6 +21,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -125,28 +128,12 @@ internal fun QueueLoadingScreen(state: OpenNowUiState, viewModel: OpenNowViewMod
     val visibleQueuePosition = rememberStableQueuePosition(session?.sessionId, queuePosition)
     val launchStatus = queueLaunchStatus(state, visibleQueuePosition)
     val queueCopy = queueLaunchStatusText(state, visibleQueuePosition)
-    val isSettingUp = launchStatus.kind == QueueLaunchStatusKind.ConnectingStream ||
-        launchStatus.kind == QueueLaunchStatusKind.SettingUpRig
-    val setupProgress = remember(session?.sessionId) { Animatable(0f) }
-    val setupProgressProvider = remember(setupProgress) { { setupProgress.value } }
-    LaunchedEffect(isSettingUp, session?.sessionId) {
-        if (isSettingUp) {
-            setupProgress.snapTo(0f)
-            setupProgress.animateTo(
-                targetValue = QUEUE_SETUP_PROGRESS_LIMIT,
-                animationSpec = tween(
-                    durationMillis = QUEUE_SETUP_PROGRESS_DURATION_MS,
-                    easing = LinearEasing,
-                ),
-            )
-        } else {
-            setupProgress.snapTo(0f)
-        }
-    }
+    // GFN supplies stages and queue positions, never a completion fraction.
+    val reportedPosition = visibleQueuePosition.takeIf { launchStatus.kind == QueueLaunchStatusKind.QueuePosition }
+    val canMinimize = canMinimizeStreamLaunch(state.streamStatus, session?.isReadyForStream() == true)
     if (state.settings.experimentalSpaceUi && !hasPlayableAd) {
         SpaceLaunchScreen(state, queueCopy,
-            queuePosition = visibleQueuePosition.takeIf { launchStatus.kind == QueueLaunchStatusKind.QueuePosition },
-            connectingProgress = setupProgressProvider.takeIf { isSettingUp },
+            queuePosition = reportedPosition,
             onMinimize = viewModel::minimizeStreamLaunch,
             onCancel = { viewModel.stopStream(StreamStopOrigin.QueueCancel) })
         return
@@ -164,16 +151,17 @@ internal fun QueueLoadingScreen(state: OpenNowUiState, viewModel: OpenNowViewMod
         contentAlignment = Alignment.Center,
     ) {
         if (state.settings.experimentalSpaceUi) Box(Modifier.fillMaxSize().background(SpaceInk))
+        else if (!state.androidTvProfile) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         else QueueAmbientBackdrop(
             accent = state.settings.uiAccent.color,
             queuePosition = visibleQueuePosition,
         )
         val useLandscapeAdLayout = hasPlayableAd && maxWidth > maxHeight
-        val canScrollQueueStatus = maxHeight < 360.dp
 
         Box(
             Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(18.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -202,8 +190,7 @@ internal fun QueueLoadingScreen(state: OpenNowUiState, viewModel: OpenNowViewMod
                         viewModel = viewModel,
                         game = game,
                         queueCopy = queueCopy,
-                        queuePosition = visibleQueuePosition,
-                        connectingProgress = setupProgressProvider.takeIf { isSettingUp },
+                        queuePosition = reportedPosition,
                         error = state.error,
                         playbackKey = session?.sessionId.orEmpty(),
                         compact = useLandscapeAdLayout,
@@ -214,17 +201,14 @@ internal fun QueueLoadingScreen(state: OpenNowUiState, viewModel: OpenNowViewMod
                             .widthIn(max = if (useLandscapeAdLayout) 900.dp else 620.dp),
                     )
                 } else {
-                    val scroll = if (canScrollQueueStatus) Modifier.verticalScroll(rememberScrollState()) else Modifier
-                    QueueStatusPanel(
+                    LaunchStatusPanel(
                         game = game,
                         queueCopy = queueCopy,
-                        queuePosition = visibleQueuePosition,
-                        connectingProgress = setupProgressProvider.takeIf { isSettingUp },
+                        queuePosition = reportedPosition,
                         error = state.error,
-                        compact = false,
+                        canMinimize = canMinimize,
                         onMinimize = viewModel::minimizeStreamLaunch,
                         onCancel = { viewModel.stopStream(StreamStopOrigin.QueueCancel) },
-                        modifier = Modifier.fillMaxWidth().then(scroll),
                     )
                 }
             }
@@ -754,18 +738,11 @@ private fun queueLaunchStatusText(state: OpenNowUiState, queuePosition: Int?): S
 }
 
 @Composable
-private fun QueueProgressIndicator(
-    connectingProgress: (() -> Float)?,
-    modifier: Modifier = Modifier,
-) {
-    if (connectingProgress == null) {
-        LinearProgressIndicator(modifier)
+private fun QueueProgressIndicator(modifier: Modifier = Modifier) {
+    if (LocalReduceMotion.current || !androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused) {
+        Spacer(modifier.height(4.dp).background(MaterialTheme.colorScheme.outlineVariant))
     } else {
-        LinearProgressIndicator(
-            progress = connectingProgress,
-            modifier = modifier,
-            drawStopIndicator = {},
-        )
+        LinearProgressIndicator(modifier)
     }
 }
 
@@ -782,136 +759,6 @@ private fun queueUrgencyColor(queuePosition: Int?): Color {
 }
 
 @Composable
-private fun QueueStatusPanel(
-    game: GameInfo?,
-    queueCopy: String,
-    queuePosition: Int?,
-    connectingProgress: (() -> Float)?,
-    error: String?,
-    compact: Boolean,
-    onMinimize: () -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    Column(
-        modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        val imageWidth = if (compact) 154.dp else 220.dp
-        UrlImage(
-            gameTvBannerImageUrl(context, game),
-            Modifier
-                .width(imageWidth)
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(14.dp)),
-        )
-        Spacer(Modifier.height(if (compact) 12.dp else 16.dp))
-        Text(
-            game?.title ?: stringResource(R.string.queue_starting_stream),
-            color = TextPrimary,
-            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-        AnimatedQueueStatusText(
-            queueCopy = queueCopy,
-            queuePosition = queuePosition,
-            compact = compact,
-        )
-        Spacer(Modifier.height(if (compact) 14.dp else 18.dp))
-        QueueProgressIndicator(
-            connectingProgress = connectingProgress,
-            modifier = Modifier.fillMaxWidth(if (compact) 0.9f else 0.7f),
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth(if (compact) 0.92f else 0.7f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            OutlinedButton(onClick = onMinimize, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.action_minimize), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.action_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (compact && queuePosition != null) {
-            Spacer(Modifier.height(14.dp))
-            LandscapeQueuePositionDock(queuePosition = queuePosition)
-        }
-        error?.let {
-            Spacer(Modifier.height(12.dp))
-            Text(it, color = Color(0xffff9f9f), textAlign = TextAlign.Center)
-        }
-    }
-}
-
-@Composable
-private fun LandscapeQueuePositionDock(queuePosition: Int, modifier: Modifier = Modifier) {
-    val accent = queueUrgencyColor(queuePosition)
-    val heat = queueUrgency(queuePosition)
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier
-            .fillMaxWidth(0.92f)
-            .clip(shape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        accent.copy(alpha = 0.18f + heat * 0.16f),
-                        PanelAlt.copy(alpha = 0.94f),
-                        Color.Black.copy(alpha = 0.36f),
-                    ),
-                ),
-            )
-            .border(1.dp, accent.copy(alpha = 0.32f + heat * 0.36f), shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(R.string.queue_title),
-                    color = TextMuted,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    stringResource(R.string.queue_live_position),
-                    color = TextMuted.copy(alpha = 0.78f),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                queuePosition.toString(),
-                color = accent,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.Black,
-                    shadow = Shadow(
-                        color = accent.copy(alpha = 0.24f + heat * 0.42f),
-                        offset = Offset(0f, 0f),
-                        blurRadius = 18f + heat * 14f,
-                    ),
-                ),
-                maxLines = 1,
-                textAlign = TextAlign.End,
-            )
-        }
-    }
-}
-
-@Composable
 private fun QueueAdPanel(
     ad: SessionAdInfo,
     mediaUrls: List<String>,
@@ -919,7 +766,6 @@ private fun QueueAdPanel(
     game: GameInfo?,
     queueCopy: String,
     queuePosition: Int?,
-    connectingProgress: (() -> Float)?,
     error: String?,
     playbackKey: String,
     compact: Boolean,
@@ -956,7 +802,6 @@ private fun QueueAdPanel(
                     QueueStatusAndActions(
                         queueCopy = queueCopy,
                         queuePosition = queuePosition,
-                        connectingProgress = connectingProgress,
                         compact = true,
                         stackActions = true,
                         onMinimize = onMinimize,
@@ -986,7 +831,6 @@ private fun QueueAdPanel(
                 QueueStatusAndActions(
                     queueCopy = queueCopy,
                     queuePosition = queuePosition,
-                    connectingProgress = connectingProgress,
                     compact = false,
                     stackActions = false,
                     onMinimize = onMinimize,
@@ -1056,7 +900,6 @@ private fun QueueAdHeading(game: GameInfo?, compact: Boolean) {
 private fun QueueStatusAndActions(
     queueCopy: String,
     queuePosition: Int?,
-    connectingProgress: (() -> Float)?,
     compact: Boolean,
     stackActions: Boolean,
     onMinimize: () -> Unit,
@@ -1073,7 +916,6 @@ private fun QueueStatusAndActions(
             compact = compact,
         )
         QueueProgressIndicator(
-            connectingProgress = connectingProgress,
             modifier = Modifier.fillMaxWidth(),
         )
         if (stackActions) {
@@ -1194,8 +1036,6 @@ private fun MinimizedQueueStatusText(
 }
 
 private const val QUEUE_AD_FORCE_PLAY_TIMEOUT_MS = 10_000L
-private const val QUEUE_SETUP_PROGRESS_DURATION_MS = 12_000
-private const val QUEUE_SETUP_PROGRESS_LIMIT = 0.9f
 private const val QUEUE_AD_START_TIMEOUT_MS = 30_000L
 private const val QUEUE_AD_SOURCE_TIMEOUT_MS = 10_000L
 private const val QUEUE_AD_STUCK_TIMEOUT_MS = 30_000L

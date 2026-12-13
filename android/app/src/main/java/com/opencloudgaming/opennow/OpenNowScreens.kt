@@ -90,6 +90,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -145,9 +146,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -257,6 +255,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -333,6 +332,7 @@ internal const val STREAM_NETWORK_NOTICE_DURATION_MS = 12_000L
 internal val UiAccent.color: Color
     get() = when (this) {
         UiAccent.OpenNow -> OpenNowPalette.AccentDefault
+        UiAccent.Mint -> OpenNowPalette.AccentMint
         UiAccent.Pixel -> OpenNowPalette.AccentPixel
         UiAccent.HotPink -> OpenNowPalette.AccentHotPink
         UiAccent.Lime -> OpenNowPalette.AccentLime
@@ -346,6 +346,7 @@ internal val UiAccent.color: Color
 @Composable
 internal fun uiAccentLabel(accent: UiAccent): String = when (accent) {
     UiAccent.OpenNow -> stringResource(R.string.accent_opennow)
+    UiAccent.Mint -> stringResource(R.string.accent_mint)
     UiAccent.Pixel -> stringResource(R.string.accent_pixel)
     UiAccent.HotPink -> stringResource(R.string.accent_hot_pink)
     UiAccent.Lime -> stringResource(R.string.accent_lime)
@@ -1036,9 +1037,22 @@ internal fun MainShell(
     val physicalControllerConnected = rememberPhysicalControllerConnected(enabled = !inStream)
     val spaceUi = shouldUseSpaceUi(state.settings.experimentalSpaceUi, state.page)
     val spaceUiStateHolder = rememberSaveableStateHolder()
-    var visibleSearchTarget by remember { mutableStateOf<SearchTarget?>(null) }
+    var visibleSearchTarget by rememberSaveable { mutableStateOf<SearchTarget?>(null) }
     val navAudioController = remember(context) { AndroidNerdAudioController(context.applicationContext) }
-    var settingsSearchQuery by remember { mutableStateOf("") }
+    var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
+    val currentSearchTarget = when (state.page) {
+        AppPage.Home -> SearchTarget.Store
+        AppPage.Library -> SearchTarget.Library
+        AppPage.Settings -> SearchTarget.Settings
+        AppPage.Stream -> null
+    }
+    val hasQuery = when (currentSearchTarget) {
+        SearchTarget.Store -> state.catalogSearch.isNotBlank()
+        SearchTarget.Library -> state.librarySearch.isNotBlank()
+        SearchTarget.Settings -> settingsSearchQuery.isNotBlank()
+        null -> false
+    }
+    val activeSearch = currentSearchTarget?.takeIf { it == visibleSearchTarget || hasQuery }
     var settingsDetailRouteOpen by remember { mutableStateOf(false) }
     var settingsBackRequestToken by remember { mutableStateOf(0) }
     val tvStreamReturnFocusRequester = remember { FocusRequester() }
@@ -1074,13 +1088,20 @@ internal fun MainShell(
             }
         }
     }
-    fun revealSearch(
-        target: SearchTarget = when (state.page) {
-            AppPage.Library -> SearchTarget.Library
-            AppPage.Settings -> SearchTarget.Settings
-            else -> SearchTarget.Store
-        },
-    ) {
+    fun closeSearch() {
+        visibleSearchTarget = null
+        if (hasQuery) when (currentSearchTarget) {
+            SearchTarget.Store -> viewModel.setCatalogSearch("")
+            SearchTarget.Library -> viewModel.setLibrarySearch("")
+            SearchTarget.Settings -> settingsSearchQuery = ""
+            null -> Unit
+        }
+    }
+    fun revealSearch(target: SearchTarget = currentSearchTarget ?: SearchTarget.Store) {
+        if (activeSearch == target) {
+            closeSearch()
+            return
+        }
         visibleSearchTarget = target
         if (target == SearchTarget.Store && state.page != AppPage.Home) {
             viewModel.setPage(AppPage.Home)
@@ -1108,6 +1129,9 @@ internal fun MainShell(
             state.page != AppPage.Home,
     ) {
         viewModel.setPage(AppPage.Home)
+    }
+    BackHandler(enabled = !spaceUi && activeSearch != null && state.selectedGame == null && !modalPickerOpen) {
+        closeSearch()
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         var phoneLandscapeScrollChromeHidden by remember { mutableStateOf(false) }
@@ -1162,9 +1186,13 @@ internal fun MainShell(
                                 onCancel = { viewModel.stopStream(StreamStopOrigin.MinimizedQueueCancel) },
                             )
                         }
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.background,
-                            tonalElevation = 0.dp,
+                        HorizontalDivider(thickness = 1.dp, color = OpenNowPalette.Divider)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.background)
+                                .navigationBarsPadding()
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             BottomNavItem(
                                 selected = state.page == AppPage.Home,
@@ -1172,12 +1200,12 @@ internal fun MainShell(
                                     visibleSearchTarget = null
                                     viewModel.setPage(AppPage.Home)
                                 },
-                                iconRes = R.drawable.ic_tab_store,
-                                label = stringResource(R.string.nav_store),
+                                iconRes = if (state.androidTvProfile) R.drawable.ic_tab_store else R.drawable.ic_unlimit_home,
+                                label = stringResource(if (state.androidTvProfile) R.string.nav_store else R.string.unlimit_home),
                             )
                             BottomNavItem(
-                                // Search is a mode, not a destination: it never claims selection.
                                 selected = false,
+                                searchActive = activeSearch != null,
                                 onClick = { revealSearch() },
                                 iconRes = R.drawable.ic_search,
                                 label = stringResource(R.string.nav_search),
@@ -1278,6 +1306,11 @@ internal fun MainShell(
                                         )
                                     },
                                     libraryContent = {
+                                        if (!tvProfile) {
+                                            LibraryCollections(state.settings.libraryCollection, state.libraryGames) { next ->
+                                                viewModel.editSettings { it.copy(libraryCollection = next) }
+                                            }
+                                        }
                                         if (state.settings.localAppsEnabled && BuildConfig.LOCAL_APP_LAUNCHER_SUPPORTED) {
                                             LocalAppsShelf(
                                                 packageNames = state.settings.localAppPackageNames,
@@ -1311,7 +1344,7 @@ internal fun MainShell(
                     if (showNavigationRail) {
                         AppNavigationRail(
                             state = state,
-                            activeSearchTarget = visibleSearchTarget,
+                            activeSearchTarget = activeSearch,
                             largeIcons = phoneLandscapeChrome,
                             darkenForCatalogBackground =
                                 (state.settings.nerdCatalogBackground || systemWallpaperVisible) && wallpaperPage,
@@ -1473,12 +1506,8 @@ internal fun MainShell(
                                             searchRequested = visibleSearchTarget == SearchTarget.Settings,
                                             searchQuery = settingsSearchQuery,
                                             backRequestToken = settingsBackRequestToken,
-                                            onSearchQueryChange = { next ->
-                                                settingsSearchQuery = next
-                                                if (next.isBlank() && visibleSearchTarget == SearchTarget.Settings) {
-                                                    visibleSearchTarget = null
-                                                }
-                                            },
+                                            onSearchQueryChange = { settingsSearchQuery = it },
+                                            onCloseSearch = { if (state.page == AppPage.Settings) closeSearch() },
                                             onDetailRouteChange = { settingsDetailRouteOpen = it },
                                         )
                                         AppPage.Stream -> if (state.boosteroid.active) {
@@ -1746,14 +1775,14 @@ private fun AppNavigationRail(
                 AppNavigationRailItem(
                     selected = state.page == AppPage.Home,
                     onClick = { onNavigate(AppPage.Home) },
-                    iconRes = R.drawable.ic_tab_store,
-                    label = stringResource(R.string.nav_store),
-                    iconSize = if (largeIcons) 30.dp else 24.dp,
+                    iconRes = if (state.androidTvProfile) R.drawable.ic_tab_store else R.drawable.ic_unlimit_home,
+                    label = stringResource(if (state.androidTvProfile) R.string.nav_store else R.string.unlimit_home),
+                    iconSize = if (largeIcons) 25.dp else 24.dp,
                     focusRequester = streamReturnFocusRequester,
                 )
                 AppNavigationRailItem(
-                    // See the bottom bar: search is a mode, not a destination.
                     selected = false,
+                    searchActive = activeSearchTarget != null,
                     onClick = {
                         onSearch(
                             when (state.page) {
@@ -1765,21 +1794,21 @@ private fun AppNavigationRail(
                     },
                     iconRes = R.drawable.ic_search,
                     label = stringResource(R.string.nav_search),
-                    iconSize = if (largeIcons) 30.dp else 24.dp,
+                    iconSize = if (largeIcons) 25.dp else 24.dp,
                 )
                 AppNavigationRailItem(
                     selected = state.page == AppPage.Library,
                     onClick = { onNavigate(AppPage.Library) },
                     iconRes = R.drawable.ic_tab_library,
                     label = stringResource(R.string.nav_library),
-                    iconSize = if (largeIcons) 30.dp else 24.dp,
+                    iconSize = if (largeIcons) 25.dp else 24.dp,
                 )
                 AppNavigationRailItem(
                     selected = state.page == AppPage.Settings,
                     onClick = { onNavigate(AppPage.Settings) },
                     iconRes = R.drawable.ic_tab_settings,
                     label = stringResource(R.string.nav_settings),
-                    iconSize = if (largeIcons) 30.dp else 24.dp,
+                    iconSize = if (largeIcons) 25.dp else 24.dp,
                     showNotificationDot = state.appMessage != null,
                     showConnectionDot = shouldShowLocalTvConnectionDot(
                         tvProfile = state.androidTvProfile,
@@ -1794,7 +1823,7 @@ private fun AppNavigationRail(
                             onClick = onSettingsBack,
                             iconRes = R.drawable.ic_arrow_back,
                             label = stringResource(R.string.action_back),
-                            iconSize = if (largeIcons) 30.dp else 24.dp,
+                            iconSize = if (largeIcons) 25.dp else 24.dp,
                         )
                     }
                 }
@@ -1877,18 +1906,19 @@ private fun AppNavigationRailItem(
     focusRequester: FocusRequester? = null,
     showNotificationDot: Boolean = false,
     showConnectionDot: Boolean = false,
+    searchActive: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val haptics = LocalOpenNowHaptics.current
     // Flat rail chrome is fixed; only the animated frame around it follows the accent.
-    val navTint = NavigationSelectionColor
-    val showActiveFrame = selected || focused
+    val navTint = OpenNowPalette.Brand
+    val showActiveFrame = focused
     val reduceMotion = LocalReduceMotion.current
     val motionDuration = if (reduceMotion) 0 else OpenNowMotion.DurationStandard
     val contentColor by animateColorAsState(
         targetValue = when {
             focused -> Color.White
-            selected -> navTint
+            selected || searchActive -> navTint
             else -> TextMuted
         },
         animationSpec = tween(
@@ -1898,7 +1928,7 @@ private fun AppNavigationRailItem(
         label = "navigation-rail-content-color",
     )
     val containerColor by animateColorAsState(
-        targetValue = if (selected && !focused) navTint.copy(alpha = 0.12f) else Color.Transparent,
+        targetValue = if (selected && !focused) navTint.copy(alpha = 0.10f) else Color.Transparent,
         animationSpec = tween(
             durationMillis = motionDuration,
             easing = OpenNowMotion.EasingStandard,
@@ -1907,8 +1937,8 @@ private fun AppNavigationRailItem(
     )
     val iconScale by animateFloatAsState(
         targetValue = when {
-            focused -> 1.14f
-            selected -> 1.10f
+            focused -> 1.08f
+            selected -> 1.03f
             else -> 1f
         },
         animationSpec = tween(
@@ -1920,7 +1950,7 @@ private fun AppNavigationRailItem(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 5.dp, vertical = 2.dp),
+            .padding(horizontal = 3.dp, vertical = 2.dp),
     ) {
         Surface(
             onClick = {
@@ -1929,10 +1959,11 @@ private fun AppNavigationRailItem(
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics { this.selected = selected }
                 .onFocusChanged { focused = it.isFocused }
                 .focusMoveHaptics()
                 .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(14.dp),
             color = containerColor,
             border = null,
             tonalElevation = 0.dp,
@@ -1941,8 +1972,8 @@ private fun AppNavigationRailItem(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 58.dp)
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                    .heightIn(min = 54.dp)
+                    .padding(horizontal = 2.dp, vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -1952,7 +1983,7 @@ private fun AppNavigationRailItem(
                 ) {
                     Icon(
                         painter = painterResource(iconRes),
-                        contentDescription = label,
+                        contentDescription = null,
                         tint = contentColor,
                         modifier = Modifier
                             .size(iconSize)
@@ -1987,7 +2018,7 @@ private fun AppNavigationRailItem(
         }
         InteractionFocusFrame(
             visible = showActiveFrame,
-            cornerRadius = 18.dp,
+            cornerRadius = 14.dp,
             cinemaEffectEnabled = LocalAbsoluteCinemaEffects.current,
         )
     }
@@ -2007,65 +2038,56 @@ private fun RowScope.BottomNavItem(
     iconRes: Int,
     label: String,
     showNotificationDot: Boolean = false,
+    searchActive: Boolean = false,
 ) {
     val haptics = LocalOpenNowHaptics.current
-    // See AppNavigationRailItem: the tab bar is the rail rotated, and keeps the same fixed tint.
-    val navTint = NavigationSelectionColor
-    val reduceMotion = LocalReduceMotion.current
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.14f else 1f,
-        animationSpec = tween(
-            durationMillis = if (reduceMotion) 0 else OpenNowMotion.DurationStandard,
-            easing = OpenNowMotion.EasingEmphasizedDecel,
-        ),
-        label = "bottom-navigation-icon-scale",
+    var focused by remember { mutableStateOf(false) }
+    val active = selected || searchActive
+    val duration = if (LocalReduceMotion.current) 0 else 160
+    val tint by animateColorAsState(
+        if (active) OpenNowPalette.Brand else TextMuted,
+        tween(duration), label = "phone-navigation-tint",
     )
-    NavigationBarItem(
-        selected = selected,
-        onClick = {
-            haptics?.play(HapticCue.Activate)
-            onClick()
-        },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = navTint,
-            selectedTextColor = navTint,
-            indicatorColor = navTint.copy(alpha = 0.20f),
-            unselectedIconColor = TextMuted,
-            unselectedTextColor = TextMuted,
-        ),
-        icon = {
-            Box(
-                modifier = Modifier.size(width = 46.dp, height = 34.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .graphicsLayer {
-                            scaleX = iconScale
-                            scaleY = iconScale
-                        },
-                )
-                if (showNotificationDot) {
-                    NavigationNotificationDot(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 3.dp, end = 5.dp),
-                    )
-                }
+    val indicator by animateFloatAsState(
+        if (selected) 1f else 0f, tween(duration, easing = OpenNowMotion.EasingStandard),
+        label = "phone-navigation-position",
+    )
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.weight(1f).padding(horizontal = 2.dp).clip(shape)
+            .onFocusChanged { focused = it.isFocused }
+            .focusMoveHaptics()
+            .semantics { this.selected = selected }
+            .clickable(role = if (iconRes == R.drawable.ic_search) Role.Button else Role.Tab) {
+                haptics?.play(HapticCue.Activate)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(Modifier.size(width = 36.dp, height = 24.dp), contentAlignment = Alignment.Center) {
+                Icon(painterResource(iconRes), null, Modifier.size(22.dp), tint)
+                if (showNotificationDot) NavigationNotificationDot(Modifier.align(Alignment.TopEnd))
             }
-        },
-        label = {
+            Spacer(Modifier.height(2.dp))
             Text(
                 label,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                color = tint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        },
-    )
+        }
+        Box(Modifier.align(Alignment.TopCenter).size(26.dp, 2.dp)
+            .graphicsLayer { scaleX = indicator; alpha = indicator }
+            .clip(CircleShape).background(OpenNowPalette.Brand))
+        InteractionFocusFrame(visible = focused, cornerRadius = 12.dp, cinemaEffectEnabled = LocalAbsoluteCinemaEffects.current)
+    }
 }
 
 @Composable
@@ -2095,12 +2117,14 @@ private fun TopStatusBar(
     showChromeScrim: Boolean = true,
     content: @Composable RowScope.() -> Unit = {},
 ) {
-    val barScrim = if (showChromeScrim) ChromeScrim else Color.Transparent
+    val phone = !state.androidTvProfile
+    val barScrim = if (showChromeScrim && (!phone || state.settings.nerdCatalogBackground ||
+            state.settings.systemWallpaperBackground)) ChromeScrim else Color.Transparent
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 5.dp),
-        shape = RoundedCornerShape(24.dp),
+            .padding(horizontal = 8.dp, vertical = if (phone) 3.dp else 8.dp),
+        shape = RoundedCornerShape(14.dp),
         color = barScrim,
         border = if (LocalGameCardBordersEnabled.current) {
             BorderStroke(0.5.dp, Color.White)
@@ -2111,7 +2135,7 @@ private fun TopStatusBar(
         shadowElevation = 0.dp,
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            Modifier.padding(horizontal = if (phone) 0.dp else 12.dp, vertical = if (phone) 0.dp else 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TopBarProfileMenu(
@@ -2122,6 +2146,9 @@ private fun TopStatusBar(
                 onOpenLocalApps = onOpenLocalApps,
                 onSpaceUiChange = onSpaceUiChange,
             )
+            if (phone && !state.settings.nerdMode && !state.boosteroid.active && state.activeSession == null) {
+                PhoneBrandTitle(state.page)
+            }
             Spacer(Modifier.width(8.dp))
             Row(
                 Modifier.weight(1f),
@@ -2229,7 +2256,7 @@ internal fun TopBarProfileMenu(
     Box {
         Box(
             modifier = Modifier
-                .size(width = if (space) 48.dp else 40.dp, height = SpaceCompactControlHeight)
+                .size(width = 48.dp, height = if (space) SpaceCompactControlHeight else 48.dp)
                 .focusRequester(focusRequester)
                 .then(
                     nextFocusRequester?.let { next ->
@@ -2555,6 +2582,8 @@ internal fun NativeSearchField(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    var focused by remember { mutableStateOf(false) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val spoken = result.data
@@ -2570,34 +2599,47 @@ internal fun NativeSearchField(
             .putExtra(RecognizerIntent.EXTRA_PROMPT, placeholder)
     }
     Surface(
-        modifier = modifier.height(56.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        tonalElevation = 2.dp,
+        modifier = modifier.heightIn(min = 52.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = if (focused) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Row(
             Modifier
-                .fillMaxSize()
-                .padding(start = 18.dp, end = if (query.isBlank()) 18.dp else 6.dp),
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_search),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                if (searching) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search),
+                        contentDescription = null,
+                        tint = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                }),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier
                     .weight(1f)
+                    .semantics { contentDescription = placeholder }
                     .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                     .onFocusChanged {
+                        focused = it.isFocused
                         if (it.isFocused) {
                             onOpen?.invoke()
                             if (gamepadImeMode) keyboardController?.show()
@@ -2611,7 +2653,7 @@ internal fun NativeSearchField(
                         },
                     ),
                 decorationBox = { innerTextField ->
-                    Box(Modifier.fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         if (query.isBlank()) {
                             Text(
                                 placeholder,
@@ -2624,14 +2666,7 @@ internal fun NativeSearchField(
                     }
                 },
             )
-            if (query.isNotBlank()) {
-                if (searching) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+            if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
                         painter = painterResource(R.drawable.ic_clear),
@@ -2641,14 +2676,15 @@ internal fun NativeSearchField(
                     )
                 }
             } else {
-                if (searching) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                IconButton(onClick = { runCatching { speechLauncher.launch(voiceSearchIntent) } }) {
+                IconButton(onClick = {
+                    try {
+                        speechLauncher.launch(voiceSearchIntent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        Toast.makeText(context, R.string.search_voice_unavailable, Toast.LENGTH_SHORT).show()
+                    } catch (_: SecurityException) {
+                        Toast.makeText(context, R.string.search_voice_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mic),
                         contentDescription = stringResource(R.string.search_voice),

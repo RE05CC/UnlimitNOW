@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Explore
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -94,7 +96,8 @@ internal fun SpaceUiSettingsToggle(checked: Boolean, onCheckedChange: (Boolean) 
 /** Shares catalog derivations with the regular shell; no second catalog or launch owner. */
 internal fun spaceUiGames(state: OpenNowUiState): List<GameInfo> = if (state.page == AppPage.Library) {
     val terms = searchTermsFor(state.librarySearch)
-    sortLibraryGames(favoriteOrderedGames(state.libraryGames, state.settings.favoriteGameIds), state.librarySortId)
+    val ordered = sortLibraryGames(favoriteOrderedGames(state.libraryGames, state.settings.favoriteGameIds), state.librarySortId)
+    libraryCollectionGames(ordered, state.settings.libraryCollection, state.settings.favoriteGameIds)
         .filter { gameMatchesSearch(it, terms) && gameMatchesLibraryFilters(it, state.libraryFilterIds, state.settings.demoMode) }
 } else {
     filterCatalogGamesForLocalControls(state.games.ifEmpty { state.catalogResult.games }, state.catalogFilterIds)
@@ -123,7 +126,7 @@ internal fun SpaceUiScreen(
         ) { spaceUiGames(state) }
         AppPage.Library -> remember(
             IdentityKey(state.libraryGames), state.libraryFilterIds, state.librarySearch, state.librarySortId,
-            state.settings.favoriteGameIds, state.settings.demoMode,
+            state.settings.favoriteGameIds, state.settings.demoMode, state.settings.libraryCollection,
         ) { spaceUiGames(state) }
         else -> emptyList()
     }
@@ -135,7 +138,11 @@ internal fun SpaceUiScreen(
     }
     val game = games.getOrNull(selectedIndex)
     var searchOpen by rememberSaveable(state.page) { mutableStateOf(false) }
-    val query = if (state.page == AppPage.Library) state.librarySearch else state.catalogSearch
+    val query = when (state.page) {
+        AppPage.Library -> state.librarySearch
+        AppPage.Home -> state.catalogSearch
+        else -> ""
+    }
     val listState = rememberLazyListState()
     val discoveryScroll = rememberScrollState()
     var discoverCatalog by rememberSaveable { mutableStateOf(false) }
@@ -153,7 +160,7 @@ internal fun SpaceUiScreen(
     val reduceMotion = LocalReduceForegroundMotion.current
     val context = LocalContext.current
     var backdropUrl by remember { mutableStateOf(game?.let { gameTvBannerImageUrl(context, it) }) }
-    LaunchedEffect(game?.id, reduceMotion, discoverCatalog) {
+    LaunchedEffect(game?.id, game?.tvBannerUrl, game?.screenshotUrl, game?.imageUrl, reduceMotion, discoverCatalog, state.page, portraitLayout) {
         if (discoverCatalog && state.page == AppPage.Home) { backdropUrl = null; return@LaunchedEffect }
         // Let fast D-pad traversal settle before starting another full-width artwork request.
         if (!reduceMotion) delay(100)
@@ -163,6 +170,11 @@ internal fun SpaceUiScreen(
     val keyboardNavigation = family != null || LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val pages = remember { listOf(AppPage.Home, AppPage.Library, AppPage.Settings) }
     val searchVisible = searchOpen || query.isNotBlank()
+    fun dismissSearch() {
+        searchOpen = false
+        if (query.isNotEmpty()) onSearchChange("")
+    }
+    BackHandler(enabled = inputEnabled && searchVisible) { dismissSearch() }
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(state.page, games.isNotEmpty(), inputEnabled, windowFocused, portraitLayout, keyboardNavigation, discoverCatalog) {
         if (inputEnabled && windowFocused && (!portraitLayout || keyboardNavigation)) {
@@ -240,7 +252,8 @@ internal fun SpaceUiScreen(
                     iconsOnly = iconNavigation)
                 queueContent(compactQueue)
                 if (state.page != AppPage.Settings) {
-                    SpaceControl(stringResource(R.string.nav_search), compact = true, onClick = { searchOpen = !searchOpen }) {
+                    SpaceControl(stringResource(R.string.nav_search), active = searchVisible, compact = true,
+                        onClick = { if (searchVisible) dismissSearch() else searchOpen = true }) {
                         Icon(Icons.Outlined.Search, null, Modifier.size(18.dp))
                     }
                     SpaceControl(stringResource(R.string.space_ui_refresh), compact = true, onClick = onRefresh) {
@@ -258,8 +271,8 @@ internal fun SpaceUiScreen(
                 }
             } else if (portrait && state.page == AppPage.Library) {
                 if (searchVisible) {
-                    NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
-                        searching = state.loadingGames, focusRequester = searchRequester, gamepadImeMode = family != null,
+                    NativeSearchField(query, onSearchChange, stringResource(R.string.library_search_prompt),
+                        focusRequester = searchRequester, gamepadImeMode = family != null,
                         modifier = Modifier.fillMaxWidth().padding(top = SpaceChromeRowSpacing))
                 }
                 SpacePortraitCatalog(state, games, game, gridState, selectedRequester,
@@ -271,8 +284,8 @@ internal fun SpaceUiScreen(
                     onResumeSession = onResumeSession)
             } else if (state.page == AppPage.Library) {
                 if (searchVisible) {
-                    NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
-                        focusRequester = searchRequester, gamepadImeMode = true,
+                    NativeSearchField(query, onSearchChange, stringResource(R.string.library_search_prompt),
+                        focusRequester = searchRequester, gamepadImeMode = family != null,
                         modifier = Modifier.padding(top = SpaceChromeRowSpacing).fillMaxWidth())
                 }
                 Box(Modifier.weight(1f).spaceArrival(state.page)) {
@@ -282,8 +295,8 @@ internal fun SpaceUiScreen(
                         onRefresh = onRefresh, catalogControls = catalogControls, libraryContent = libraryContent)
                 }
             } else if (discoverCatalog) {
-                if (searchVisible) NativeSearchField(query, onSearchChange, stringResource(R.string.nav_search),
-                    searching = state.loadingGames, focusRequester = searchRequester, gamepadImeMode = family != null,
+                if (searchVisible) NativeSearchField(query, onSearchChange, stringResource(R.string.search_games),
+                    searching = state.catalogQueryLoading, focusRequester = searchRequester, gamepadImeMode = family != null,
                     modifier = Modifier.padding(top = SpaceChromeRowSpacing).fillMaxWidth())
                 SpaceDiscoverCatalog(games, game?.id, storeGridState, selectedRequester, compact, state.settings.showPremiumMarker,
                     Modifier.weight(1f), onFocused = { storeSelectedId = it }, onSelectGame = onSelectGame,
@@ -291,8 +304,8 @@ internal fun SpaceUiScreen(
             } else {
                 if (searchVisible) {
                     NativeSearchField(query = query, onQueryChange = onSearchChange,
-                        placeholder = stringResource(R.string.nav_search), searching = state.loadingGames,
-                        focusRequester = searchRequester, gamepadImeMode = true,
+                        placeholder = stringResource(R.string.search_games), searching = state.catalogQueryLoading,
+                        focusRequester = searchRequester, gamepadImeMode = family != null,
                         modifier = Modifier.padding(top = SpaceChromeRowSpacing).fillMaxWidth(if (portrait) 1f else .6f))
                 }
                 state.error?.takeIf { it.isNotBlank() }?.let { error ->
@@ -308,13 +321,24 @@ internal fun SpaceUiScreen(
                     val showHero = maxHeight >= 260.dp
                     val showHeroDescription = maxHeight >= 340.dp
                     val showCatalogPosition = maxWidth >= 480.dp
+                    val previewHeight = if (portrait) {
+                        minOf((heroHeight - 206.dp).coerceAtLeast(0.dp), maxWidth * .5625f, 262.dp)
+                    } else 0.dp
                     Column(Modifier.fillMaxSize().testTag("space-discover-scroll")
                         .spaceArrival("discover-rail").verticalScroll(discoveryScroll).padding(bottom = 16.dp)) {
                         Column(Modifier.heightIn(min = if (showHero || games.isEmpty()) heroHeight else 0.dp)
                             .padding(top = if (!showHero) 0.dp else if (compact) 14.dp else if (portrait) 20.dp else 32.dp)) {
                             if (state.activeSession != null) SpaceControl(stringResource(R.string.action_resume), onClick = onResumeSession)
                             if (game != null) {
-                                if (showHero) SpaceDiscoveryHero(game, compact, portrait, showDescription = showHeroDescription)
+                                if (showHero) {
+                                    SpaceDiscoveryHero(
+                                        game, compact, portrait, showDescription = showHeroDescription,
+                                        artwork = backdropUrl,
+                                        artworkHeight = previewHeight,
+                                        enabled = inputEnabled,
+                                        onOpen = { onSelectGame(game) },
+                                    )
+                                }
                             }
                             else if (!state.loadingGames && !state.catalogQueryLoading) {
                                 Text(stringResource(R.string.no_games_loaded), color = SpaceWhite, fontSize = 26.sp)
@@ -401,23 +425,48 @@ private fun SpaceNavigationTabs(page: AppPage, pages: List<AppPage>, portrait: B
 }
 
 @Composable
-private fun SpaceDiscoveryHero(game: GameInfo, compact: Boolean, portrait: Boolean, showDescription: Boolean) {
-    val title: @Composable () -> Unit = {
-        Text(game.title, color = SpaceWhite, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light,
-            fontSize = if (compact) 32.sp else if (portrait) 38.sp else 54.sp,
-            lineHeight = if (compact) 36.sp else if (portrait) 44.sp else 58.sp,
-            maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
-        val metadata = storeHeroSubtitle(game).orEmpty()
-        if (metadata.isNotBlank()) Text(metadata, color = SpaceIce, fontSize = 12.sp,
-            modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (showDescription) gameDescriptionForDetails(game)?.let { description ->
-            Text(description, color = SpaceMuted, fontSize = 14.sp, lineHeight = 22.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("space-discover-details").padding(top = 14.dp))
+private fun SpaceDiscoveryHero(
+    game: GameInfo,
+    compact: Boolean,
+    portrait: Boolean,
+    showDescription: Boolean,
+    artwork: String?,
+    artworkHeight: Dp,
+    enabled: Boolean,
+    onOpen: () -> Unit,
+) {
+    // The rail owns controller focus. A tap on the larger preview opens the same selected game.
+    val details = stringResource(R.string.space_ui_game_details)
+    Column(
+        Modifier.fillMaxWidth(if (portrait) 1f else .72f)
+            .focusProperties { canFocus = false }
+            .clickable(enabled = enabled, onClickLabel = details, onClick = onOpen)
+            .testTag("space-hero-open"),
+    ) {
+        if (portrait && artworkHeight >= 104.dp) {
+            UrlImage(artwork, Modifier.fillMaxWidth().height(artworkHeight)
+                .clip(RoundedCornerShape(16.dp)).background(SpaceWhite.copy(alpha = .05f)))
+            Spacer(Modifier.height(16.dp))
+        }
+        Column(Modifier.spaceArrival(game.id)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(game.title, color = SpaceWhite, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium,
+                    fontSize = if (compact) 30.sp else if (portrait) 32.sp else 46.sp,
+                    lineHeight = if (compact) 36.sp else if (portrait) 38.sp else 52.sp,
+                    letterSpacing = (-.8).sp, modifier = Modifier.weight(1f).semantics { heading() },
+                    maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (portrait) Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(24.dp), tint = SpaceIce)
+            }
+            val metadata = storeHeroSubtitle(game).orEmpty()
+            if (metadata.isNotBlank()) Text(metadata, color = SpaceIce, fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (showDescription) gameDescriptionForDetails(game)?.let { description ->
+                Text(description, color = SpaceMuted, fontSize = 14.sp, lineHeight = 21.sp,
+                    maxLines = if (portrait && artworkHeight >= 144.dp) 3 else 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("space-discover-details").padding(top = 10.dp))
+            }
         }
     }
-    Column(Modifier.fillMaxWidth(if (portrait) 1f else .72f).spaceArrival(game.id)) { title() }
-
 }
 
 @Composable
