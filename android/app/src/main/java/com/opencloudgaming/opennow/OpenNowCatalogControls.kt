@@ -979,7 +979,7 @@ private fun RecommendedPrintedWasteCard(location: PrintedWasteLocation) {
                 )
             }
             QueueMetricPill(
-                stringResource(R.string.stream_statusbar_metric_ping),
+                stringResource(R.string.queue_metric_tcp),
                 zoneOption.pingMs?.let { "$it ms" } ?: stringResource(R.string.queue_checking),
             )
             QueueMetricPill(
@@ -1111,7 +1111,7 @@ private fun PrintedWasteLocationRow(
 private fun PrintedWasteZoneMetrics(zoneOption: PrintedWasteZoneOption) {
     val zone = requireNotNull(zoneOption.zone)
     QueueMetricPill(
-        stringResource(R.string.stream_statusbar_metric_ping),
+        stringResource(R.string.queue_metric_tcp),
         zoneOption.pingMs?.let { "$it ms" } ?: "--",
         zoneOption.pingMs?.let(::pingColor) ?: TextMuted,
     )

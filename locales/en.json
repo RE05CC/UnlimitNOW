@@ -806,6 +806,7 @@
     "settings_stream_color_help": "8-bit 4:2:0 is standard. 10-bit smooths gradients; 4:4:4 adds color detail. Higher formats need decoder support and bandwidth, and do not increase FPS."
   },
   "androidQueueSelector": {
+    "queue_metric_tcp": "TCP connect",
     "catalog_queue_maintenance": "The Queue selector is currently under maintenance",
     "gfn_queue_full": "This GeForce NOW queue is full. Wait a bit before trying again.",
     "gfn_queue_rate_limited": "GeForce NOW is limiting session requests. Wait a bit before trying again.",

@@ -135,6 +135,10 @@ class PrintedWasteZonesTest {
         val pings = mapOf(firstUkRoute to null, secondUkRoute to 15L)
         val options = printedWasteZoneOptions(queue, mapping, regions, pings, now)
         assertEquals(secondUkRoute, recommendedPrintedWasteZone(options)?.routingUrl)
+        val both = printedWasteZoneOptions(queue, mapping, regions, mapOf(firstUkRoute to 70L, secondUkRoute to 18L), now)
+        assertEquals(secondUkRoute, both.single { it.zoneId == "NP-LON-08" }.routingUrl)
+        val equal = printedWasteZoneOptions(queue, mapping, regions, mapOf(firstUkRoute to 18L, secondUkRoute to 18L), now)
+        assertEquals(firstUkRoute, equal.single { it.zoneId == "NP-LON-08" }.routingUrl)
     }
 
     @Test

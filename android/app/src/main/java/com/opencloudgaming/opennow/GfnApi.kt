@@ -3084,37 +3084,18 @@ class PrintedWasteRepository(
             async(Dispatchers.IO) {
                 val url = region.url.toHttpUrlOrNull()
                     ?: return@async PingResult(region.url, error = "Invalid URL")
-                val hostname = url.host
-                val port = if (url.isHttps) 443 else 80
-                val validPings = mutableListOf<Long>()
-
-                // The selector waits for the slowest region, so multi-second probes make
-                // one unreachable edge look like a frozen queue screen. A short warm-up
-                // plus two samples is enough to rank playable streaming regions while
-                // bounding the entire parallel pass to roughly two seconds.
-                tcpPing(hostname, port, timeoutMs = 750)
-                repeat(2) { index ->
-                    if (index > 0) delay(50)
-                    tcpPing(hostname, port, timeoutMs = 750)?.let(validPings::add)
+                val address = try {
+                    InetSocketAddress(url.host, url.port)
+                } catch (_: SecurityException) {
+                    null
                 }
-
-                if (validPings.isEmpty()) {
-                    PingResult(region.url, error = "All ping tests failed")
-                } else {
-                    PingResult(region.url, pingMs = validPings.average().toLong())
-                }
+                val timing = if (address == null || address.isUnresolved) null
+                    else measureGfnRoute(connect = { timeGfnConnect(address) })
+                if (timing == null) PingResult(region.url, error = "Regional TCP connection unavailable")
+                else PingResult(region.url, pingMs = timing)
             }
         }.map { it.await() }
     }
-
-    private fun tcpPing(hostname: String, port: Int, timeoutMs: Int): Long? =
-        runCatching {
-            Socket().use { socket ->
-                val start = System.nanoTime()
-                socket.connect(InetSocketAddress(hostname, port), timeoutMs)
-                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
-            }
-        }.getOrNull()
 }
 
 data class GfnSessionDiagnosticResponse(

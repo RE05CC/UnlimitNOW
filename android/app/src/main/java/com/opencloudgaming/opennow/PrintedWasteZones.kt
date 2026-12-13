@@ -183,7 +183,10 @@ internal fun printedWasteZoneOptions(
         val zone = zones[zoneId]
         val queueReason = printedWasteQueueUnavailableReason(zone, mapping[zoneId], queueTimeMs)
         val candidates = if (queueReason == null) printedWasteRegionalUrls(zoneId, mapping, regions) else emptyList()
-        val url = candidates.firstOrNull { it !in pings || pings[it] != null }
+        // Several front doors may map to the chosen location. Prefer the
+        // fastest measured route within it, with provider order breaking ties.
+        val url = candidates.filter { pings[it] != null }.minByOrNull { pings.getValue(it)!! }
+            ?: candidates.firstOrNull { it !in pings }
         val reason = queueReason ?: when {
             candidates.isEmpty() -> PrintedWasteUnavailableReason.MissingRegionalRoute
             url == null -> PrintedWasteUnavailableReason.UnreachableRegionalRoute
