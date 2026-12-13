@@ -1164,9 +1164,21 @@ private fun SettingsContent(
                     ) { enabled ->
                         viewModel.updateStreamSettings { s -> s.copy(browserClientMode = enabled) }
                     }
-                    ChoiceRow(stringResource(R.string.settings_region), listOf(stringResource(R.string.option_auto)) + state.regions.map { it.name }, state.regions.firstOrNull { it.url == settings.stream.region }?.name ?: stringResource(R.string.option_auto)) { label ->
-                        val url = state.regions.firstOrNull { it.name == label }?.url.orEmpty()
+                    val autoLabel = stringResource(R.string.option_auto)
+                    val regions = state.regionsFor()
+                    val labels = remember(regions, autoLabel) { regionChoiceLabels(regions, autoLabel) }
+                    val route = state.regionSelection(configured = settings.stream.region)
+                    val selectedLabel = labels.entries.firstOrNull { it.value == route.manualRegion }?.key
+                    ChoiceRow(stringResource(R.string.settings_region), listOf(autoLabel) + labels.keys, selectedLabel ?: autoLabel) { label ->
+                        val url = labels[label]?.url.orEmpty()
                         viewModel.updateStreamSettings { s -> s.copy(region = url) }
+                    }
+                    if (route.savedUnavailable) {
+                        Text(
+                            stringResource(R.string.settings_region_unavailable),
+                            color = SettingsTextMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     SettingSwitch(stringResource(R.string.settings_session_proxy), settings.stream.sessionProxyEnabled) { enabled ->
                         if (enabled) {

@@ -285,6 +285,7 @@ data class OpenNowUiState(
     val loadingAccountConnectors: Boolean = false,
     val connectorActionStore: String? = null,
     val regions: List<StreamRegion> = emptyList(),
+    val regionsSource: String = (authSession?.provider ?: selectedProvider).streamingServiceUrl,
     val games: List<GameInfo> = emptyList(),
     /** Dedicated provider-ordered feed for the portrait Store hero. */
     val newlyAddedGames: List<GameInfo> = emptyList(),
@@ -2748,7 +2749,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     subscriptionInfo = fetchedSubscription
                         ?: current.subscriptionInfo
                         ?: SubscriptionInfo(membershipTier = ""),
-                    regions = fetchedRegions.ifEmpty { current.regions },
+                    regions = fetchedRegions.ifEmpty { current.regionsFor(session.provider) },
+                    regionsSource = session.provider.streamingServiceUrl,
                 )
             }
         }
@@ -3174,10 +3176,11 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                 eligibleSettings = requestedSettings,
                 initialSettings = settings,
             )
-            var baseUrl = streamingBaseUrlOverride ?: effectiveStreamingBaseUrl()
+            val selection = state.value.regionSelection(auth.provider, requestedSettings.region)
+            var baseUrl = streamingBaseUrlOverride ?: selection.baseUrl
             val manuallySelectedServer = manuallySelectedServerForReport(
                 streamingBaseUrlOverride = streamingBaseUrlOverride,
-                configuredRegion = requestedSettings.region,
+                configuredRegion = selection.manualRegion?.url.orEmpty(),
             )
             pendingActiveSessionLaunch = null
             recordDebugEvent(
@@ -3212,6 +3215,23 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             }
             runCatching {
                 val token = launchAuthToken(auth)
+                // A launch may race initial discovery after an account change. Reuse the
+                // repository cache and its bounded backoff before falling back to Auto.
+                if (streamingBaseUrlOverride == null && selection.savedUnavailable) {
+                    val advertised = state.value.regionsFor(auth.provider).ifEmpty {
+                        serverInfoRepository.regions(token, auth.provider.streamingServiceUrl)
+                    }.ifEmpty { state.value.regionsFor(auth.provider) }
+                    val refreshed = selectGfnRegion(auth.provider.streamingServiceUrl, requestedSettings.region, advertised)
+                    baseUrl = refreshed.baseUrl
+                    _state.update { current ->
+                        if (current.authSession?.isSameAuthAccount(auth) != true) current
+                        else current.copy(
+                            regions = advertised.ifEmpty { current.regionsFor(auth.provider) },
+                            regionsSource = auth.provider.streamingServiceUrl,
+                            manuallySelectedServerForReport = refreshed.manualRegion != null,
+                        )
+                    }
+                }
                 val requestedVariantId = game.variants.getOrNull(game.selectedVariantIndex)?.id
                     ?: game.variants.firstOrNull()?.id
                 var launchGame = game
@@ -3235,7 +3255,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     providerCode = auth.provider.code,
                     subscription = state.value.subscriptionInfo,
                     defaultBaseUrl = baseUrl,
-                    regions = state.value.regions,
+                    regions = state.value.regionsFor(auth.provider),
                     refreshRegions = {
                         withContext(Dispatchers.IO) {
                             serverInfoRepository.regions(token, auth.provider.streamingServiceUrl)
@@ -3996,7 +4016,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun OpenNowUiState.printedWasteOptions() = printedWasteZoneOptions(
-        printedWasteQueue, printedWasteMapping, regions, printedWastePings, printedWasteQueue?.nowEpochMs() ?: 0L,
+        printedWasteQueue, printedWasteMapping, regionsFor(), printedWastePings, printedWasteQueue?.nowEpochMs() ?: 0L,
     )
 
     private fun useDefaultForPrintedWasteMaintenance() {
@@ -4754,7 +4774,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             appendLine()
             appendLine("[Stream & routing]")
             appendLine("Provider default: ${snapshot.authSession?.provider?.streamingServiceUrl.orEmpty()}")
-            appendLine("Configured server: ${snapshot.settings.stream.region.ifBlank { "Automatic" }}")
+            val selected = snapshot.regionSelection()
+            appendLine("Configured server: ${selected.manualRegion?.name ?: "Automatic"} savedUnavailable=${selected.savedUnavailable}")
             storage?.let { appendLine("Storage: region=${it.regionName} metro=${it.regionCode} status=${it.status} usedGb=${it.usedGb} totalGb=${it.sizeGb}") }
             appendLine("Selected: ${snapshot.settings.stream.debugSummary()}")
             snapshot.activeStreamSettings?.let { appendLine("Active: ${it.debugSummary()}") }
@@ -4997,7 +5018,13 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             val regions = withContext(Dispatchers.IO) {
                 serverInfoRepository.regions(token, session.provider.streamingServiceUrl)
             }
-            _state.update { it.copy(regions = regions) }
+            _state.update { current ->
+                if (current.authSession?.isSameAuthAccount(session) != true) current
+                else current.copy(
+                    regions = regions.ifEmpty { current.regionsFor(session.provider) },
+                    regionsSource = session.provider.streamingServiceUrl,
+                )
+            }
         }
         gamesJob?.cancel()
         gamesJob = viewModelScope.launch {
@@ -5444,7 +5471,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             dismissPrintedWasteSelector()
             return
         }
-        val cachedRegions = state.value.regions
+        val cachedRegions = state.value.regionsFor(auth.provider)
         _state.update { it.copy(printedWasteLoading = true) }
         printedWasteLoadJob = viewModelScope.launch {
             val token = auth.tokens.idToken ?: auth.tokens.accessToken
@@ -5483,6 +5510,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                         printedWasteMapping = mapping,
                         printedWastePings = pings,
                         regions = regions,
+                        regionsSource = auth.provider.streamingServiceUrl,
                         printedWasteLoading = false,
                     )
                 }
@@ -5799,9 +5827,9 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun effectiveStreamingBaseUrl(sessionOverride: AuthSession? = null): String {
-        val settings = state.value.settings
-        val auth = sessionOverride ?: state.value.authSession
-        return settings.stream.region.trim().ifBlank { auth?.provider?.streamingServiceUrl ?: state.value.selectedProvider.streamingServiceUrl }
+        val snapshot = state.value
+        val auth = sessionOverride ?: snapshot.authSession
+        return snapshot.regionSelection(auth?.provider ?: snapshot.selectedProvider).baseUrl
     }
 
     private fun shouldUsePrintedWasteQueue(auth: AuthSession): Boolean {

@@ -746,6 +746,7 @@
     "stream_menu_shortcut_reset": "Reset"
   },
   "androidStreamVideo": {
+    "settings_region_unavailable": "Your saved region is unavailable for this provider. We’ll use Auto until it returns. Select Auto to clear the saved region.",
     "decoder_size_warning": "The hardware decoder does not list this size. Playback may use another format or fail to start.",
     "decoder_rate_warning": "The hardware decoder lists up to %1$d FPS at this size. Your %2$d FPS request may exceed its capacity.",
     "decoder_color_at_launch": "%1$s at launch",

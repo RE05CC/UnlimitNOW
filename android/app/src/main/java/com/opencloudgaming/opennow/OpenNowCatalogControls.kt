@@ -541,8 +541,9 @@ internal fun PrintedWasteSelectorContent(state: OpenNowUiState, game: GameInfo, 
             delay((nextExpiry - now).coerceIn(1, 60_000))
         }
     }
-    val zones = remember(queue, state.printedWasteMapping, state.printedWastePings, state.regions, queueTimeMs) {
-        printedWasteZoneOptions(queue, state.printedWasteMapping, state.regions, state.printedWastePings, queueTimeMs)
+    val regions = state.regionsFor()
+    val zones = remember(queue, state.printedWasteMapping, state.printedWastePings, regions, queueTimeMs) {
+        printedWasteZoneOptions(queue, state.printedWasteMapping, regions, state.printedWastePings, queueTimeMs)
     }
     val autoZone = remember(zones) { recommendedPrintedWasteZone(zones) }
     LaunchedEffect(game, state.printedWasteLoading, autoZone == null) {
