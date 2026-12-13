@@ -746,6 +746,11 @@
     "stream_menu_shortcut_reset": "Reset"
   },
   "androidStreamVideo": {
+    "decoder_size_warning": "The hardware decoder does not list this size. Playback may use another format or fail to start.",
+    "decoder_rate_warning": "The hardware decoder lists up to %1$d FPS at this size. Your %2$d FPS request may exceed its capacity.",
+    "decoder_color_at_launch": "%1$s at launch",
+    "decoder_saved_color": "Your %1$s preference is saved. The current Android playback path requests %2$s.",
+    "decoder_hdr_validation": "HDR is disabled in this build pending device and streaming tests. A compatible display alone cannot confirm HDR playback.",
     "settings_save_in_game_settings": "Save in-game settings",
     "settings_save_in_game_settings_desc": "Remember supported in-game graphics and configuration settings between gaming sessions.",
     "settings_save_in_game_settings_eligibility": "Requires GeForce NOW Ultimate, and applies to new sessions for supported games.",

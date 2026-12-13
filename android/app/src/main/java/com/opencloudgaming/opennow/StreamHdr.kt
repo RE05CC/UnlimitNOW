@@ -39,11 +39,8 @@ internal object StreamHdr {
                 !info.isEncoder && CodecProbe.isOpenNowHardwareDecoderAllowed(info) &&
                     runCatching {
                         val caps = info.getCapabilitiesForType("video/hevc")
-                        caps.profileLevels.any { it.profile in hdrHevcProfiles } &&
-                            (caps.videoCapabilities?.let {
-                                it.areSizeAndRateSupported(width, height, fps.toDouble()) ||
-                                    it.isSizeSupported(width, height)
-                            } ?: true)
+                        caps.advertisesHevcMain10() == true &&
+                            caps.videoCapabilities?.areSizeAndRateSupported(width, height, fps.toDouble()) == true
                     }.getOrDefault(false)
             }?.name
         }.getOrNull()
@@ -66,6 +63,9 @@ private val hdrHevcProfiles = setOf(
     MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10,
     MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10Plus,
 )
+
+internal fun MediaCodecInfo.CodecCapabilities.advertisesHevcMain10(): Boolean? =
+    profileLevels.takeIf { it.isNotEmpty() }?.any { it.profile in hdrHevcProfiles }
 
 internal fun StreamSettings.withHdrDeviceSupport(context: Context): StreamSettings {
     if (!hdrEnabled) return this

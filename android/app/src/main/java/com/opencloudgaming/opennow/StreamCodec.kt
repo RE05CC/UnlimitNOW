@@ -56,6 +56,8 @@ object CodecProbe {
     private data class DecoderLimits(
         val maxSupportedWidth: Int?,
         val maxSupportedHeight: Int?,
+        val rates: Map<String, Int> = emptyMap(),
+        val hevcMain10: Boolean? = null,
     )
 
     fun report(context: Context): RuntimeCodecReport {
@@ -83,15 +85,19 @@ object CodecProbe {
             is64BitRuntime = is64BitRuntime,
         )
         val webRtcDecoders = probeWebRtcDecoders()
+        val platformCodecs = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
+        val knownSizes = streamAspectRatioOptions().flatMap(::streamResolutionOptionsForAspect)
+            .mapNotNull(::parseResolutionPixelsOrNull).distinct()
         val capabilities = VideoCodec.entries.map { codec ->
             val mime = codec.mimeType()
-            val decoders = codecInfos(mime, encoder = false)
-            val encoders = codecInfos(mime, encoder = true)
+            val (encoders, decoders) = platformCodecs.filter { info ->
+                info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+            }.partition { it.isEncoder }
             val webRtc = webRtcDecoders[codec]
             val nativeDecoderAvailable = runCatching { NativeCodecProbe.nativeDecoderAvailable(mime) }.getOrNull()
             val preferredDecoder = decoders.firstOrNull(::isHardwareCodec) ?: decoders.firstOrNull()
             val preferredEncoder = encoders.firstOrNull(::isHardwareCodec) ?: encoders.firstOrNull()
-            val decoderLimits = decoderLimits(mime, decoders)
+            val decoderLimits = decoderLimits(mime, decoders, webRtc?.hardwareName, knownSizes)
             CodecCapability(
                 codec = codec,
                 decoderAvailable = decoders.isNotEmpty(),
@@ -103,11 +109,14 @@ object CodecProbe {
                 realtimeSafe = decoders.any { isRealtimeSafeDecoder(codec, it) },
                 nativeDecoderAvailable = nativeDecoderAvailable,
                 webRtcDecoderAvailable = webRtc?.decoderAvailable,
-                webRtcHardwareDecoderAvailable = webRtc?.hardwareDecoderAvailable,
+                webRtcHardwareDecoderAvailable = webRtc?.let { it.hardwareName != null },
                 webRtcDecoderName = webRtc?.decoderName,
                 webRtcCodecProfiles = webRtc?.profiles.orEmpty(),
                 maxSupportedWidth = decoderLimits.maxSupportedWidth,
                 maxSupportedHeight = decoderLimits.maxSupportedHeight,
+                probedHardwareDecoder = webRtc?.hardwareName,
+                advertisedMaxFps = decoderLimits.rates,
+                hevcMain10Advertised = decoderLimits.hevcMain10,
             )
         }
         return RuntimeCodecReport(
@@ -135,42 +144,45 @@ object CodecProbe {
         }
     }
 
-    private fun decoderLimits(mime: String, decoders: List<MediaCodecInfo>): DecoderLimits {
+    private fun decoderLimits(
+        mime: String,
+        decoders: List<MediaCodecInfo>,
+        hardwareName: String?,
+        knownSizes: List<Pair<Int, Int>>,
+    ): DecoderLimits {
+        // getCapabilitiesForType copies capabilities. Do it once per component,
+        // never once per resolution and never while composing the settings UI.
         val candidates = decoders.filter(::isHardwareCodec).ifEmpty { decoders }
-        if (candidates.isEmpty()) return DecoderLimits(null, null)
-        val knownResolutions = streamAspectRatioOptions()
-            .flatMap(::streamResolutionOptionsForAspect)
-            .distinct()
-        val supportedPixels = mutableListOf<Pair<Int, Int>>()
-        for (resolution in knownResolutions) {
-            val (width, height) = parseResolutionPixelsOrNull(resolution) ?: continue
-            val sizeSupported = candidates.any { decoder ->
-                runCatching {
-                    decoder.getCapabilitiesForType(mime).videoCapabilities?.isSizeSupported(width, height) == true
-                }.getOrDefault(false)
-            }
-            if (sizeSupported) supportedPixels += width to height
+        val capabilities = candidates.mapNotNull { info ->
+            runCatching { info.name to info.getCapabilitiesForType(mime) }.getOrNull()
+        }
+        val selected = capabilities.firstOrNull { it.first.equals(hardwareName, ignoreCase = true) }?.second
+        val sizes = mutableListOf<Pair<Int, Int>>()
+        val rates = mutableMapOf<String, Int>()
+        for ((width, height) in knownSizes) {
+            if (capabilities.any { (_, caps) ->
+                runCatching { caps.videoCapabilities?.isSizeSupported(width, height) == true }.getOrDefault(false)
+            }) sizes += width to height
+            val video = selected?.videoCapabilities ?: continue
+            // A missing vendor answer stays unknown. Zero means explicitly
+            // unsupported. Neither a size nor a rate implies sustained throughput.
+            runCatching {
+                if (!video.isSizeSupported(width, height)) 0
+                else video.getSupportedFrameRatesFor(width, height).upper
+                    .takeIf { it.isFinite() && it >= 1.0 }?.toInt()
+            }.getOrNull()?.let { rates["${width}x$height"] = it }
         }
         return DecoderLimits(
-            maxSupportedWidth = supportedPixels.maxOfOrNull { it.first },
-            maxSupportedHeight = supportedPixels.maxOfOrNull { it.second },
+            maxSupportedWidth = sizes.maxOfOrNull { it.first },
+            maxSupportedHeight = sizes.maxOfOrNull { it.second },
+            rates = rates,
+            hevcMain10 = if (mime == HEVC_MIME_TYPE) selected?.advertisesHevcMain10() else null,
         )
-    }
-
-    private fun codecInfos(mime: String, encoder: Boolean): List<MediaCodecInfo> {
-        val list = if (Build.VERSION.SDK_INT >= 21) {
-            MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.toList()
-        } else {
-            emptyList()
-        }
-        return list.filter { info ->
-            info.isEncoder == encoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
-        }
     }
 
     private data class WebRtcCodecProbe(
         val decoderAvailable: Boolean,
-        val hardwareDecoderAvailable: Boolean,
+        val hardwareName: String?,
         val decoderName: String?,
         val profiles: List<String>,
     )
@@ -188,7 +200,7 @@ object CodecProbe {
                 val decoderName = streamingFactory.firstDecoderName(defaultInfos)
                 WebRtcCodecProbe(
                     decoderAvailable = decoderName != null,
-                    hardwareDecoderAvailable = hardwareFactory.firstDecoderName(hardwareInfos) != null,
+                    hardwareName = hardwareFactory.firstDecoderName(hardwareInfos),
                     decoderName = decoderName,
                     profiles = defaultInfos.map(::formatWebRtcCodecInfo).distinct(),
                 )
@@ -235,23 +247,14 @@ object CodecProbe {
 
     private fun isHardwareCodec(info: MediaCodecInfo): Boolean {
         val name = info.name.lowercase(Locale.US)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-        if (!info.isHardwareAccelerated) return false
-    } else {
-        if (name.startsWith("omx.google.") || name.startsWith("c2.android.") || name.contains("sw") || name.contains("software")) return false
-    }
-        if (name.contains(".sw.") || name.contains("software") || name.startsWith("omx.google.") || name.startsWith("c2.android.")) return false
-        return if (Build.VERSION.SDK_INT >= 29) {
-            info.isHardwareAccelerated
-        } else {
-            true
-        }
+        if (name.contains(".sw.") || name.contains("software") ||
+            name.startsWith("omx.google.") || name.startsWith("c2.android.")) return false
+        return if (Build.VERSION.SDK_INT >= 29) info.isHardwareAccelerated else !name.contains("sw")
     }
 
     internal fun isOpenNowHardwareDecoderAllowed(info: MediaCodecInfo): Boolean {
         if (!isHardwareCodec(info)) return false
         val name = info.name.lowercase(Locale.US)
-        if (name.contains("software") || name.contains(".sw.") || name.startsWith("omx.google.")) return false
         if (name.contains("exynos")) {
             // Exynos publishes separate AVC and HEVC decoder components. The HEVC profile gate
             // must not reject the hardware AVC component merely because that component does not

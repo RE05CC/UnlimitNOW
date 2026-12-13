@@ -1031,7 +1031,17 @@ private fun SettingsContent(
                     }
                 }
                 if (!boosteroidActive) {
-                    val effectiveColorQuality = settingsAvailableStream.withCodecColorCompatibility().colorQuality
+                    val effectiveColorQuality = settingsAvailableStream.adjustedForDevice(state.codecReport).colorQuality
+                    val hardware = state.codecReport?.capabilities?.firstOrNull { it.codec == settingsAvailableStream.codec }
+                    val rate = hardware?.advertisedRateFor(settingsAvailableStream)
+                    if (rate != null && rate < settingsAvailableStream.fps) {
+                        Text(
+                            if (rate == 0) stringResource(R.string.decoder_size_warning)
+                            else stringResource(R.string.decoder_rate_warning, rate, settingsAvailableStream.fps),
+                            color = SettingsTextMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     ChoiceMenuRow(
                         label = stringResource(R.string.settings_color),
                         options = ColorQuality.entries.map { quality ->
@@ -1052,13 +1062,23 @@ private fun SettingsContent(
                         selectedLabel = if (effectiveColorQuality == settings.stream.colorQuality) {
                             settings.stream.colorQuality.label
                         } else {
-                            "${settings.stream.colorQuality.label} -> ${effectiveColorQuality.label}"
+                            stringResource(R.string.decoder_color_at_launch, effectiveColorQuality.label)
                         },
                         description = stringResource(R.string.settings_stream_color_help),
                     ) { value ->
                         viewModel.updateStreamSettings { s ->
                             s.copy(colorQuality = ColorQuality.valueOf(value)).withCodecColorCompatibility()
                         }
+                    }
+                    if (settings.stream.colorQuality != effectiveColorQuality) {
+                        Text(
+                            stringResource(
+                                R.string.decoder_saved_color,
+                                settings.stream.colorQuality.label, effectiveColorQuality.label,
+                            ),
+                            color = SettingsTextMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     if (settingsAvailableStream.codec == VideoCodec.AV1) {
                         Text(
@@ -1096,7 +1116,9 @@ private fun SettingsContent(
                     }
                     if (!hdrDeviceAvailable) {
                         Text(
-                            if (state.androidTvProfile) {
+                            if (!ANDROID_HDR_STREAMING_ENABLED) {
+                                stringResource(R.string.decoder_hdr_validation)
+                            } else if (state.androidTvProfile) {
                                 stringResource(R.string.settings_hdr_android_tv_compatibility_hint)
                             } else {
                                 stringResource(R.string.settings_hdr_android_handheld_hint)

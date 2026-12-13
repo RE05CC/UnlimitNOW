@@ -2233,7 +2233,17 @@ data class CodecCapability(
     val webRtcCodecProfiles: List<String> = emptyList(),
     val maxSupportedWidth: Int? = null,
     val maxSupportedHeight: Int? = null,
+    val probedHardwareDecoder: String? = null,
+    val advertisedMaxFps: Map<String, Int> = emptyMap(),
+    val hevcMain10Advertised: Boolean? = null,
 )
+
+/** Advisory for this size and component only. Never silently rewrite the user's chosen FPS. */
+internal fun CodecCapability.advertisedRateFor(settings: StreamSettings): Int? {
+    if (codec != settings.codec || probedHardwareDecoder.isNullOrBlank()) return null
+    val (width, height) = streamResolutionPixels(settings)
+    return advertisedMaxFps["${width}x$height"]?.takeIf { it >= 0 }
+}
 
 @Serializable
 data class RuntimeCodecReport(
