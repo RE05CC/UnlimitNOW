@@ -1385,7 +1385,7 @@ class NativeStreamClient(
         val pendingMove = synchronized(nativeTouchMoveLock) {
             nativeTouchMoveFlushJob?.cancel()
             nativeTouchMoveFlushJob = null
-            nativeTouchMoveLimiter.flush(SystemClock.elapsedRealtime())
+            nativeTouchMoveLimiter.takeBeforeEdge()
         }
         // A failed MOVE must not suppress a lift or cancel. The edge carries its own position.
         pendingMove?.let(::sendNativeTouchBatch)
@@ -1426,12 +1426,16 @@ class NativeStreamClient(
     }
 
     private fun sendNativeTouchBatch(touches: List<TouchRecord>): Boolean {
-        val packet = inputEncoder.encodeTouchBatch(touches) ?: return false
+        val packet = inputEncoder.encodeTouchBatch(touches)
         val isMove = touches.all { it.phase == TouchPhase.MOVE }
-        return sendReliableInput(
+        val accepted = packet != null && sendReliableInput(
             bytes = packet,
             resultDiagnosticKey = if (isMove) "touch.move" else "touch.edge",
         )
+        if (isMove && !accepted) synchronized(nativeTouchMoveLock) {
+            nativeTouchMoveLimiter.rejected(touches)
+        }
+        return accepted
     }
 
     private fun nativeTouchMoveIntervalMs(): Long = NATIVE_TOUCH_MOVE_MIN_SEND_INTERVAL_MS

@@ -22,15 +22,11 @@ internal class NativeTouchMoveLimiter {
     ): List<TouchRecord>? {
         require(minimumIntervalMs > 0L)
         if (touches.isEmpty()) return null
-        val snapshot = touches.toList()
-        if (snapshot.hasSameAbsolutePositions(lastSent)) {
+        if (touches.hasSameAbsolutePositions(lastSent)) {
             pending = null
             return null
         }
-        if (snapshot.hasSameAbsolutePositions(pending)) {
-            pending = snapshot
-            return null
-        }
+        val snapshot = touches.toList()
         val lastSent = lastSentAtMs
         if (lastSent == null || nowMs - lastSent >= minimumIntervalMs) {
             pending = null
@@ -55,6 +51,21 @@ internal class NativeTouchMoveLimiter {
         lastSentAtMs = nowMs
         lastSent = snapshot
         return snapshot
+    }
+
+    /** DOWN, UP and CANCEL can change which finger owns a slot, even between two identical moves. */
+    fun takeBeforeEdge(): List<TouchRecord>? {
+        val trailing = pending
+        reset()
+        return trailing
+    }
+
+    fun rejected(batch: List<TouchRecord>) {
+        // Ignore an old trailing batch already detached at a gesture boundary.
+        if (lastSent === batch) {
+            lastSent = null
+            lastSentAtMs = null
+        }
     }
 
     fun reset() {

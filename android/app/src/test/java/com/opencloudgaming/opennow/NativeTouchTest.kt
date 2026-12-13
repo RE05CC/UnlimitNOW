@@ -63,6 +63,39 @@ class NativeTouchTest {
         assertFalse(limiter.hasPendingMove)
     }
 
+    @Test fun edgeFlushesPreviousFingerAndReusedSlotStartsImmediately() {
+        val limiter = NativeTouchMoveLimiter()
+        val first = listOf(TouchRecord(0, TouchPhase.MOVE, 100, 200))
+        val tail = listOf(TouchRecord(0, TouchPhase.MOVE, 101, 202))
+        assertEquals(first, limiter.offer(first, 100, 8))
+        assertNull(limiter.offer(tail, 104, 8))
+        assertEquals(tail, limiter.takeBeforeEdge())
+        assertFalse(limiter.hasPendingMove)
+        assertEquals(tail, limiter.offer(tail, 105, 8))
+        assertNull(limiter.takeBeforeEdge())
+        assertEquals(tail, limiter.offer(tail, 106, 8))
+    }
+
+    @Test fun rejectedMoveCanRetryAtTheSameCoordinates() {
+        val limiter = NativeTouchMoveLimiter()
+        val move = listOf(TouchRecord(0, TouchPhase.MOVE, 100, 200))
+        val previous = checkNotNull(limiter.offer(move, 100, 8))
+        limiter.rejected(previous)
+        assertEquals(move, limiter.offer(move, 101, 8))
+        limiter.rejected(previous)
+        assertNull(limiter.offer(move, 102, 8))
+    }
+
+    @Test fun overdueDuplicateOfPendingMoveDoesNotWaitForADelayedUiJob() {
+        val limiter = NativeTouchMoveLimiter()
+        val first = listOf(TouchRecord(0, TouchPhase.MOVE, 100, 200))
+        val latest = listOf(TouchRecord(0, TouchPhase.MOVE, 101, 200))
+        limiter.offer(first, 100, 8)
+        assertNull(limiter.offer(latest, 104, 8))
+        assertEquals(latest, limiter.offer(latest, 108, 8))
+        assertNull(limiter.flush(109))
+    }
+
     // -- Local UI ownership -----------------------------------------------------------------
 
     @Test
