@@ -29,6 +29,7 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory {
     internal val httpClient by lazy(::defaultHttpClient)
     internal val serverInfoRepository by lazy { GfnServerInfoRepository(httpClient) }
     internal val authStore by lazy { AuthStore(this) }
+    internal val settingsStore by lazy { SettingsStore(this) }
     internal val authRepository by lazy { GfnAuthRepository(this, authStore, httpClient) }
     internal val localTvConnector by lazy { LocalTvConnector() }
     internal val performanceHistory by lazy { PerformanceHistoryStore(this) }
@@ -69,7 +70,7 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory {
 
         startupScope.launch {
             runCatching {
-                SettingsStore(this@OpenNowApplication).settings.value.also {
+                settingsStore.settings.value.also {
                     // Warm secure auth and run its one-time migration on the same background path.
                     authStore.state.value
                 }

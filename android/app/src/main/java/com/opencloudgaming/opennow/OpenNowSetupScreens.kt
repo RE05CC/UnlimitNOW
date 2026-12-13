@@ -131,7 +131,7 @@ internal fun SetupFlowScreen(state: OpenNowUiState, viewModel: OpenNowViewModel)
     var step by rememberSaveable { mutableStateOf(initialSetupStep(settings)) }
     val membershipStatus = setupGfnMembershipStatus(state.subscriptionInfo)
     fun finish() {
-        viewModel.updateSettings(settings.completingSetupFlow())
+        viewModel.editSettings { saved -> saved.completingSetupFlow() }
     }
 
     BackHandler(enabled = step != visibleSteps.first()) {
@@ -255,12 +255,12 @@ internal fun SetupFlowScreen(state: OpenNowUiState, viewModel: OpenNowViewModel)
                                         SetupStep.Play -> SetupPlayStep(
                                             settings = settings,
                                             tvProfile = tvProfile,
-                                            onSettingsChange = viewModel::updateSettings,
+                                            onSettingsChange = viewModel::editSettings,
                                         )
                                         SetupStep.Ready -> {
                                             SetupReadyStep(settings = settings, tvProfile = tvProfile)
                                             SetupExpandableSection(stringResource(R.string.setup_feedback_reporter_title)) {
-                                                SetupFeedbackStep(settings, viewModel::updateSettings)
+                                                SetupFeedbackStep(settings, viewModel::editSettings)
                                             }
                                         }
                                         SetupStep.GeForceNow -> SetupGeForceNowStep(
@@ -513,7 +513,7 @@ private fun SetupAppearanceStep(
     viewModel: OpenNowViewModel,
 ) {
     val settings = state.settings
-    val onSettingsChange = viewModel::updateSettings
+    val onSettingsChange = viewModel::editSettings
     Column(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
@@ -533,47 +533,47 @@ private fun SetupAppearanceStep(
                     checked = settings.showCardTitles,
                     description = stringResource(R.string.setup_appearance_titles_desc),
                 ) {
-                    onSettingsChange(settings.copy(showCardTitles = it))
+                    onSettingsChange { saved -> saved.copy(showCardTitles = it) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.setup_appearance_compact),
                     checked = settings.compactGameCards,
                     description = stringResource(R.string.setup_appearance_compact_desc),
                 ) {
-                    onSettingsChange(settings.copy(compactGameCards = it))
+                    onSettingsChange { saved -> saved.copy(compactGameCards = it) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.setup_appearance_favorite_icon),
                     checked = settings.showFavoriteIconOnGameCards,
                     description = stringResource(R.string.setup_appearance_favorite_icon_desc),
                 ) {
-                    onSettingsChange(settings.copy(showFavoriteIconOnGameCards = it))
+                    onSettingsChange { saved -> saved.copy(showFavoriteIconOnGameCards = it) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.setup_appearance_expressive),
                     checked = settings.expressiveUi,
                     description = stringResource(R.string.setup_appearance_expressive_desc),
                 ) {
-                    onSettingsChange(settings.copy(expressiveUi = it))
+                    onSettingsChange { saved -> saved.copy(expressiveUi = it) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_live_selected_outlines),
                     checked = settings.liveSelectedOutlines,
                     description = stringResource(R.string.settings_live_selected_outlines_desc),
                 ) {
-                    onSettingsChange(settings.copy(liveSelectedOutlines = it))
+                    onSettingsChange { saved -> saved.copy(liveSelectedOutlines = it) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_absolute_cinema_effects),
                     checked = settings.absoluteCinemaEffects,
                     description = stringResource(R.string.settings_absolute_cinema_effects_desc),
                 ) { enabled ->
-                    onSettingsChange(
-                        settings.copy(
+                    onSettingsChange { saved ->
+                        saved.copy(
                             absoluteCinemaEffects = enabled,
-                            absoluteCinemaEverywhere = settings.absoluteCinemaEverywhere && enabled,
-                        ),
-                    )
+                            absoluteCinemaEverywhere = saved.absoluteCinemaEverywhere && enabled,
+                        )
+                    }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_im_crazy),
@@ -582,14 +582,14 @@ private fun SetupAppearanceStep(
                     description = stringResource(R.string.settings_im_crazy_desc),
                     indentLevel = 1,
                 ) {
-                    onSettingsChange(settings.copy(absoluteCinemaEverywhere = it))
+                    onSettingsChange { saved -> saved.copy(absoluteCinemaEverywhere = it) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.setup_appearance_animations),
                     checked = settings.controllerBackgroundAnimations,
                     description = stringResource(R.string.setup_appearance_animations_desc),
                 ) {
-                    onSettingsChange(settings.copy(controllerBackgroundAnimations = it))
+                    onSettingsChange { saved -> saved.copy(controllerBackgroundAnimations = it) }
                 }
             }
         }
@@ -607,14 +607,14 @@ private fun SetupAppearanceStep(
                 checked = settings.vibrationEnabled,
                 description = stringResource(R.string.setup_appearance_haptics_desc),
             ) {
-                onSettingsChange(settings.copy(vibrationEnabled = it))
+                onSettingsChange { saved -> saved.copy(vibrationEnabled = it) }
             }
             SettingSwitch(
                 label = stringResource(R.string.setup_appearance_sounds),
                 checked = settings.controllerUiSounds,
                 description = stringResource(R.string.setup_appearance_sounds_desc),
             ) {
-                onSettingsChange(settings.copy(controllerUiSounds = it))
+                onSettingsChange { saved -> saved.copy(controllerUiSounds = it) }
             }
         }
     }
@@ -623,7 +623,7 @@ private fun SetupAppearanceStep(
 @Composable
 private fun SetupColourAndBackgroundControls(
     settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
     enabled: Boolean,
 ) {
     val context = LocalContext.current
@@ -646,7 +646,7 @@ private fun SetupColourAndBackgroundControls(
                 width = tileWidth,
                 enabled = enabled,
                 selected = appBackgroundChoiceFor(settings) == AppBackgroundChoice.Default,
-                onClick = { onSettingsChange(settings.withAppBackgroundChoice(AppBackgroundChoice.Default)) },
+                onClick = { onSettingsChange { saved -> saved.withAppBackgroundChoice(AppBackgroundChoice.Default) } },
             ) {
                 Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.background))
                 AmbientBackground(Modifier.matchParentSize())
@@ -660,7 +660,7 @@ private fun SetupColourAndBackgroundControls(
                 width = tileWidth,
                 enabled = enabled,
                 selected = appBackgroundChoiceFor(settings) == AppBackgroundChoice.Nothing,
-                onClick = { onSettingsChange(settings.withAppBackgroundChoice(AppBackgroundChoice.Nothing)) },
+                onClick = { onSettingsChange { saved -> saved.withAppBackgroundChoice(AppBackgroundChoice.Nothing) } },
             ) {
                 Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.background))
                 Text(
@@ -674,7 +674,7 @@ private fun SetupColourAndBackgroundControls(
                 enabled = enabled,
                 selected = appBackgroundChoiceFor(settings) == AppBackgroundChoice.SystemWallpaper,
                 onClick = {
-                    onSettingsChange(settings.withAppBackgroundChoice(AppBackgroundChoice.SystemWallpaper))
+                    onSettingsChange { saved -> saved.withAppBackgroundChoice(AppBackgroundChoice.SystemWallpaper) }
                 },
             ) {
                 Text(
@@ -743,7 +743,7 @@ private fun SetupColourAndBackgroundControls(
                     accent = accent,
                     enabled = enabled,
                     selected = settings.uiAccent == accent,
-                    onClick = { onSettingsChange(settings.copy(uiAccent = accent)) },
+                    onClick = { onSettingsChange { saved -> saved.copy(uiAccent = accent) } },
                 )
             }
         }
@@ -1115,7 +1115,7 @@ private fun SetupStreamingStep(state: OpenNowUiState, viewModel: OpenNowViewMode
 private fun SetupPlayStep(
     settings: AppSettings,
     tvProfile: Boolean,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
 ) {
     val touchChoice = setupTouchMouseChoiceFor(settings)
     var fullScreenPreview by rememberSaveable { mutableStateOf(false) }
@@ -1169,21 +1169,21 @@ private fun SetupPlayStep(
                 value = stringResource(R.string.setup_play_touch_direct_desc),
                 selected = touchChoice == SetupTouchMouseChoice.Direct,
             ) {
-                onSettingsChange(settings.withSetupTouchMouseChoice(SetupTouchMouseChoice.Direct))
+                onSettingsChange { saved -> saved.withSetupTouchMouseChoice(SetupTouchMouseChoice.Direct) }
             }
             SetupChoiceRow(
                 label = stringResource(R.string.setup_play_touch_trackpad),
                 value = stringResource(R.string.setup_play_touch_trackpad_desc),
                 selected = touchChoice == SetupTouchMouseChoice.Trackpad,
             ) {
-                onSettingsChange(settings.withSetupTouchMouseChoice(SetupTouchMouseChoice.Trackpad))
+                onSettingsChange { saved -> saved.withSetupTouchMouseChoice(SetupTouchMouseChoice.Trackpad) }
             }
             SetupChoiceRow(
                 label = stringResource(R.string.setup_play_touch_off),
                 value = stringResource(R.string.setup_play_touch_off_desc),
                 selected = touchChoice == SetupTouchMouseChoice.Off,
             ) {
-                onSettingsChange(settings.withSetupTouchMouseChoice(SetupTouchMouseChoice.Off))
+                onSettingsChange { saved -> saved.withSetupTouchMouseChoice(SetupTouchMouseChoice.Off) }
             }
         }
 
@@ -1192,7 +1192,7 @@ private fun SetupPlayStep(
             checked = settings.showStatsOnLaunch,
             description = stringResource(R.string.setup_play_status_desc),
         ) { enabled ->
-            onSettingsChange(settings.copy(showStatsOnLaunch = enabled))
+            onSettingsChange { saved -> saved.copy(showStatsOnLaunch = enabled) }
         }
         if (settings.showStatsOnLaunch) {
             SetupExpandableSection(stringResource(R.string.stream_statusbar_items)) {
@@ -1205,14 +1205,14 @@ private fun SetupPlayStep(
                         selectedLabel = settings.streamStatsStyle.label,
                     ) { value ->
                         StreamStatsStyle.entries.firstOrNull { it.name == value }?.let { style ->
-                            onSettingsChange(settings.copy(streamStatsStyle = style))
+                            onSettingsChange { saved -> saved.copy(streamStatsStyle = style) }
                         }
                     }
                     SettingSwitch(
                         label = stringResource(R.string.stream_statusbar_background),
                         checked = settings.streamStatsBackgroundEnabled,
                     ) { enabled ->
-                        onSettingsChange(settings.copy(streamStatsBackgroundEnabled = enabled))
+                        onSettingsChange { saved -> saved.copy(streamStatsBackgroundEnabled = enabled) }
                     }
                     if (settings.streamStatsBackgroundEnabled) {
                         NumberSlider(
@@ -1222,7 +1222,7 @@ private fun SetupPlayStep(
                             max = 1f,
                             step = 0.01f,
                         ) { opacity ->
-                            onSettingsChange(settings.copy(streamStatsBackgroundOpacity = opacity))
+                            onSettingsChange { saved -> saved.copy(streamStatsBackgroundOpacity = opacity) }
                         }
                     }
                     ChoiceMenuRow(
@@ -1233,7 +1233,7 @@ private fun SetupPlayStep(
                         selectedLabel = settings.streamStatsPosition.label,
                     ) { value ->
                         StreamStatsPosition.entries.firstOrNull { it.name == value }?.let { position ->
-                            onSettingsChange(settings.copy(streamStatsPosition = position))
+                            onSettingsChange { saved -> saved.copy(streamStatsPosition = position) }
                         }
                     }
                     SetupSectionLabel(
@@ -1705,7 +1705,7 @@ private fun SetupPracticeButton(
 @Composable
 private fun SetupStreamStatusItems(
     settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
 ) {
     val requestWifiNamePermission = rememberRequestStreamWifiNamePermission()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1730,7 +1730,7 @@ private fun SetupStreamStatusItems(
                         .clip(RoundedCornerShape(OpenNowRadius.md))
                         .clickable {
                             if (item == StreamStatusItem.WifiSsid && !enabled) requestWifiNamePermission()
-                            onSettingsChange(item.setEnabled(settings, !enabled))
+                            onSettingsChange { saved -> item.setEnabled(saved, !enabled) }
                         },
                     shape = RoundedCornerShape(OpenNowRadius.md),
                     color = if (enabled) {
@@ -1909,7 +1909,7 @@ private fun SetupCustomStreamControls(
 }
 
 @Composable
-private fun SetupFeedbackStep(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit) {
+private fun SetupFeedbackStep(settings: AppSettings, onSettingsChange: SettingsEditor) {
     Column(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm),
@@ -1927,7 +1927,7 @@ private fun SetupFeedbackStep(settings: AppSettings, onSettingsChange: (AppSetti
             checked = settings.showSessionReportAfterStream,
             description = stringResource(R.string.setup_feedback_session_report_desc),
         ) {
-            onSettingsChange(settings.copy(showSessionReportAfterStream = it))
+            onSettingsChange { saved -> saved.copy(showSessionReportAfterStream = it) }
         }
     }
 }

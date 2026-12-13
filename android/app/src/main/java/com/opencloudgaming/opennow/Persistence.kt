@@ -12,13 +12,11 @@ import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 private const val STORE_NAME = "opennow_native"
@@ -61,19 +59,25 @@ private const val CONTINUE_PLAYING_DISMISSAL_LIMIT = 48
 private val SENSITIVE_KEYS = setOf(KEY_AUTH, KEY_DEVICE_ID)
 private val AUTH_STORE_LOCK = Any()
 
-class ExternalPrefs private constructor(context: Context, val name: String) {
+class ExternalPrefs internal constructor(context: Context, val name: String) {
     private val primaryFile: File
-    private val fallbackFile: File
+    private val legacyFile: File?
     private val data = mutableMapOf<String, String>()
     private val lock = Any()
-    // Single-thread dispatcher: apply() writes are serialized in submission order
-    // (last-write-wins) without blocking the caller.
+    // I/O never holds the in-memory reader lock. A queued apply must never overwrite
+    // a synchronous commit with an older snapshot of the map.
+    private val diskLock = Any()
+    private var revision = 0L
+    private var saved = 0L
+    private var queued = false
     private val writeScope = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
 
     init {
         val extDir = runCatching { context.getExternalFilesDir(null) }.getOrNull()
-        primaryFile = File(extDir ?: context.filesDir, "$name.xml")
-        fallbackFile = File(context.filesDir, "$name.xml")
+        // 2.8 reads both locations. Retain the same XML schema and prefer internal
+        // storage so credentials in user-configured proxy URLs stay app-private.
+        primaryFile = File(context.filesDir, "$name.xml")
+        legacyFile = extDir?.let { File(it, "$name.xml") }?.takeIf { it != primaryFile }
         synchronized(lock) {
             migrateFromInternal(context, name)
             load()
@@ -86,7 +90,7 @@ class ExternalPrefs private constructor(context: Context, val name: String) {
 
         fun get(context: Context, name: String): ExternalPrefs {
             return synchronized(globalLock) {
-                instances.getOrPut(name) {
+                instances.getOrPut(File(context.filesDir, name).absolutePath) {
                     ExternalPrefs(context.applicationContext, name)
                 }
             }
@@ -94,7 +98,6 @@ class ExternalPrefs private constructor(context: Context, val name: String) {
     }
 
     private fun migrateFromInternal(context: Context, name: String) {
-        if (primaryFile.exists() || fallbackFile.exists()) return
         val internalPrefs = context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
         val allInternal = internalPrefs.all
         if (allInternal.isNotEmpty()) {
@@ -111,94 +114,61 @@ class ExternalPrefs private constructor(context: Context, val name: String) {
                     hasSensitive = true
                 }
             }
-            if (hasSensitive) secureEdit.commit()
+            // Keep the original file intact if its private replacement is not durable.
+            val secureSaved = !hasSensitive || secureEdit.commit()
+            if (primaryFile.exists() || legacyFile?.exists() == true) return
 
-            // Migrate non-sensitive keys to the external file
+            // Preserve the legacy SharedPreferences until both destinations are durable.
             allInternal.forEach { (k, v) ->
                 if (v is String && k !in SENSITIVE_KEYS) data[k] = v
             }
             val primarySuccess = writeToFile(primaryFile, data.toMap())
-            val fallbackSuccess = if (!primarySuccess) writeToFile(fallbackFile, data.toMap()) else true
-            if (primarySuccess || fallbackSuccess) {
+            if (secureSaved && primarySuccess) {
                 internalPrefs.edit().clear().commit()
             }
         }
     }
 
     private fun load() {
-        val hasPrimary = primaryFile.exists()
-        val hasFallback = fallbackFile.exists()
-        val targetFile = when {
-            hasPrimary && hasFallback -> {
-                if (primaryFile.lastModified() >= fallbackFile.lastModified()) {
-                    primaryFile
-                } else {
-                    fallbackFile
-                }
-            }
-            hasPrimary -> primaryFile
-            hasFallback -> fallbackFile
-            else -> return
-        }
-        // Snapshot existing data so we can restore it if parsing fails mid-way
-        val existing = data.toMap()
-        runCatching {
-            val parser = Xml.newPullParser()
-            FileInputStream(targetFile).use { fis ->
-                parser.setInput(fis, "UTF-8")
-                var event = parser.eventType
-                while (event != XmlPullParser.END_DOCUMENT) {
-                    if (event == XmlPullParser.START_TAG && parser.name == "string") {
-                        val name = parser.getAttributeValue(null, "name")
-                        val value = parser.nextText()
-                        if (name != null) {
-                            data[name] = value
-                        }
-                    }
-                    event = parser.next()
-                }
-            }
-        }.onFailure {
-            it.printStackTrace()
-            // Restore pre-parse snapshot to avoid leaving data in a partial state
+        // Parse each file in isolation. Never combine a partially read document with a
+        // valid older file or put XML parser exceptions (which can quote data) in logcat.
+        val files = listOfNotNull(primaryFile, legacyFile).filter(File::isFile)
+            .sortedByDescending(File::lastModified)
+        for (file in files) {
+            val loaded = runCatching { readFile(file) }.getOrNull() ?: continue
             data.clear()
-            data.putAll(existing)
-            val alternativeFile = if (targetFile == primaryFile) fallbackFile else primaryFile
-            if (alternativeFile.exists()) {
-                val existingBeforeAlt = data.toMap()
-                runCatching {
-                    val parser = Xml.newPullParser()
-                    FileInputStream(alternativeFile).use { fis ->
-                        parser.setInput(fis, "UTF-8")
-                        var event = parser.eventType
-                        while (event != XmlPullParser.END_DOCUMENT) {
-                            if (event == XmlPullParser.START_TAG && parser.name == "string") {
-                                val name = parser.getAttributeValue(null, "name")
-                                val value = parser.nextText()
-                                if (name != null) {
-                                    data[name] = value
-                                }
-                            }
-                            event = parser.next()
-                        }
-                    }
-                }.onFailure { e ->
-                    e.printStackTrace()
-                    // Restore again if the alternative file also failed mid-parse
-                    data.clear()
-                    data.putAll(existingBeforeAlt)
-                }
-            }
+            data.putAll(loaded)
+            // Keep the old file intact for rollback. All subsequent edits use private storage.
+            if (file != primaryFile) writeToFile(primaryFile, loaded)
+            return
         }
     }
 
-    private fun save(mapSnapshot: Map<String, String>) {
-        synchronized(lock) {
-            val success = writeToFile(primaryFile, mapSnapshot)
-            if (!success) {
-                writeToFile(fallbackFile, mapSnapshot)
-            }
+    private fun readFile(file: File): Map<String, String> = FileInputStream(file).use { input ->
+        val parser = Xml.newPullParser()
+        parser.setInput(input, "UTF-8")
+        val result = mutableMapOf<String, String>()
+        check(parser.nextTag() == XmlPullParser.START_TAG && parser.name == "map")
+        while (parser.nextTag() == XmlPullParser.START_TAG) {
+            check(parser.name == "string")
+            val key = checkNotNull(parser.getAttributeValue(null, "name"))
+            result[key] = parser.nextText()
         }
+        check(parser.name == "map")
+        result
+    }
+
+    private fun saveLatest(): Boolean = synchronized(diskLock) {
+        val target: Long
+        val snapshot: Map<String, String>
+        synchronized(lock) {
+            if (saved == revision) return true
+            target = revision
+            snapshot = data.toMap()
+        }
+        if (!writeToFile(primaryFile, snapshot)) return false
+        synchronized(lock) { saved = target }
+        true
     }
 
     private fun writeToFile(file: File, mapSnapshot: Map<String, String>): Boolean {
@@ -206,7 +176,8 @@ class ExternalPrefs private constructor(context: Context, val name: String) {
             val parent = file.parentFile ?: return false
             parent.mkdirs()
             val tmpFile = File(parent, "${file.name}.tmp")
-            tmpFile.bufferedWriter().use { writer ->
+            FileOutputStream(tmpFile).use { output ->
+                val writer = output.bufferedWriter()
                 writer.write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n")
                 writer.write("<map>\n")
                 for ((k, v) in mapSnapshot) {
@@ -217,22 +188,12 @@ class ExternalPrefs private constructor(context: Context, val name: String) {
                     writer.write("</string>\n")
                 }
                 writer.write("</map>\n")
+                writer.flush()
+                output.fd.sync()
             }
-            if (tmpFile.exists()) {
-                if (tmpFile.renameTo(file)) {
-                    true
-                } else {
-                    tmpFile.copyTo(file, overwrite = true)
-                    tmpFile.delete()
-                    true
-                }
-            } else {
-                false
-            }
-        }.getOrElse {
-            it.printStackTrace()
-            false
-        }
+            // Never truncate the previous good file if replacement fails.
+            tmpFile.renameTo(file)
+        }.getOrDefault(false)
     }
 
     private fun escapeXmlAttribute(str: String): String =
@@ -249,49 +210,46 @@ class ExternalPrefs private constructor(context: Context, val name: String) {
     fun edit(): Editor = Editor()
 
     inner class Editor {
-        private val actions = mutableListOf<() -> Unit>()
+        private val edits = mutableMapOf<String, String?>()
 
-        fun putString(key: String, value: String?): Editor {
-            actions.add {
+        fun putString(key: String, value: String?): Editor = apply { edits[key] = value }
+
+        fun remove(key: String): Editor = putString(key, null)
+
+        private fun updateMemory(changes: Map<String, String?>) {
+            changes.forEach { (key, value) ->
                 if (value == null) data.remove(key) else data[key] = value
             }
-            return this
+            revision++
         }
 
-        fun remove(key: String): Editor {
-            actions.add { data.remove(key) }
-            return this
-        }
-
-        // Captures snapshot synchronously under the lock then dispatches the write
-        // on a single-thread background scope, so:
-        //   - The caller is never blocked by IO
-        //   - Writes are still dispatched in submission order (last-write-wins guaranteed)
         fun apply() {
-            val snapshot = synchronized(lock) {
-                actions.forEach { it() }
-                actions.clear()
-                data.toMap()
+            synchronized(lock) {
+                updateMemory(edits)
+                edits.clear()
+                if (queued) return
+                queued = true
+                writeScope.launch {
+                    synchronized(lock) { queued = false }
+                    saveLatest()
+                }
             }
-            writeScope.launch { save(snapshot) }
         }
 
-        // Single synchronized block keeps action application, snapshot capture, and file
-        // write atomic — eliminating the interleaving window where a concurrent commit()
-        // could write a newer snapshot between our two previously-separate lock sections.
-        fun commit(): Boolean = synchronized(lock) {
-            actions.forEach { it() }
-            actions.clear()
-            val snapshot = data.toMap()
-            val success = writeToFile(primaryFile, snapshot)
-            if (!success) writeToFile(fallbackFile, snapshot) else true
-        }
-
-        /** Waits behind pending apply() writes so a restored backup is durable before success is shown. */
-        suspend fun commitOrdered(): Boolean {
-            val result = CompletableDeferred<Boolean>()
-            writeScope.launch { result.complete(commit()) }
-            return result.await()
+        // Called from the settings writer or one-time credential migration. On failure
+        // roll back only our keys, leaving unrelated concurrent edits intact.
+        fun commit(): Boolean = synchronized(diskLock) {
+            val previous = synchronized(lock) {
+                val before = edits.keys.associateWith { data[it] }
+                updateMemory(edits)
+                before
+            }
+            val ok = saveLatest()
+            synchronized(lock) {
+                if (!ok) updateMemory(previous.filterKeys { data[it] == edits[it] })
+                edits.clear()
+            }
+            ok
         }
     }
 }
@@ -428,8 +386,10 @@ class SettingsStore(context: Context) {
     private val androidTvProfile = isAndroidTvProfile(context)
     private val gamingHandheld = isGamingHandheldDevice()
     private val prefs = ExternalPrefs.get(context, STORE_NAME)
-    private val _settings = MutableStateFlow(load())
-    val settings: StateFlow<AppSettings> = _settings
+    private val persistence = SettingsPersistence(load()) { next ->
+        prefs.edit().putString(KEY_SETTINGS, OpenNowJson.encodeToString(next)).commit()
+    }
+    val settings: StateFlow<AppSettings> = persistence.settings
 
     internal fun hasConfirmedSpaceUiEnable(): Boolean =
         prefs.getString(KEY_SPACE_UI_ENABLE_CONFIRMED, null) == "true"
@@ -438,58 +398,24 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_SPACE_UI_ENABLE_CONFIRMED, "true").apply()
     }
 
-    /**
-     * Serializing [AppSettings] used to happen on whichever thread called [update] — in practice the
-     * main thread, on every favourite tap, every toggle and every frame of a slider drag. The object
-     * carries the full favourite list, the local-app list, the per-game variant map and the touch
-     * layout offsets, so that encode is not cheap.
-     *
-     * The store is last-write-wins, so persistence conflates: [collectLatest] cancels an in-flight
-     * encode the moment a newer value arrives, and a drag that produces fifty values writes once.
-     * Reads stay synchronous off [_settings], so nothing observable is deferred — only the disk.
-     */
-    private val persistScope = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
-
-    init {
-        persistScope.launch {
-            // drop(1): the initial value came off disk; rewriting it verbatim on every launch would
-            // burn a startup write for nothing.
-            _settings.drop(1).collectLatest { snapshot ->
-                runCatching {
-                    prefs.edit().putString(KEY_SETTINGS, OpenNowJson.encodeToString(snapshot)).apply()
-                }
-            }
-        }
-    }
-
     private fun load(): AppSettings {
         val raw = prefs.getString(KEY_SETTINGS, null)
         // Persist the selected first-install profile or an existing-settings migration. The
-        // regular writer skips the initial StateFlow value, so it cannot save these for us.
+        // regular writer saves only subsequent edits.
         return loadAndroidSettings(raw, BuildConfig.PLAY_STORE_RELEASE, androidTvProfile, gamingHandheld) { initialOrMigrated ->
             prefs.edit().putString(KEY_SETTINGS, OpenNowJson.encodeToString(initialOrMigrated)).apply()
         }
     }
 
-    fun update(transform: (AppSettings) -> AppSettings) {
-        _settings.value = transform(_settings.value)
-            .withCurrentStreamPresentationDefaults()
-            .normalizedForAndroid()
-    }
+    fun update(transform: (AppSettings) -> AppSettings) = persistence.update(transform)
 
-    fun replace(next: AppSettings) {
-        _settings.value = next
-            .withCurrentStreamPresentationDefaults()
-            .normalizedForAndroid()
-    }
+    fun replace(next: AppSettings) = update { next }
 
-    suspend fun restore(next: AppSettings): Boolean {
-        val normalized = next.withCurrentStreamPresentationDefaults().normalizedForAndroid()
-        val encoded = OpenNowJson.encodeToString(normalized)
-        if (!prefs.edit().putString(KEY_SETTINGS, encoded).commitOrdered()) return false
-        _settings.value = normalized
-        return true
-    }
+    suspend fun restore(next: AppSettings): Boolean = persistence.restore(next)
+
+    internal fun retryPending() = persistence.retryPending()
+
+    internal suspend fun flush(): Boolean = persistence.flush()
 
     fun reset() {
         replace(firstInstallSettings(BuildConfig.PLAY_STORE_RELEASE, androidTvProfile, gamingHandheld))
@@ -609,12 +535,12 @@ class AuthStore(context: Context) {
         save(PersistedAuthState())
     }
 
-    fun stableDeviceId(): String {
+    fun stableDeviceId(): String = synchronized(AUTH_STORE_LOCK) {
         val existing = sharedPrefs.getString(KEY_DEVICE_ID, null)
-        if (!existing.isNullOrBlank()) return existing
+        if (!existing.isNullOrBlank()) return@synchronized existing
         val next = UUID.randomUUID().toString()
         sharedPrefs.edit().putString(KEY_DEVICE_ID, next).commit()
-        return next
+        next
     }
 }
 

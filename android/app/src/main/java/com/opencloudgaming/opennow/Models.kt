@@ -248,6 +248,17 @@ data class StreamSettings(
 
 internal fun StreamSettings.withUserStreamOptionsFrom(source: StreamSettings): StreamSettings =
     copy(
+        region = source.region,
+        keyboardLayout = source.keyboardLayout,
+        multiControllerEnabled = source.multiControllerEnabled,
+        sessionProxyEnabled = source.sessionProxyEnabled,
+        sessionProxyUrl = source.sessionProxyUrl,
+        mouseSensitivity = source.mouseSensitivity,
+        touchMouseSensitivity = source.touchMouseSensitivity,
+        mouseAcceleration = source.mouseAcceleration,
+        mouseScrollSensitivity = source.mouseScrollSensitivity,
+        streamSharpeningEnabled = source.streamSharpeningEnabled,
+        streamSharpeningAmount = source.streamSharpeningAmount,
         gameLanguage = source.gameLanguage,
         microphoneMode = source.microphoneMode,
         videoOutput = source.videoOutput,

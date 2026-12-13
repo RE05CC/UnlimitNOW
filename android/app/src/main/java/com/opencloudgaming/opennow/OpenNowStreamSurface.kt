@@ -295,7 +295,7 @@ internal fun StreamScreen(
     val dismissStreamGuide = {
         streamGuideOpen = false
         if (!state.settings.androidStreamGuideDismissed) {
-            viewModel.updateSettings(state.settings.copy(androidStreamGuideDismissed = true))
+            viewModel.editSettings { saved -> saved.copy(androidStreamGuideDismissed = true) }
         }
     }
     val openControls = { origin: String ->
@@ -419,7 +419,7 @@ internal fun StreamScreen(
         gameTitle = game?.title,
         folder = state.settings.recordingDirectoryUri,
         onFolderSelected = { folder ->
-            viewModel.updateSettings(state.settings.copy(recordingDirectoryUri = folder))
+            viewModel.editSettings { saved -> saved.copy(recordingDirectoryUri = folder) }
         },
     )
     val recordingPhase by client.recordingPhase.collectAsStateWithLifecycle()
@@ -489,7 +489,7 @@ internal fun StreamScreen(
         pendingRecordingSettings = null
         if (uri != null && requestedSessionId != null && fileName != null && options != null) {
             if (StreamCaptureDestination.rememberFolder(context, uri)) {
-                viewModel.updateSettings(state.settings.copy(recordingDirectoryUri = uri.toString()))
+                viewModel.editSettings { saved -> saved.copy(recordingDirectoryUri = uri.toString()) }
                 startRecordingInFolder(uri.toString(), requestedSessionId, fileName, options)
             } else {
                 Toast.makeText(context, R.string.stream_record_folder_permission_failed, Toast.LENGTH_LONG).show()
@@ -854,7 +854,7 @@ internal fun StreamScreen(
         controllerMouseEmulationEnabled = enabled
         if (enabled && controllerMouseAssistEnabled) {
             client.setControllerMouseAssistEnabled(false)
-            viewModel.updateSettings(state.settings.copy(controllerMouseAutoArmOnTv = false))
+            viewModel.editSettings { saved -> saved.copy(controllerMouseAutoArmOnTv = false) }
         }
         client.setControllerMouseEmulationActive(enabled)
     }
@@ -1098,9 +1098,7 @@ internal fun StreamScreen(
                         physicalControllerPromptOpen = false
                         showTouchControlsWithPhysicalController = false
                         if (physicalControllerPromptDoNotShowAgain) {
-                            viewModel.updateSettings(
-                                state.settings.copy(androidPhysicalControllerPromptDismissed = true),
-                            )
+                            viewModel.editSettings { saved -> saved.copy(androidPhysicalControllerPromptDismissed = true) }
                         }
                     },
                     onUndo = {
@@ -1110,9 +1108,7 @@ internal fun StreamScreen(
                             showTouchControlsWithPhysicalMouse = true
                         }
                         if (physicalControllerPromptDoNotShowAgain) {
-                            viewModel.updateSettings(
-                                state.settings.copy(androidPhysicalControllerPromptDismissed = true),
-                            )
+                            viewModel.editSettings { saved -> saved.copy(androidPhysicalControllerPromptDismissed = true) }
                         }
                     },
                 )
@@ -1206,14 +1202,14 @@ internal fun StreamScreen(
                     onStatsToggle = {
                         statsVisible = !statsVisible
                         if (!statsVisible) statusBarDragging = false
-                        viewModel.updateSettings(state.settings.copy(showStatsOnLaunch = statsVisible))
+                        viewModel.editSettings { saved -> saved.copy(showStatsOnLaunch = statsVisible) }
                     },
                     onStatusBarDraggingToggle = {
                         statusBarDragging = !statusBarDragging
                         if (statusBarDragging) controlsOpen = false
                     },
                     onStatsStyleCycle = {
-                        viewModel.updateSettings(state.settings.copy(streamStatsStyle = state.settings.streamStatsStyle.next()))
+                        viewModel.editSettings { saved -> saved.copy(streamStatsStyle = saved.streamStatsStyle.next()) }
                     },
                     onStatsPositionCycle = {
                         viewModel.setStreamStatusPosition(null, null, cyclePreset = true)
@@ -1222,16 +1218,16 @@ internal fun StreamScreen(
                         viewModel.setStreamStatusPosition(null, null)
                     },
                     onStatusBarItemChange = { item, enabled ->
-                        viewModel.updateSettings(item.setEnabled(state.settings, enabled))
+                        viewModel.editSettings { saved -> item.setEnabled(saved, enabled) }
                     },
                     onStatsBackgroundEnabledChange = { enabled ->
-                        viewModel.updateSettings(state.settings.copy(streamStatsBackgroundEnabled = enabled))
+                        viewModel.editSettings { saved -> saved.copy(streamStatsBackgroundEnabled = enabled) }
                     },
                     onStatsBackgroundOpacityChange = { opacity ->
-                        viewModel.updateSettings(state.settings.copy(streamStatsBackgroundOpacity = opacity))
+                        viewModel.editSettings { saved -> saved.copy(streamStatsBackgroundOpacity = opacity) }
                     },
                     onVibrationToggle = {
-                        viewModel.updateSettings(state.settings.copy(vibrationEnabled = !state.settings.vibrationEnabled))
+                        viewModel.editSettings { saved -> saved.copy(vibrationEnabled = !saved.vibrationEnabled) }
                     },
                     onTouchLayoutEditingToggle = {
                         touchLayoutEditing = !touchLayoutEditing
@@ -1280,7 +1276,7 @@ internal fun StreamScreen(
                         if (enabled && controllerMouseEmulationEnabled) {
                             controllerMouseEmulationEnabled = false
                         }
-                        viewModel.updateSettings(state.settings.copy(controllerMouseAutoArmOnTv = enabled))
+                        viewModel.editSettings { saved -> saved.copy(controllerMouseAutoArmOnTv = enabled) }
                         client.setControllerMouseAssistEnabled(enabled)
                     },
                     onControllerMouseEmulationToggle = {
@@ -1305,14 +1301,14 @@ internal fun StreamScreen(
                             nativeTouchProvisionedForSession -> StreamInputMode.NativeTouch
                             else -> StreamInputMode.KeyboardMouse
                         }
-                        viewModel.updateSettings(
-                            state.settings.copy(
-                                androidTouch = state.settings.androidTouch.copy(
-                                    enabled = enabled || selectingGamepad || state.settings.androidTouch.enabled,
+                        viewModel.editSettings { saved ->
+                            saved.copy(
+                                androidTouch = saved.androidTouch.copy(
+                                    enabled = enabled || selectingGamepad || saved.androidTouch.enabled,
                                     keyboardModeEnabled = enabled,
                                 ),
-                            ),
-                        )
+                            )
+                        }
                     },
                     onTouchControlsToggle = {
                         touchControlsHidden = false
@@ -1333,11 +1329,11 @@ internal fun StreamScreen(
                                     showTouchControlsWithPhysicalMouse = true
                                 }
                                 if (!state.settings.androidTouch.enabled) {
-                                    viewModel.updateSettings(
-                                        state.settings.copy(
-                                            androidTouch = state.settings.androidTouch.copy(enabled = true),
-                                        ),
-                                    )
+                                    viewModel.editSettings { saved ->
+                                        saved.copy(
+                                            androidTouch = saved.androidTouch.copy(enabled = true),
+                                        )
+                                    }
                                 }
                             }
                             preferVirtualController && nativeTouchAvailable && touchControlsVisible -> {
@@ -1351,47 +1347,47 @@ internal fun StreamScreen(
                                     showTouchControlsWithPhysicalMouse = true
                                 }
                                 if (!state.settings.androidTouch.enabled) {
-                                    viewModel.updateSettings(
-                                        state.settings.copy(
-                                            androidTouch = state.settings.androidTouch.copy(enabled = true),
-                                        ),
-                                    )
+                                    viewModel.editSettings { saved ->
+                                        saved.copy(
+                                            androidTouch = saved.androidTouch.copy(enabled = true),
+                                        )
+                                    }
                                 }
                             }
                             physicalMouseConnected && !touchControlsVisible -> {
                                 showTouchControlsWithPhysicalMouse = true
                                 if (!state.settings.androidTouch.enabled) {
-                                    viewModel.updateSettings(
-                                        state.settings.copy(
-                                            androidTouch = state.settings.androidTouch.copy(enabled = true),
+                                    viewModel.editSettings { saved ->
+                                        saved.copy(
+                                            androidTouch = saved.androidTouch.copy(enabled = true),
+                                        )
+                                    }
+                                }
+                            }
+                            else -> {
+                                viewModel.editSettings { saved ->
+                                    saved.copy(
+                                        androidTouch = saved.androidTouch.copy(
+                                            enabled = !saved.androidTouch.enabled,
                                         ),
                                     )
                                 }
                             }
-                            else -> {
-                                viewModel.updateSettings(
-                                    state.settings.copy(
-                                        androidTouch = state.settings.androidTouch.copy(
-                                            enabled = !state.settings.androidTouch.enabled,
-                                        ),
-                                    ),
-                                )
-                            }
                         }
                     },
                     onMousePadToggle = {
-                        viewModel.updateSettings(
-                            state.settings.copy(
-                                androidTouch = state.settings.androidTouch.copy(mousePad = !state.settings.androidTouch.mousePad),
-                            ),
-                        )
+                        viewModel.editSettings { saved ->
+                            saved.copy(
+                                androidTouch = saved.androidTouch.copy(mousePad = !saved.androidTouch.mousePad),
+                            )
+                        }
                     },
                     onMouseDirectClickToggle = {
-                        viewModel.updateSettings(
-                            state.settings.copy(
-                                androidTouch = state.settings.androidTouch.copy(mouseDirectClick = !state.settings.androidTouch.mouseDirectClick),
-                            ),
-                        )
+                        viewModel.editSettings { saved ->
+                            saved.copy(
+                                androidTouch = saved.androidTouch.copy(mouseDirectClick = !saved.androidTouch.mouseDirectClick),
+                            )
+                        }
                     },
                     onSharpeningToggle = {
                         viewModel.updateStreamSettings { settings ->
@@ -1423,7 +1419,7 @@ internal fun StreamScreen(
                     onPhysicalStickDeadZoneChange = { value ->
                         val physicalInput = state.settings.physicalInput.copy(stickDeadZone = value)
                         client.updatePhysicalInputSettings(physicalInput)
-                        viewModel.updateSettings(state.settings.copy(physicalInput = physicalInput))
+                        viewModel.editSettings { saved -> saved.copy(physicalInput = physicalInput) }
                     },
                     onTouchPresetsChange = viewModel::updateTouchPresets,
                     onTouchSettingsChange = { touch ->
@@ -1486,9 +1482,7 @@ internal fun StreamScreen(
                             keyboardSyncedText = ""
                         },
                         onDisableClearConfirmation = {
-                            viewModel.updateSettings(
-                                state.settings.copy(streamKeyboardClearConfirmationDisabled = true),
-                            )
+                            viewModel.editSettings { saved -> saved.copy(streamKeyboardClearConfirmationDisabled = true) }
                         },
                         onEnter = {
                             client.sendTextControlKey(KeyEvent.KEYCODE_ENTER)

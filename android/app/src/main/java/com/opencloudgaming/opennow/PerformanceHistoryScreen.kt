@@ -68,7 +68,7 @@ import java.util.Date
 internal fun PerformanceHistorySettings(
     settings: AppSettings,
     store: PerformanceHistoryStore,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     ControlNavigationRow(stringResource(R.string.performance_history_open), onClick = { open = true })
@@ -76,11 +76,11 @@ internal fun PerformanceHistorySettings(
         label = stringResource(R.string.performance_history_record),
         description = stringResource(R.string.performance_history_record_description),
         checked = settings.recordPerformanceHistory,
-    ) { onSettingsChange(settings.copy(recordPerformanceHistory = it)) }
+    ) { onSettingsChange { saved -> saved.copy(recordPerformanceHistory = it) } }
     SettingSwitch(
         label = stringResource(R.string.settings_show_session_report),
         checked = settings.showSessionReportAfterStream,
-    ) { onSettingsChange(settings.copy(showSessionReportAfterStream = it)) }
+    ) { onSettingsChange { saved -> saved.copy(showSessionReportAfterStream = it) } }
     if (open) PerformanceHistoryDialog(store, onClose = { open = false })
 }
 

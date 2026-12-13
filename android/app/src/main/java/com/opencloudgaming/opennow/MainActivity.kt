@@ -319,7 +319,10 @@ class MainActivity : ComponentActivity() {
         // Backgrounding mid-tap gives us no UP or CANCEL, so without this the host keeps the mouse
         // button held down. PiP does not stop the activity, hence the separate call above.
         NativeStreamInputRouter.releaseInputForLifecycle("activity-stopped")
-        if (startupDataReady) viewModel.releaseBoosteroidInput()
+        if (startupDataReady) {
+            (application as OpenNowApplication).settingsStore.retryPending()
+            viewModel.releaseBoosteroidInput()
+        }
     }
 
     private fun KeyEvent.isAndroidVolumeKey(): Boolean =

@@ -890,24 +890,20 @@ private fun OpenNowAppContent(
                                 { dontShowAgain ->
                                     openedPerformanceId = id
                                     if (dontShowAgain) {
-                                        viewModel.updateSettings(state.settings.copy(showSessionReportAfterStream = false))
+                                        viewModel.editSettings { saved -> saved.copy(showSessionReportAfterStream = false) }
                                     }
                                     viewModel.dismissSessionReport()
                                 }
                             },
                             onDismiss = { dontShowAgain ->
                                 if (dontShowAgain) {
-                                    viewModel.updateSettings(
-                                        state.settings.copy(showSessionReportAfterStream = false),
-                                    )
+                                    viewModel.editSettings { saved -> saved.copy(showSessionReportAfterStream = false) }
                                 }
                                 viewModel.dismissSessionReport()
                             },
                             onReportBug = { dontShowAgain ->
                                 if (dontShowAgain) {
-                                    viewModel.updateSettings(
-                                        state.settings.copy(showSessionReportAfterStream = false),
-                                    )
+                                    viewModel.editSettings { saved -> saved.copy(showSessionReportAfterStream = false) }
                                 }
                                 viewModel.resetBugReportSubmission()
                                 completedSessionBugReportOpen = true

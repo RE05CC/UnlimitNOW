@@ -15,6 +15,8 @@ SUITES = (
     "StreamTimingOverlay",
     "PerformanceHistory",
     "PerformanceHistoryUi",
+    "PreferenceUpgrade",
+    "CatalogFirstPage",
 )
 RUNNER = """@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(sdk = [35], qualifiers = "w900dp-h416dp-land-xhdpi", application = android.app.Application::class)

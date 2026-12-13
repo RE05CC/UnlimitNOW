@@ -639,7 +639,7 @@ class NativeStreamClient(
             "audio playback lowLatencyRequested=${shouldUseLowLatencyStreamAudio(Build.VERSION.SDK_INT, lowLatencyGameAudio)} " +
                 "usage=${if (lowLatencyGameAudio) "game" else "media"} stereo=true",
         )
-        val lowLatencyEnabled = SettingsStore(appContext).settings.value.nativeLowLatencyDecoder
+        val lowLatencyEnabled = (appContext as OpenNowApplication).settingsStore.settings.value.nativeLowLatencyDecoder
         factory = PeerConnectionFactory.builder()
             .setOptions(PeerConnectionFactory.Options())
             .setAudioDeviceModule(audioDeviceModule)
@@ -2623,7 +2623,7 @@ class NativeStreamClient(
             runCatching {
                 NvstTransport(appContext, session, settings, lowLatencyGameAudio,
                     OpenNowVideoDecoderFactory(eglBase.eglBaseContext,
-                        nativeLowLatencyDecoderEnabled = SettingsStore(appContext).settings.value.nativeLowLatencyDecoder,
+                        nativeLowLatencyDecoderEnabled = (appContext as OpenNowApplication).settingsStore.settings.value.nativeLowLatencyDecoder,
                         requestedFps = { settings.fps }, hdrEnabled = { settings.hdrEnabled },
                         decoderSurface = { renderer?.decoderTarget },
                         directSdrEnabled = { renderer?.prefersDirectSdr == true },

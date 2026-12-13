@@ -148,7 +148,7 @@ internal fun catalogBackgroundPresetLabel(preset: CatalogBackgroundPreset): Stri
 @Composable
 internal fun rememberCatalogBackgroundImagePicker(
     settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
 ): () -> Unit {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -166,13 +166,13 @@ internal fun rememberCatalogBackgroundImagePicker(
             if (newUri != uri.toString()) {
                 releasePersistableImageReadPermission(context, uri.toString())
             }
-            currentOnSettingsChange(
-                currentSettings.copy(
+            currentOnSettingsChange { saved ->
+                saved.copy(
                     nerdCatalogBackground = true,
                     systemWallpaperBackground = false,
                     nerdCatalogBackgroundUri = newUri,
-                ),
-            )
+                )
+            }
             if (!previousUri.isNullOrBlank() && previousUri != newUri) {
                 releasePersistableImageReadPermission(context, previousUri)
             }
@@ -192,17 +192,17 @@ internal fun applyCatalogBackgroundPreset(
     context: Context,
     settings: AppSettings,
     preset: CatalogBackgroundPreset,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
 ) {
     val previousUri = settings.nerdCatalogBackgroundUri?.takeIf { it.isNotBlank() }
-    onSettingsChange(
-        settings.copy(
+    onSettingsChange { saved ->
+        saved.copy(
             nerdCatalogBackground = true,
             systemWallpaperBackground = false,
             catalogBackgroundPreset = preset,
             nerdCatalogBackgroundUri = null,
-        ),
-    )
+        )
+    }
     previousUri?.let { releasePersistableImageReadPermission(context, it) }
     pruneStoredCatalogBackgroundImages(context.applicationContext)
 }
@@ -211,10 +211,10 @@ internal fun applyCatalogBackgroundPreset(
 internal fun clearCatalogBackgroundImage(
     context: Context,
     settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
 ) {
     val previousUri = settings.nerdCatalogBackgroundUri?.takeIf { it.isNotBlank() }
-    onSettingsChange(settings.copy(nerdCatalogBackgroundUri = null))
+    onSettingsChange { saved -> saved.copy(nerdCatalogBackgroundUri = null) }
     previousUri?.let { releasePersistableImageReadPermission(context, it) }
     pruneStoredCatalogBackgroundImages(context.applicationContext)
 }
@@ -223,7 +223,7 @@ internal fun clearCatalogBackgroundImage(
 @Composable
 internal fun CatalogBackgroundPicker(
     settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: SettingsEditor,
     enabled: Boolean = true,
 ) {
     val context = LocalContext.current

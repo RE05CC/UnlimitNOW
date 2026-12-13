@@ -58,7 +58,7 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
     var pendingDestructive by remember { mutableStateOf<DeveloperDestructiveAction?>(null) }
 
     fun update(transform: (AppSettings) -> AppSettings, message: String) {
-        viewModel.updateSettings(transform(settings))
+        viewModel.editSettings(transform)
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
@@ -93,7 +93,7 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 label = stringResource(R.string.dev_demo_mode),
                 value = stringResource(R.string.dev_demo_mode_summary),
                 checked = settings.demoMode,
-                onCheckedChange = { viewModel.updateSettings(settings.copy(demoMode = it)) },
+                onCheckedChange = { viewModel.editSettings { saved -> saved.copy(demoMode = it) } },
             )
         }
 

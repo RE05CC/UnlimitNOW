@@ -516,13 +516,13 @@ internal fun PrintedWasteSelector(
     modifier: Modifier = Modifier,
 ) {
     PrintedWasteSelectorContent(state, game, viewModel::dismissPrintedWasteSelector,
-        viewModel::refreshPrintedWasteQueues, viewModel::launchWithPrintedWaste, viewModel::updateSettings, modifier,
+        viewModel::refreshPrintedWasteQueues, viewModel::launchWithPrintedWaste, viewModel::editSettings, modifier,
         onUnavailable = { viewModel.onPrintedWasteOptionsExpired(game) })
 }
 
 @Composable
 internal fun PrintedWasteSelectorContent(state: OpenNowUiState, game: GameInfo, onDismiss: () -> Unit,
-    onRetry: () -> Unit, onLaunch: (String?) -> Unit, onSettingsChange: (AppSettings) -> Unit,
+    onRetry: () -> Unit, onLaunch: (String?) -> Unit, onSettingsChange: SettingsEditor,
     modifier: Modifier = Modifier,
     onUnavailable: () -> Unit = {}) {
     BackHandler(onBack = onDismiss)
@@ -732,9 +732,7 @@ internal fun PrintedWasteSelectorContent(state: OpenNowUiState, game: GameInfo, 
                 Button(
                     onClick = {
                         if (dismissHigherPingWarning) {
-                            onSettingsChange(
-                                state.settings.copy(higherPingWarningDismissed = true),
-                            )
+                            onSettingsChange { saved -> saved.copy(higherPingWarningDismissed = true) }
                         }
                         dismissHigherPingWarning = false
                         pendingHigherPingLaunch = null

@@ -1597,7 +1597,7 @@ internal fun StreamStatsPosition.next(): StreamStatsPosition =
  * what stops a handful of stray taps spread over a session from eventually tripping it.
  */
 @Composable
-internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit) {
+internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: SettingsEditor) {
     val context = LocalContext.current
     var tapCount by remember { mutableStateOf(0) }
     Row(
@@ -1616,7 +1616,7 @@ internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: (AppSettin
                     ).show()
                     is DeveloperOptionsTapResult.Unlocked -> {
                         tapCount = 0
-                        onSettingsChange(settings.unlockingDeveloperOptions())
+                        onSettingsChange { saved -> saved.unlockingDeveloperOptions() }
                         Toast.makeText(context, R.string.dev_unlock_done, Toast.LENGTH_LONG).show()
                     }
                     is DeveloperOptionsTapResult.AlreadyUnlocked -> {

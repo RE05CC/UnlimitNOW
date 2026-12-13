@@ -439,7 +439,7 @@ internal fun SettingsScreen(
                 },
                 presets = state.settings.touchControlPresets,
                 gyroscopeAvailable = remember { hasMobileGyroscope(touchSettingsContext) },
-                onChange = { viewModel.updateSettings(state.settings.copy(androidTouch = it)) },
+                onChange = { viewModel.editSettings { saved -> saved.copy(androidTouch = it) } },
                 onPresetsChange = viewModel::updateTouchPresets,
                 onBack = { selectedCategory = null },
                 modifier = Modifier.fillMaxSize(),
@@ -694,7 +694,7 @@ private fun SettingsContent(
     ) { uri ->
         if (uri != null) {
             if (StreamCaptureDestination.rememberFolder(context, uri)) {
-                viewModel.updateSettings(state.settings.copy(recordingDirectoryUri = uri.toString()))
+                viewModel.editSettings { saved -> saved.copy(recordingDirectoryUri = uri.toString()) }
             } else {
                 Toast.makeText(context, R.string.stream_record_folder_permission_failed, Toast.LENGTH_LONG).show()
             }
@@ -706,11 +706,11 @@ private fun SettingsContent(
         val requestedMode = pendingMicrophoneMode
         pendingMicrophoneMode = null
         if (granted && requestedMode != null) {
-            viewModel.updateSettings(
-                settings.copy(
-                    stream = settings.stream.copy(microphoneMode = requestedMode),
-                ),
-            )
+            viewModel.editSettings { saved ->
+                saved.copy(
+                    stream = saved.stream.copy(microphoneMode = requestedMode),
+                )
+            }
         } else if (!granted) {
             Toast.makeText(
                 context,
@@ -723,7 +723,7 @@ private fun SettingsContent(
         AndroidStreamMenuShortcutDialog(
             currentShortcut = settings.streamMenuShortcut,
             onShortcutChange = { shortcut ->
-                viewModel.updateSettings(settings.copy(streamMenuShortcut = shortcut))
+                viewModel.editSettings { saved -> saved.copy(streamMenuShortcut = shortcut) }
                 showStreamMenuShortcutDialog = false
             },
             onDismiss = { showStreamMenuShortcutDialog = false },
@@ -784,7 +784,7 @@ private fun SettingsContent(
     CategorySettingsSection(selectedCategory, SettingsCategory.General, searchQuery, "App updates", "update", "updates", "disable update checking", "checking", "check", "download", "install", "apk") {
                 if (state.androidUpdate.apkUpdatesAllowed) {
                     SettingSwitch(stringResource(R.string.settings_disable_update_checking), !settings.autoCheckForUpdates) { disabled ->
-                        viewModel.updateSettings(settings.copy(autoCheckForUpdates = !disabled))
+                        viewModel.editSettings { saved -> saved.copy(autoCheckForUpdates = !disabled) }
                     }
                 }
                 AndroidUpdatePanel(state = state, viewModel = viewModel)
@@ -843,7 +843,7 @@ private fun SettingsContent(
         selectedCategory, SettingsCategory.Performance, searchQuery, stringResource(R.string.performance_history),
         "stream", "performance", "history", "reports", "fps", "latency", "packet loss", "temperature",
     ) {
-        PerformanceHistorySettings(settings, viewModel.performanceHistory, viewModel::updateSettings)
+        PerformanceHistorySettings(settings, viewModel.performanceHistory, viewModel::editSettings)
     }
     CategorySettingsSection(selectedCategory, SettingsCategory.Stream, searchQuery, stringResource(R.string.settings_section_stream_quality), "stream", "quality", "preset", "data saver", "low", "medium", "high", "custom", "resolution", "aspect ratio", "fps", "bitrate", "save", "in-game", "graphics") {
                 if (!boosteroidActive) {
@@ -856,7 +856,7 @@ private fun SettingsContent(
                         enabled = persistenceAvailable,
                         description = stringResource(R.string.settings_save_in_game_settings_desc) + " " +
                             stringResource(R.string.settings_save_in_game_settings_eligibility),
-                    ) { enabled -> viewModel.updateSettings(settings.copy(saveInGameSettings = enabled)) }
+                    ) { enabled -> viewModel.editSettings { saved -> saved.copy(saveInGameSettings = enabled) } }
                 }
                 ChoiceMenuRow(
                     label = stringResource(R.string.settings_stream_preset),
@@ -1129,7 +1129,7 @@ private fun SettingsContent(
                         checked = settings.nativeLowLatencyDecoder,
                         description = stringResource(R.string.settings_native_streamer_desc),
                     ) { enabled ->
-                        viewModel.updateSettings(settings.copy(nativeLowLatencyDecoder = enabled))
+                        viewModel.editSettings { saved -> saved.copy(nativeLowLatencyDecoder = enabled) }
                     }
                 }
             }
@@ -1252,7 +1252,7 @@ private fun SettingsContent(
                     checked = settings.lowLatencyGameAudio,
                     description = stringResource(R.string.settings_low_latency_game_audio_desc),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(lowLatencyGameAudio = enabled))
+                    viewModel.editSettings { saved -> saved.copy(lowLatencyGameAudio = enabled) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_microphone),
@@ -1260,20 +1260,20 @@ private fun SettingsContent(
                     description = stringResource(R.string.settings_microphone_desc),
                 ) { enabled ->
                     if (!enabled) {
-                        viewModel.updateSettings(
-                            settings.copy(
-                                stream = settings.stream.copy(microphoneMode = MicrophoneMode.Disabled),
-                            ),
-                        )
+                        viewModel.editSettings { saved ->
+                            saved.copy(
+                                stream = saved.stream.copy(microphoneMode = MicrophoneMode.Disabled),
+                            )
+                        }
                     } else if (
                         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                         PackageManager.PERMISSION_GRANTED
                     ) {
-                        viewModel.updateSettings(
-                            settings.copy(
-                                stream = settings.stream.copy(microphoneMode = MicrophoneMode.VoiceActivity),
-                            ),
-                        )
+                        viewModel.editSettings { saved ->
+                            saved.copy(
+                                stream = saved.stream.copy(microphoneMode = MicrophoneMode.VoiceActivity),
+                            )
+                        }
                     } else {
                         pendingMicrophoneMode = MicrophoneMode.VoiceActivity
                         microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -1287,7 +1287,7 @@ private fun SettingsContent(
                     checked = settings.androidBackAsEscape,
                     description = stringResource(R.string.settings_back_as_escape_description),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(androidBackAsEscape = enabled))
+                    viewModel.editSettings { saved -> saved.copy(androidBackAsEscape = enabled) }
                 }
                 ControlActionRow(
                     label = stringResource(R.string.stream_menu_shortcut),
@@ -1308,7 +1308,7 @@ private fun SettingsContent(
                     color = SettingsTextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                SettingSwitch(stringResource(R.string.settings_clipboard_paste), settings.clipboardPaste) { enabled -> viewModel.updateSettings(settings.copy(clipboardPaste = enabled)) }
+                SettingSwitch(stringResource(R.string.settings_clipboard_paste), settings.clipboardPaste) { enabled -> viewModel.editSettings { saved -> saved.copy(clipboardPaste = enabled) } }
             }
     CategorySettingsSection(selectedCategory, SettingsCategory.Input, searchQuery, stringResource(R.string.settings_section_physical_input), "input", "physical", "bluetooth", "controller", "gamepad", "keyboard", "dead zone", "swap", "wasd", "arrows") {
                 Text(
@@ -1322,7 +1322,7 @@ private fun SettingsContent(
                         checked = settings.controllerMouseAutoArmOnTv,
                         description = stringResource(R.string.settings_tv_controller_mouse_auto_arm_description),
                     ) { enabled ->
-                        viewModel.updateSettings(settings.copy(controllerMouseAutoArmOnTv = enabled))
+                        viewModel.editSettings { saved -> saved.copy(controllerMouseAutoArmOnTv = enabled) }
                     }
                 }
                 SettingSwitch(
@@ -1340,7 +1340,7 @@ private fun SettingsContent(
                     step = 0.01f,
                     valueFormatter = { "${(it * 100).roundToInt()}%" },
                 ) { value ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(stickDeadZone = value)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(stickDeadZone = value)) }
                 }
                 NumberSlider(
                     label = stringResource(R.string.settings_physical_trigger_dead_zone),
@@ -1350,7 +1350,7 @@ private fun SettingsContent(
                     step = 0.01f,
                     valueFormatter = { "${(it * 100).roundToInt()}%" },
                 ) { value ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(triggerDeadZone = value)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(triggerDeadZone = value)) }
                 }
                 NumberSlider(
                     label = stringResource(R.string.settings_physical_stick_sensitivity),
@@ -1360,45 +1360,45 @@ private fun SettingsContent(
                     step = 0.05f,
                     valueFormatter = { "%.2fx".format(it) },
                 ) { value ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(stickSensitivity = value)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(stickSensitivity = value)) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_physical_invert_stick_x),
                     checked = settings.physicalInput.invertStickX,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(invertStickX = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(invertStickX = enabled)) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_physical_invert_stick_y),
                     checked = settings.physicalInput.invertStickY,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(invertStickY = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(invertStickY = enabled)) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_physical_swap_ab),
                     checked = settings.physicalInput.swapAB,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(swapAB = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(swapAB = enabled)) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_physical_swap_xy),
                     checked = settings.physicalInput.swapXY,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(swapXY = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(swapXY = enabled)) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_physical_swap_movement_keys),
                     checked = settings.physicalInput.swapWASDAndArrows,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(swapWASDAndArrows = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(swapWASDAndArrows = enabled)) }
                 }
                 ExtraControllerButtonsSettings(settings.physicalInput) { physical ->
-                    viewModel.updateSettings(settings.copy(physicalInput = physical))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = physical) }
                 }
                 ControlActionRow(
                     label = stringResource(R.string.settings_physical_reset),
                     actionLabel = stringResource(R.string.action_reset),
-                    onClick = { viewModel.updateSettings(settings.copy(physicalInput = PhysicalInputSettings())) },
+                    onClick = { viewModel.editSettings { saved -> saved.copy(physicalInput = PhysicalInputSettings()) } },
                 )
             }
     CategorySettingsSection(selectedCategory, SettingsCategory.Input, searchQuery, stringResource(R.string.settings_section_pointer_input), "input", "pointer", "mouse", "lock", "grab", "capture", "fullscreen", "sensitivity", "acceleration", "scroll", "controller mouse", "mode", "native touch", "tap", "stability", "finger", "direct click") {
@@ -1407,7 +1407,7 @@ private fun SettingsContent(
                     checked = settings.externalMousePointerLock,
                     description = stringResource(R.string.settings_mouse_lock_desc),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(externalMousePointerLock = enabled))
+                    viewModel.editSettings { saved -> saved.copy(externalMousePointerLock = enabled) }
                 }
                 NumberSlider("Mouse sensitivity", settings.stream.mouseSensitivity, 0.25f, 3f, 0.05f, valueFormatter = { "%.2fx".format(it) }) {
                     viewModel.updateStreamSettings { s -> s.copy(mouseSensitivity = it) }
@@ -1416,13 +1416,13 @@ private fun SettingsContent(
                     label = stringResource(R.string.settings_physical_invert_mouse_x),
                     checked = settings.physicalInput.invertMouseX,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(invertMouseX = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(invertMouseX = enabled)) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_physical_invert_mouse_y),
                     checked = settings.physicalInput.invertMouseY,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(physicalInput = settings.physicalInput.copy(invertMouseY = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(invertMouseY = enabled)) }
                 }
                 NumberSlider("Mouse acceleration", settings.stream.mouseAcceleration.toFloat(), 1f, 150f, 1f) {
                     viewModel.updateStreamSettings { s -> s.copy(mouseAcceleration = it.roundToInt()) }
@@ -1448,7 +1448,7 @@ private fun SettingsContent(
                     checked = settings.controllerMouseEmulation,
                     description = "Toggle in Stream Controls per session. Left stick moves the cursor, right stick scrolls, A button clicks, B button right-clicks.",
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(controllerMouseEmulation = enabled))
+                    viewModel.editSettings { saved -> saved.copy(controllerMouseEmulation = enabled) }
                 }
                 if (!state.androidTvProfile) {
                     // Sends fingers to the PC as a real touchscreen, so games with a touch mode switch
@@ -1463,9 +1463,7 @@ private fun SettingsContent(
                         description = stringResource(R.string.settings_native_touch_mode_desc),
                     ) { value ->
                         val mode = NativeTouchMode.entries.firstOrNull { it.name == value } ?: NativeTouchMode.Off
-                        viewModel.updateSettings(
-                            settings.copy(androidTouch = settings.androidTouch.withNativeTouchMode(mode)),
-                        )
+                        viewModel.editSettings { saved -> saved.copy(androidTouch = saved.androidTouch.withNativeTouchMode(mode)) }
                     }
                     if (
                         effectiveNativeTouchMode == NativeTouchMode.Auto &&
@@ -1478,7 +1476,7 @@ private fun SettingsContent(
                         )
                     }
                 }
-                SettingSwitch(stringResource(R.string.stream_panel_finger_mouse), settings.androidTouch.mousePad) { enabled -> viewModel.updateSettings(settings.copy(androidTouch = settings.androidTouch.copy(mousePad = enabled))) }
+                SettingSwitch(stringResource(R.string.stream_panel_finger_mouse), settings.androidTouch.mousePad) { enabled -> viewModel.editSettings { saved -> saved.copy(androidTouch = saved.androidTouch.copy(mousePad = enabled)) } }
                 TouchMouseButtonDragSwitch(
                     settings.androidTouch.mouseButtonDragEnabled,
                     onDragEnabledChange = viewModel::setMouseButtonDragEnabled,
@@ -1489,7 +1487,7 @@ private fun SettingsContent(
                     }
                     Column(Modifier.padding(start = 24.dp)) {
                         SettingSwitch(stringResource(R.string.stream_mouse_with_touch_controller), settings.androidTouch.mouseWithTouchController) { enabled ->
-                            viewModel.updateSettings(settings.copy(androidTouch = settings.androidTouch.copy(mouseWithTouchController = enabled)))
+                            viewModel.editSettings { saved -> saved.copy(androidTouch = saved.androidTouch.copy(mouseWithTouchController = enabled)) }
                         }
                         Text(
                             text = stringResource(R.string.stream_mouse_with_touch_controller_description),
@@ -1498,7 +1496,7 @@ private fun SettingsContent(
                         )
                     }
                     Box(Modifier.padding(start = 24.dp)) {
-                        SettingSwitch(stringResource(R.string.stream_panel_direct_click), settings.androidTouch.mouseDirectClick) { enabled -> viewModel.updateSettings(settings.copy(androidTouch = settings.androidTouch.copy(mouseDirectClick = enabled))) }
+                        SettingSwitch(stringResource(R.string.stream_panel_direct_click), settings.androidTouch.mouseDirectClick) { enabled -> viewModel.editSettings { saved -> saved.copy(androidTouch = saved.androidTouch.copy(mouseDirectClick = enabled)) } }
                     }
                 }
             }
@@ -1513,14 +1511,14 @@ private fun SettingsContent(
                         label = stringResource(R.string.settings_show_controller_prompt_again),
                         actionLabel = stringResource(R.string.action_reset),
                         value = stringResource(R.string.settings_show_controller_prompt_again_desc),
-                        onClick = { viewModel.updateSettings(settings.resettingControllerPrompt()) },
+                        onClick = { viewModel.editSettings { saved -> saved.resettingControllerPrompt() } },
                     )
                 }
                 SettingSwitch(
                     label = stringResource(R.string.stream_panel_vibration),
                     checked = settings.vibrationEnabled,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(vibrationEnabled = enabled))
+                    viewModel.editSettings { saved -> saved.copy(vibrationEnabled = enabled) }
                 }
                 if (settings.vibrationEnabled) {
                     val hapticsOutputOptions = listOf(
@@ -1543,9 +1541,7 @@ private fun SettingsContent(
                         settings.hapticsOutput.name,
                         description = stringResource(R.string.settings_haptics_output_desc),
                     ) { name ->
-                        viewModel.updateSettings(
-                            settings.copy(hapticsOutput = HapticsOutputPreference.valueOf(name)),
-                        )
+                        viewModel.editSettings { saved -> saved.copy(hapticsOutput = HapticsOutputPreference.valueOf(name)) }
                     }
                 }
             }
@@ -1559,14 +1555,14 @@ private fun SettingsContent(
                     label = stringResource(R.string.settings_dynamic_color),
                     checked = settings.dynamicColor,
                     enabled = true,
-                ) { viewModel.updateSettings(settings.copy(dynamicColor = it)) }
+                ) { viewModel.editSettings { saved -> saved.copy(dynamicColor = it) } }
                 SettingSwitch(
                     label = stringResource(R.string.settings_custom_navigation_background),
                     checked = settings.navigationRailBackgroundOpacity != null,
                     enabled = true,
                     description = stringResource(R.string.settings_custom_navigation_background_desc),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(navigationRailBackgroundOpacity = if (enabled) 0.75f else null))
+                    viewModel.editSettings { saved -> saved.copy(navigationRailBackgroundOpacity = if (enabled) 0.75f else null) }
                 }
                 settings.navigationRailBackgroundOpacity?.let { opacity ->
                     NumberSlider(
@@ -1576,7 +1572,7 @@ private fun SettingsContent(
                         max = 1f,
                         step = 0.01f,
                         enabled = true,
-                    ) { value -> viewModel.updateSettings(settings.copy(navigationRailBackgroundOpacity = value)) }
+                    ) { value -> viewModel.editSettings { saved -> saved.copy(navigationRailBackgroundOpacity = value) } }
                 }
                 ChoiceRow(
                     label = stringResource(R.string.settings_accent),
@@ -1587,7 +1583,7 @@ private fun SettingsContent(
                     activeOutlineSecondaryColor = LocalActiveSelectionSecondaryColor.current.takeIf { LocalActiveSelectionEnabled.current },
                 ) { label ->
                     accentOptions.firstOrNull { it.second == label }?.first?.let { accent ->
-                        viewModel.updateSettings(settings.copy(uiAccent = accent))
+                        viewModel.editSettings { saved -> saved.copy(uiAccent = accent) }
                     }
                 }
                 SettingSwitch(
@@ -1595,22 +1591,22 @@ private fun SettingsContent(
                     checked = settings.liveSelectedOutlines,
                     description = stringResource(R.string.settings_static_outlines_desc),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(liveSelectedOutlines = enabled))
+                    viewModel.editSettings { saved -> saved.copy(liveSelectedOutlines = enabled) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_absolute_cinema_effects),
                     checked = settings.absoluteCinemaEffects,
                     description = stringResource(R.string.settings_absolute_cinema_effects_desc),
                 ) { enabled ->
-                    viewModel.updateSettings(
-                        settings.copy(
+                    viewModel.editSettings { saved ->
+                        saved.copy(
                             absoluteCinemaEffects = enabled,
-                            absoluteCinemaEverywhere = settings.absoluteCinemaEverywhere && enabled,
-                        ),
-                    )
+                            absoluteCinemaEverywhere = saved.absoluteCinemaEverywhere && enabled,
+                        )
+                    }
                 }
                 SelectionEffectColorSetting(settings, enabled = true) { colors ->
-                    viewModel.updateSettings(settings.copy(selectionEffectColors = colors))
+                    viewModel.editSettings { saved -> saved.copy(selectionEffectColors = colors) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_im_crazy),
@@ -1619,14 +1615,14 @@ private fun SettingsContent(
                     description = stringResource(R.string.settings_im_crazy_desc),
                     indentLevel = 1,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(absoluteCinemaEverywhere = enabled))
+                    viewModel.editSettings { saved -> saved.copy(absoluteCinemaEverywhere = enabled) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.screensaver_name),
                     checked = settings.uselessMascotEnabled,
                     description = stringResource(R.string.screensaver_description),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(uselessMascotEnabled = enabled))
+                    viewModel.editSettings { saved -> saved.copy(uselessMascotEnabled = enabled) }
                 }
                 if (settings.uselessMascotEnabled) {
                     NumberSlider(
@@ -1637,14 +1633,14 @@ private fun SettingsContent(
                         step = 5f,
                         unit = "s",
                     ) { seconds ->
-                        viewModel.updateSettings(settings.copy(uselessMascotDelaySeconds = seconds.toInt()))
+                        viewModel.editSettings { saved -> saved.copy(uselessMascotDelaySeconds = seconds.toInt()) }
                     }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_expressive_ui),
                     checked = settings.expressiveUi,
                 ) {
-                    viewModel.updateSettings(settings.copy(expressiveUi = it))
+                    viewModel.editSettings { saved -> saved.copy(expressiveUi = it) }
                 }
                 if (BuildConfig.LOCAL_APP_LAUNCHER_SUPPORTED) {
                     SettingSwitch(
@@ -1652,14 +1648,14 @@ private fun SettingsContent(
                         checked = settings.localAppsEnabled,
                         description = stringResource(R.string.settings_local_apps_desc),
                     ) { enabled ->
-                        viewModel.updateSettings(settings.copy(localAppsEnabled = enabled))
+                        viewModel.editSettings { saved -> saved.copy(localAppsEnabled = enabled) }
                     }
                     if (settings.localAppsEnabled) {
                         DefaultLauncherSetting()
                     }
                 }
                 NumberSlider(stringResource(R.string.settings_tv_safe_area), settings.tvSafeAreaPaddingDp, 0f, 72f, 2f, unit = "dp") { value ->
-                    viewModel.updateSettings(settings.copy(tvSafeAreaPaddingDp = value))
+                    viewModel.editSettings { saved -> saved.copy(tvSafeAreaPaddingDp = value) }
                 }
                 CatalogBackgroundSettings(
                     settings = settings,
@@ -1673,12 +1669,12 @@ private fun SettingsContent(
                     checked = settings.landscapeNewGamesHero,
                     description = stringResource(R.string.settings_landscape_new_games_desc),
                 ) { enabled ->
-                    viewModel.updateSettings(
-                        settings.copy(
+                    viewModel.editSettings { saved ->
+                        saved.copy(
                             landscapeNewGamesHero = enabled,
-                            landscapeNewGamesHeroCollapsed = if (enabled) false else settings.landscapeNewGamesHeroCollapsed,
-                        ),
-                    )
+                            landscapeNewGamesHeroCollapsed = if (enabled) false else saved.landscapeNewGamesHeroCollapsed,
+                        )
+                    }
                 }
                 val launchPageOptions = AppLaunchPage.entries.map { page -> page to appLaunchPageLabel(page) }
                 ChoiceRow(
@@ -1688,23 +1684,23 @@ private fun SettingsContent(
                         ?: launchPageOptions.first().second,
                 ) { label ->
                     launchPageOptions.firstOrNull { it.second == label }?.first?.let { page ->
-                        viewModel.updateSettings(settings.copy(launchPage = page))
+                        viewModel.editSettings { saved -> saved.copy(launchPage = page) }
                     }
                 }
-                SettingSwitch(stringResource(R.string.settings_compact_cards), settings.compactGameCards) { viewModel.updateSettings(settings.copy(compactGameCards = it)) }
-                SettingSwitch(stringResource(R.string.settings_show_card_titles), settings.showCardTitles) { viewModel.updateSettings(settings.copy(showCardTitles = it)) }
+                SettingSwitch(stringResource(R.string.settings_compact_cards), settings.compactGameCards) { viewModel.editSettings { saved -> saved.copy(compactGameCards = it) } }
+                SettingSwitch(stringResource(R.string.settings_show_card_titles), settings.showCardTitles) { viewModel.editSettings { saved -> saved.copy(showCardTitles = it) } }
                 SettingSwitch(
                     label = stringResource(R.string.settings_show_favorite_icon),
                     checked = settings.showFavoriteIconOnGameCards,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(showFavoriteIconOnGameCards = enabled))
+                    viewModel.editSettings { saved -> saved.copy(showFavoriteIconOnGameCards = enabled) }
                 }
                 SettingSwitch(
                     label = stringResource(R.string.settings_show_premium_marker),
                     checked = settings.showPremiumMarker,
                     description = stringResource(R.string.settings_show_premium_marker_desc),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(showPremiumMarker = enabled))
+                    viewModel.editSettings { saved -> saved.copy(showPremiumMarker = enabled) }
                 }
                 NumberSlider(
                     label = stringResource(R.string.settings_card_size),
@@ -1714,43 +1710,43 @@ private fun SettingsContent(
                     step = 0.05f,
                     description = stringResource(R.string.settings_card_size_desc),
                 ) { value ->
-                    viewModel.updateSettings(settings.copy(posterSizeScale = value))
+                    viewModel.editSettings { saved -> saved.copy(posterSizeScale = value) }
                 }
-                SettingSwitch(stringResource(R.string.settings_hide_server_selector), settings.hideServerSelector) { viewModel.updateSettings(settings.copy(hideServerSelector = it)) }
+                SettingSwitch(stringResource(R.string.settings_hide_server_selector), settings.hideServerSelector) { viewModel.editSettings { saved -> saved.copy(hideServerSelector = it) } }
             }
     CategorySettingsSection(selectedCategory, SettingsCategory.Interface, searchQuery, stringResource(R.string.settings_section_status_bar), "interface", "stats", "status bar", "position", "fps", "ping", "bitrate", "keyboard", "button", "background", "opacity", "transparent") {
-                SettingSwitch(stringResource(R.string.settings_show_stats), settings.showStatsOnLaunch) { viewModel.updateSettings(settings.copy(showStatsOnLaunch = it)) }
+                SettingSwitch(stringResource(R.string.settings_show_stats), settings.showStatsOnLaunch) { viewModel.editSettings { saved -> saved.copy(showStatsOnLaunch = it) } }
                 SettingSwitch(
                     label = stringResource(R.string.settings_stream_keyboard_button),
                     checked = !settings.hideStreamButtons,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(hideStreamButtons = !enabled))
+                    viewModel.editSettings { saved -> saved.copy(hideStreamButtons = !enabled) }
                 }
                 SettingSwitch(
                     label = stringResource(StreamStatusItem.TouchControls.labelRes),
                     checked = StreamStatusItem.TouchControls.enabledIn(settings),
                 ) { enabled ->
-                    viewModel.updateSettings(StreamStatusItem.TouchControls.setEnabled(settings, enabled))
+                    viewModel.editSettings { saved -> StreamStatusItem.TouchControls.setEnabled(saved, enabled) }
                 }
                 ChoiceRow("Status bar appearance", StreamStatsStyle.entries.map { it.label }, settings.streamStatsStyle.label) { label ->
                     StreamStatsStyle.entries.firstOrNull { it.label == label }?.let { style ->
-                        viewModel.updateSettings(settings.copy(streamStatsStyle = style))
+                        viewModel.editSettings { saved -> saved.copy(streamStatsStyle = style) }
                     }
                 }
                 SettingSwitch(stringResource(R.string.stream_statusbar_background), settings.streamStatsBackgroundEnabled) { enabled ->
-                    viewModel.updateSettings(settings.copy(streamStatsBackgroundEnabled = enabled))
+                    viewModel.editSettings { saved -> saved.copy(streamStatsBackgroundEnabled = enabled) }
                 }
                 if (settings.streamStatsBackgroundEnabled) {
                     NumberSlider(
                         stringResource(R.string.stream_statusbar_background_opacity),
                         settings.streamStatsBackgroundOpacity,
                         0f, 1f, 0.01f,
-                    ) { opacity -> viewModel.updateSettings(settings.copy(streamStatsBackgroundOpacity = opacity)) }
+                    ) { opacity -> viewModel.editSettings { saved -> saved.copy(streamStatsBackgroundOpacity = opacity) } }
                 }
                 ChoiceRow(stringResource(R.string.settings_stats_position), StreamStatsPosition.entries.map { it.label },
                     if (settings.streamStatsCustomX != null) stringResource(R.string.stream_statusbar_custom_position) else settings.streamStatsPosition.label) { label ->
                     StreamStatsPosition.entries.firstOrNull { it.label == label }?.let { position ->
-                        viewModel.updateSettings(settings.copy(streamStatsPosition = position, streamStatsCustomX = null, streamStatsCustomY = null))
+                        viewModel.editSettings { saved -> saved.copy(streamStatsPosition = position, streamStatsCustomX = null, streamStatsCustomY = null) }
                     }
                 }
             }
@@ -1759,11 +1755,11 @@ private fun SettingsContent(
                     label = stringResource(R.string.settings_button_press_tones),
                     checked = settings.controllerUiSounds,
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(controllerUiSounds = enabled))
+                    viewModel.editSettings { saved -> saved.copy(controllerUiSounds = enabled) }
                 }
-                SettingSwitch(stringResource(R.string.settings_session_counter), settings.sessionCounterEnabled) { viewModel.updateSettings(settings.copy(sessionCounterEnabled = it)) }
+                SettingSwitch(stringResource(R.string.settings_session_counter), settings.sessionCounterEnabled) { viewModel.editSettings { saved -> saved.copy(sessionCounterEnabled = it) } }
                 SettingSwitch(stringResource(R.string.settings_stream_intro_music), settings.streamIntroMusic) { enabled ->
-                    viewModel.updateSettings(settings.copy(streamIntroMusic = enabled))
+                    viewModel.editSettings { saved -> saved.copy(streamIntroMusic = enabled) }
                 }
                 if (settings.streamIntroMusic) {
                     val introStartOptions = IntroMusicStartMode.entries.map { mode ->
@@ -1776,12 +1772,12 @@ private fun SettingsContent(
                             ?: introStartOptions.first().second,
                     ) { label ->
                         introStartOptions.firstOrNull { it.second == label }?.first?.let { mode ->
-                            viewModel.updateSettings(settings.copy(streamIntroStartMode = mode))
+                            viewModel.editSettings { saved -> saved.copy(streamIntroStartMode = mode) }
                         }
                     }
                 }
                 SettingSwitch(stringResource(R.string.settings_queue_ready_music), settings.queueReadyMusic) { enabled ->
-                    viewModel.updateSettings(settings.copy(queueReadyMusic = enabled))
+                    viewModel.editSettings { saved -> saved.copy(queueReadyMusic = enabled) }
                 }
             }
     CategorySettingsSection(selectedCategory, SettingsCategory.General, searchQuery, stringResource(R.string.settings_section_setup), "setup", "intro", "onboarding", "welcome", "first run", "walkthrough", "tour", "getting started") {
@@ -1789,7 +1785,7 @@ private fun SettingsContent(
                     label = stringResource(R.string.settings_run_setup_again),
                     actionLabel = stringResource(R.string.action_open),
                     value = stringResource(R.string.settings_run_setup_again_desc),
-                    onClick = { viewModel.updateSettings(settings.restartingSetupFlow()) },
+                    onClick = { viewModel.editSettings { saved -> saved.restartingSetupFlow() } },
                 )
             }
     CategorySettingsSection(selectedCategory, SettingsCategory.General, searchQuery, "App Data", "app data", "data", "cache", "clear", "reset", "settings", "backup", "restore", "controller layout", "tutorial", "guide", "wipe", "relaunch", "fresh install") {
@@ -1844,7 +1840,7 @@ private fun SettingsContent(
                     checked = settings.androidTouch.experimentalSlideDirectClick,
                     description = stringResource(R.string.stream_slide_direct_click_description),
                 ) { enabled ->
-                    viewModel.updateSettings(settings.copy(androidTouch = settings.androidTouch.copy(experimentalSlideDirectClick = enabled)))
+                    viewModel.editSettings { saved -> saved.copy(androidTouch = saved.androidTouch.copy(experimentalSlideDirectClick = enabled)) }
                 }
                 SettingSwitch(
                     label = "NVST Transport",
@@ -1903,7 +1899,7 @@ private fun SettingsContent(
                     DebugLogsPanel(state = state, viewModel = viewModel)
                 }
     CategorySettingsSection(selectedCategory, SettingsCategory.About, searchQuery, stringResource(R.string.settings_category_about), "about", "version", "build", "app", "github", "developer", "kiefer", "zortos", "opennow", "repository") {
-                AppVersionPanel(settings = settings, onSettingsChange = viewModel::updateSettings)
+                AppVersionPanel(settings = settings, onSettingsChange = viewModel::editSettings)
                 OpenNowGitHubPanel()
                 DeveloperPanel()
             }
@@ -2011,7 +2007,7 @@ private fun AdvancedOptionsSettings(settings: AppSettings, viewModel: OpenNowVie
         checked = settings.nerdMode,
         description = stringResource(R.string.settings_nerd_mode_desc),
     ) {
-        viewModel.updateSettings(settings.copy(nerdMode = it))
+        viewModel.editSettings { saved -> saved.copy(nerdMode = it) }
     }
 }
 
@@ -2030,12 +2026,12 @@ private fun CatalogBackgroundSettings(settings: AppSettings, viewModel: OpenNowV
         selected = choices.first { it.first == appBackgroundChoiceFor(settings) }.second,
     ) { selectedLabel ->
         choices.firstOrNull { it.second == selectedLabel }?.first?.let { choice ->
-            viewModel.updateSettings(settings.withAppBackgroundChoice(choice))
+            viewModel.editSettings { saved -> saved.withAppBackgroundChoice(choice) }
         }
     }
     // Keep the choices discoverable while the backdrop is off. Choosing an image or preset turns
     // the backdrop on, so users do not have to know that the switch used to gate these controls.
-    CatalogBackgroundPicker(settings = settings, onSettingsChange = viewModel::updateSettings, enabled = enabled)
+    CatalogBackgroundPicker(settings = settings, onSettingsChange = viewModel::editSettings, enabled = enabled)
 }
 
 /** Est. bandwidth a stream at [mbps] pulls per hour, shared by Settings and the in-stream panel. */

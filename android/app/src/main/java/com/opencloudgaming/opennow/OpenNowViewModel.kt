@@ -503,7 +503,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
     private val openNowApplication = application as OpenNowApplication
     internal val performanceHistory get() = openNowApplication.performanceHistory
     private val http: OkHttpClient = openNowApplication.httpClient
-    private val settingsStore = SettingsStore(application)
+    private val settingsStore = openNowApplication.settingsStore
     private val spaceUiEnablement = SpaceUiEnablement(
         hasConfirmed = settingsStore::hasConfirmedSpaceUiEnable,
         rememberConfirmation = settingsStore::confirmSpaceUiEnable,
@@ -991,7 +991,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             ) {
                 settingsStore.update { settings ->
                     if (settings.streamPreset == StreamPreset.Recommended) {
-                        settings.copy(stream = recommendedStream)
+                        settings.copy(stream = recommendation.stream.withUserStreamOptionsFrom(settings.stream))
                     } else {
                         settings
                     }
@@ -2429,6 +2429,11 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
 
     internal fun cancelSpaceUiEnable() = spaceUiEnablement.cancel()
 
+    internal fun editSettings(transform: (AppSettings) -> AppSettings) {
+        if (boosteroid?.active == true) return updateSettings(transform(screenState.value.settings))
+        settingsStore.update(transform)
+    }
+
     fun updateSettings(next: AppSettings) {
         val current = settingsStore.settings.value
         val allowed = next.copy(gameTouchLayouts = current.gameTouchLayouts)
@@ -2879,12 +2884,12 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateStreamSettings(transform: (StreamSettings) -> StreamSettings) {
         if (boosteroid?.active == true) return boosteroid.updateStreamSettings(transform(screenState.value.settings.stream))
-        val snapshot = state.value
+        // Membership is checked on launch. A pending subscription refresh must not turn
+        // an unrelated preference edit into a permanent downgrade of the saved FPS.
         settingsStore.update {
             it.copy(
                 stream = transform(it.stream)
                     .withAndroidSettingsAvailability()
-                    .withFpsAllowed(snapshot.subscriptionInfo, snapshot.authSession?.user?.membershipTier)
                     .withAndroidHdrCompatibility(androidTvProfile),
                 streamPreset = StreamPreset.Custom,
             )

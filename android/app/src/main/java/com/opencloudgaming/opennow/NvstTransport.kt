@@ -120,7 +120,7 @@ internal fun nvstSessionContext(session: SessionInfo, settings: StreamSettings):
 }.toString()
 
 internal fun loadSettingsWithNvstDefault(raw: String?, persistMigration: (AppSettings) -> Unit = {}): AppSettings {
-    val loaded = raw?.let { runCatching { OpenNowJson.decodeFromString<AppSettings>(it) }.getOrNull() } ?: AppSettings()
+    val loaded = raw?.let(::decodeStoredSettings) ?: return AppSettings().withCurrentNvstOptInDefault()
     val migrated = loaded.withCurrentNvstOptInDefault()
     if (migrated != loaded) persistMigration(migrated)
     return migrated
