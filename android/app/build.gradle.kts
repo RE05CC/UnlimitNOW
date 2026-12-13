@@ -215,9 +215,9 @@ kotlin {
         // K2's FIR data-flow analysis is pathological on the streaming state machine. Kotlin's
         // supported 1.9 language mode keeps the stable frontend until that class is fully decomposed.
         languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_1_9)
-        // This app is one large Kotlin module. Parallelize JVM code generation so cold builds
-        // do not leave the machine idling on a single backend thread.
-        freeCompilerArgs.add("-Xbackend-threads=0")
+        // Parallel IR code generation in the pinned compiler can race in
+        // JvmIrCodegenFactory.invokeCodegen when many Compose callers change together.
+        // Use the compiler's single-backend default. Gradle can still parallelize tasks.
     }
 }
 
