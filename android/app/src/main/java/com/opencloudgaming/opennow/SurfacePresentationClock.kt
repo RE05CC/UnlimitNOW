@@ -13,31 +13,37 @@ internal class SurfacePresentationClock(
     private val frameNs = 1_000_000_000L / fps.coerceAtLeast(1)
     private var mediaAnchorNs = 0L
     private var localAnchorNs = 0L
-    private var lastMediaNs: Long? = null
+    private var lastMediaNs = 0L
+    private var lastTargetNs = 0L
+    private var anchored = false
 
     fun next(mediaNs: Long, nowNs: Long): Long {
         if (mode == SurfacePresentationMode.Immediate) return nowNs
-        val previous = lastMediaNs
         val target = localAnchorNs + (mediaNs - mediaAnchorNs)
-        // One frame of headroom absorbs callback jitter. A pause or a backward timestamp
-        // starts a fresh timeline rather than building a queue.
-        val reset = previous == null || mediaNs <= previous || target < nowNs
+        val lead = target - nowNs
+        val next = when {
+            !anchored -> anchor(mediaNs, nowNs + frameNs)
+            mediaNs <= lastMediaNs || lead <= -frameNs -> {
+                // A timestamp reset can follow a burst already scheduled two frames
+                // ahead. Do not submit a newer buffer before that burst.
+                anchor(mediaNs, maxOf(lastTargetNs, nowNs + frameNs))
+            }
+            lead > 2 * frameNs -> anchor(mediaNs, nowNs + 2 * frameNs)
+            // If just late, submit immediately without shifting every future frame
+            // another interval into the future. Keep the original media timeline.
+            else -> maxOf(target, nowNs)
+        }
+        anchored = true
         lastMediaNs = mediaNs
-        if (reset) {
-            mediaAnchorNs = mediaNs
-            localAnchorNs = nowNs + frameNs
-            return localAnchorNs
-        }
-        if (target - nowNs > 2 * frameNs) {
-            // A catch-up burst must not move presentation backwards from two frames ahead
-            // to one frame ahead. Clamp the newest frame to the same bounded horizon,
-            // allowing the Surface to replace stale scheduled output without sawtooth pacing.
-            mediaAnchorNs = mediaNs
-            localAnchorNs = nowNs + 2 * frameNs
-            return localAnchorNs
-        }
-        return target
+        lastTargetNs = next
+        return next
     }
 
-    fun reset() { lastMediaNs = null }
+    private fun anchor(mediaNs: Long, targetNs: Long): Long {
+        mediaAnchorNs = mediaNs
+        localAnchorNs = targetNs
+        return targetNs
+    }
+
+    fun reset() { anchored = false }
 }

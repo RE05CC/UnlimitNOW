@@ -84,6 +84,31 @@ class StreamRuntimeDiagnosticsSamplerTest {
     }
 
     @Test
+    fun overlayReusesFreshSamplesWithoutChangingReportDataOrLeakingAcrossSessions() = runBlocking {
+        var now = 0L
+        val sampler = StreamRuntimeDiagnosticsSampler(
+            scope = this,
+            elapsedRealtimeMs = { now },
+            readSnapshot = { includeDevice ->
+                if (includeDevice) AndroidRuntimeDiagnosticsSnapshot(batteryPercent = 81, batteryCharging = true)
+                else AndroidRuntimeDiagnosticsSnapshot(networkKind = AndroidNetworkKind.Wifi)
+            },
+        )
+        assertNull(sampler.recentStatus())
+        sampler.sampleIfDue { _, _ -> }!!.join()
+        now = 5_000
+        sampler.sampleIfDue { sample, _ -> assertNull(sample.batteryPercent) }!!.join()
+        assertEquals(81, sampler.recentStatus()?.batteryPercent)
+        assertTrue(sampler.recentStatus()!!.batteryCharging)
+        assertEquals(AndroidNetworkKind.Wifi, sampler.recentStatus()?.networkKind)
+        now = 15_001
+        assertNull(sampler.recentStatus())
+        sampler.sampleIfDue { _, _ -> }!!.join()
+        sampler.reset()
+        assertNull(sampler.recentStatus())
+    }
+
+    @Test
     fun failedOptionalServiceIsRetriedWithoutFailingTheOwner() = runBlocking {
         var now = 0L
         var attempts = 0

@@ -76,6 +76,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
@@ -88,6 +89,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -100,6 +102,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -290,11 +293,13 @@ internal fun StreamStatsPill(
     onTouchControlsToggle: (() -> Unit)? = null,
     touchControlsToggleEnabled: Boolean = true,
     keyboardButtonInteractive: Boolean = true,
+    targetFps: Int = streamSettings.fps,
+    recentStatus: () -> AndroidRuntimeDiagnosticsSnapshot? = { null },
 ) {
     if (metrics.enabledCount() == 0 && !keyboardButtonEnabled && onTouchControlsToggle == null) return
     val compact = style != StreamStatsStyle.Detailed
     val small = style == StreamStatsStyle.Small
-    val deviceStatus = rememberCompactStreamDeviceStatus(includeWifiName = metrics.wifiSsid)
+    val deviceStatus = rememberCompactStreamDeviceStatus(metrics, recentStatus)
     val touchControlsButton: @Composable () -> Unit = {
         if (onTouchControlsToggle != null) {
             StreamStatusButton(
@@ -338,34 +343,73 @@ internal fun StreamStatsPill(
                     touchControlsButton()
                     StreamStatsMetricItems(
                         streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent,
-                        sessionStartedAtMs, sessionNowMs, serverLocation, small = small,
+                        sessionStartedAtMs, sessionNowMs, serverLocation, targetFps, small = small,
                     )
                     keyboardButton()
                 }
             } else {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = OpenNowSpacing.md, vertical = OpenNowSpacing.sm),
-                    maxItemsInEachRow = 2,
-                    horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = OpenNowSpacing.md, vertical = OpenNowSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm),
                 ) {
-                    StreamStatsMetricItems(
-                        streamStats,
-                        streamSettings,
-                        metrics,
-                        deviceStatus,
-                        sessionStartBatteryPercent,
-                        sessionStartedAtMs,
-                        sessionNowMs,
-                        serverLocation,
-                        // Two aligned columns instead of a ragged pair of runs.
-                        itemModifier = Modifier.weight(1f),
-                    )
-                    touchControlsButton()
-                    keyboardButton()
+                    if (metrics.fps) StreamFrameRateGauge(streamStats, targetFps)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        maxItemsInEachRow = 2,
+                        horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StreamStatsMetricItems(
+                            streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent,
+                            sessionStartedAtMs, sessionNowMs, serverLocation, targetFps,
+                            detailed = true, itemModifier = Modifier.weight(1f),
+                        )
+                        touchControlsButton()
+                        keyboardButton()
+                    }
+                    if (metrics.latency && streamStats.interFrameMs != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.performance_frame_interval),
+                                Modifier.weight(1f).padding(end = OpenNowSpacing.sm),
+                                color = TextPrimary.copy(alpha = .85f),
+                            )
+                            StreamStatsText("%.1f".format(Locale.US, streamStats.interFrameMs))
+                            streamStats.interFrameDeviationMs?.let { deviation ->
+                                val sigma = "%.1f".format(Locale.US, deviation)
+                                StreamStatsText(
+                                    " ± $sigma",
+                                    contentDescription = stringResource(R.string.performance_frame_deviation, sigma),
+                                )
+                            }
+                        }
+                    }
                 }
+            }
+        }
+    }
+}
+
+// A stable scale makes a dip visible without continuously animating over gameplay.
+// Keep the measured number even during catch-up above the target.
+@Composable
+private fun StreamFrameRateGauge(stats: StreamRuntimeStats, targetFps: Int) {
+    val fps = stats.decodedFps ?: stats.fps
+    val quality = fps?.let { StreamQuality.frameRate(it.toDouble(), targetFps) }
+    val title = stringResource(if (stats.decodedFps != null) R.string.performance_decoded_fps else R.string.performance_fps)
+    val reading = "${fps ?: NO_STAT_VALUE} / $targetFps"
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f).padding(end = OpenNowSpacing.sm), color = TextPrimary.copy(alpha = .85f))
+            ProvideTextStyle(MaterialTheme.typography.titleSmall) {
+                StreamStatsText(reading, quality = quality, contentDescription = reading)
+            }
+        }
+        val shape = RoundedCornerShape(2.dp)
+        Box(Modifier.fillMaxWidth().height(3.dp).background(TextPrimary.copy(alpha = .16f), shape)) {
+            if (fps != null) {
+                val fraction = (fps.toFloat() / targetFps.coerceAtLeast(1)).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(quality?.tint() ?: Green, shape))
             }
         }
     }
@@ -432,13 +476,13 @@ private fun StreamStatsMetricItems(
     sessionStartedAtMs: Long,
     sessionNowMs: Long,
     serverLocation: String?,
+    targetFps: Int,
+    detailed: Boolean = false,
     /** Applied to every item; the expanded layout passes a weight so its two columns line up. */
     itemModifier: Modifier = Modifier,
     small: Boolean = false,
 ) {
-    // The requested target is used for quality thresholds. An absent measurement stays absent.
-    val targetFps = streamSettings.fps
-    if (metrics.fps) {
+    if (metrics.fps && !detailed) {
         val fps = streamStats.fps
         StreamStatsText(
             value = "FPS ${fps ?: NO_STAT_VALUE}",
@@ -461,7 +505,7 @@ private fun StreamStatsMetricItems(
             StreamStatsText(
                 value = stringResource(R.string.stream_stats_decode, "%.1f".format(Locale.US, decode)),
                 modifier = itemModifier,
-                quality = StreamQuality.decode(decode, targetFps, streamStats.fps?.toDouble()),
+                quality = StreamQuality.decode(decode, targetFps, (streamStats.decodedFps ?: streamStats.fps)?.toDouble()),
                 contentDescription = stringResource(R.string.stream_stats_cd_decode, "%.1f".format(Locale.US, decode)),
             )
         }
@@ -598,7 +642,7 @@ internal fun StreamQualityLevel.labelRes(): Int = when (this) {
     StreamQualityLevel.Poor -> R.string.stream_quality_poor
 }
 
-private data class CompactStreamDeviceStatus(
+internal data class CompactStreamDeviceStatus(
     val batteryPercent: Int? = null,
     val batteryCharging: Boolean = false,
     val networkKind: AndroidNetworkKind = AndroidNetworkKind.Unknown,
@@ -614,36 +658,76 @@ internal fun rememberSessionStartBatteryPercent(sessionId: String?): Int? {
     var startPercent by rememberSaveable(sessionId) { mutableStateOf<Int?>(null) }
     LaunchedEffect(appContext, sessionId) {
         if (sessionId != null && startPercent == null) {
-            startPercent = withContext(Dispatchers.IO) { AndroidRuntimeDiagnostics.batteryPercent(appContext) }
+            startPercent = withContext(Dispatchers.IO) {
+                runCatching { AndroidRuntimeDiagnostics.batteryPercent(appContext) }.getOrNull()
+            }
         }
     }
     return startPercent
 }
 
 @Composable
-private fun rememberCompactStreamDeviceStatus(includeWifiName: Boolean): CompactStreamDeviceStatus {
-    val context = LocalContext.current
-    val appContext = remember(context) { context.applicationContext }
-    var status by remember(appContext, includeWifiName) { mutableStateOf(CompactStreamDeviceStatus()) }
-    LaunchedEffect(appContext, includeWifiName) {
+private fun rememberCompactStreamDeviceStatus(
+    metrics: StreamStatsMetrics,
+    recentStatus: () -> AndroidRuntimeDiagnosticsSnapshot?,
+): CompactStreamDeviceStatus {
+    val battery = metrics.battery || metrics.sessionBattery
+    val network = metrics.connection || metrics.wifiSsid
+    if (!battery && !network) return EmptyDeviceStatus
+    val appContext = LocalContext.current.applicationContext
+    val latestStatus by rememberUpdatedState(recentStatus)
+    var status by remember(appContext, battery, network, metrics.wifiSsid) { mutableStateOf(EmptyDeviceStatus) }
+    LaunchedEffect(appContext, battery, network, metrics.wifiSsid) {
         while (true) {
-            status = withContext(Dispatchers.IO) { readCompactStreamDeviceStatus(appContext, includeWifiName) }
+            val sample = latestStatus()
+            val needsService = (battery && sample?.batteryPercent == null) ||
+                (network && sample == null) || (metrics.wifiSsid && sample?.networkKind == AndroidNetworkKind.Wifi)
+            fun readStatus() = readStreamStatus(
+                metrics, sample,
+                readBattery = { AndroidRuntimeDiagnostics.batterySnapshot(appContext) },
+                readNetwork = { AndroidRuntimeDiagnostics.networkSnapshot(appContext) },
+                readWifiName = { readStreamWifiName(appContext) },
+            )
+            status = if (needsService) withContext(Dispatchers.IO) { readStatus() } else readStatus()
             delay(COMPACT_STREAM_DEVICE_STATUS_REFRESH_MS)
         }
     }
     return status
 }
 
-private fun readCompactStreamDeviceStatus(context: Context, includeWifiName: Boolean): CompactStreamDeviceStatus {
-    val diagnostics = AndroidRuntimeDiagnostics.snapshot(context)
+private val EmptyDeviceStatus = CompactStreamDeviceStatus()
+
+// SSID stays in the overlay and never enters diagnostics or persisted reports.
+internal fun readStreamStatus(
+    metrics: StreamStatsMetrics,
+    sample: AndroidRuntimeDiagnosticsSnapshot?,
+    readBattery: () -> AndroidRuntimeDiagnosticsSnapshot,
+    readNetwork: () -> AndroidRuntimeDiagnosticsSnapshot,
+    readWifiName: () -> String?,
+): CompactStreamDeviceStatus {
+    val battery = if (metrics.battery || metrics.sessionBattery) {
+        sample?.takeIf { it.batteryPercent != null } ?: runCatching(readBattery).getOrNull()
+    } else null
+    val network = if (metrics.connection || metrics.wifiSsid) {
+        sample ?: runCatching(readNetwork).getOrNull()
+    } else null
     return CompactStreamDeviceStatus(
-        batteryPercent = diagnostics.batteryPercent,
-        batteryCharging = diagnostics.batteryCharging,
-        networkKind = diagnostics.networkKind,
-        networkBars = diagnostics.networkSignalBars,
-        cellularGeneration = diagnostics.cellularGeneration,
-        wifiName = if (includeWifiName && diagnostics.networkKind == AndroidNetworkKind.Wifi) readStreamWifiName(context) else null,
+        batteryPercent = battery?.batteryPercent,
+        batteryCharging = battery?.batteryCharging == true,
+        networkKind = network?.networkKind ?: AndroidNetworkKind.Unknown,
+        networkBars = network?.networkSignalBars,
+        cellularGeneration = network?.cellularGeneration,
+        wifiName = if (metrics.wifiSsid && network?.networkKind == AndroidNetworkKind.Wifi) {
+            runCatching(readWifiName).getOrNull()
+        } else null,
     )
+}
+
+// Reserve room for 100% and LTE+ at the user's text scale. Otherwise an
+// asynchronous reading can shift a centered pill between drag and restore.
+@Composable
+private fun statusReadingWidth() = with(LocalDensity.current) {
+    (LocalTextStyle.current.fontSize * 2.8f).toDp()
 }
 
 @Composable
@@ -691,8 +775,10 @@ private fun StreamBatteryIndicator(status: CompactStreamDeviceStatus, modifier: 
         }
         Text(
             status.batteryPercent?.let { "$it%" } ?: "--%",
+            modifier = Modifier.widthIn(min = statusReadingWidth()),
             color = batteryTint,
-            style = LocalTextStyle.current,
+            textAlign = TextAlign.End,
+            style = LocalTextStyle.current.numeric(),
             maxLines = 1,
         )
     }
@@ -736,6 +822,8 @@ private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier: 
         if (label != null) {
             Text(
                 label,
+                modifier = Modifier.widthIn(min = statusReadingWidth()),
+                textAlign = TextAlign.End,
                 color = TextPrimary,
                 style = LocalTextStyle.current,
                 fontWeight = FontWeight.SemiBold,

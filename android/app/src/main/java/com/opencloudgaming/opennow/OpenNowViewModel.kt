@@ -4198,6 +4198,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    internal fun recentStreamStatus() = streamRuntimeDiagnosticsSampler.recentStatus()
+
     fun updateStreamRuntimeStats(stats: StreamRuntimeStats) {
         val collector = performanceCollector.takeIf { stats.transport != null }
         if (collector != null) {

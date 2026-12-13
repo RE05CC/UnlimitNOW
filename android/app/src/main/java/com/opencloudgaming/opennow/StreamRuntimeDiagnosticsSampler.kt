@@ -23,6 +23,21 @@ internal class StreamRuntimeDiagnosticsSampler(
     private var lastNetworkSampleAtMs: Long? = null
     private var lastDeviceSampleAtMs: Long? = null
 
+    private var lastStatus: AndroidRuntimeDiagnosticsSnapshot? = null
+    private var networkReadAtMs = 0L
+    private var deviceReadAtMs = 0L
+
+    // Main-thread reads only. A failed query must not refresh the timestamp of
+    // an old reading. Never copy these cached values back into session history.
+    fun recentStatus(): AndroidRuntimeDiagnosticsSnapshot? {
+        val status = lastStatus ?: return null
+        val now = elapsedRealtimeMs()
+        if (now - networkReadAtMs > 2 * NETWORK_SAMPLE_INTERVAL_MS) return null
+        return if (now - deviceReadAtMs > DEVICE_SAMPLE_INTERVAL_MS + NETWORK_SAMPLE_INTERVAL_MS) {
+            status.copy(batteryPercent = null, batteryCharging = false)
+        } else status
+    }
+
     fun sampleIfDue(onSample: (AndroidRuntimeDiagnosticsSnapshot, includeDevice: Boolean) -> Unit): Job? {
         if (samplingJob?.isCompleted == false) return null
         val now = elapsedRealtimeMs()
@@ -41,11 +56,22 @@ internal class StreamRuntimeDiagnosticsSampler(
                     null
                 }
             } ?: return@launch
+            networkReadAtMs = now
+            lastStatus = if (includeDevice) {
+                deviceReadAtMs = now
+                snapshot
+            } else {
+                snapshot.copy(
+                    batteryPercent = lastStatus?.batteryPercent,
+                    batteryCharging = lastStatus?.batteryCharging == true,
+                )
+            }
             onSample(snapshot, includeDevice)
         }.also { samplingJob = it }
     }
 
     fun reset() {
+        lastStatus = null
         samplingJob?.cancel()
         // Keep the job until completion so a blocked service cannot accumulate worker requests.
         lastNetworkSampleAtMs = null

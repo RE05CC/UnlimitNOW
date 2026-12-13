@@ -18,6 +18,17 @@ internal fun shouldPreferDirectSdrSurface(
         )
 }
 
+// High-rate Snapdragon SDR sessions can request the public Android low-latency
+// feature without enabling experimental vendor keys or overriding the operating rate.
+// Keep the existing vendor opt-in path and Qualcomm AVC 60 FPS guard unchanged.
+internal fun useQualcommSurfaceLowLatency(
+    decoderName: String,
+    fps: Int,
+    featureAdvertised: Boolean,
+    vendorTuningEnabled: Boolean,
+): Boolean = !vendorTuningEnabled && featureAdvertised && fps >= 120 &&
+    decoderName.startsWith("c2.qti.", ignoreCase = true)
+
 internal fun sdrSurfaceDecoderConfiguration(
     codec: VideoCodec,
     approvedDecoderName: String,
@@ -44,6 +55,8 @@ internal fun sdrSurfaceDecoderConfiguration(
         if (tunePerformance) LowLatencyVideoDecoder.applyStreamFormat(this, name, fps, lowLatency, standardLowLatency)
     }
     return SurfaceDecoderConfiguration(name, format) { decoder ->
+        NativeInputDiagnostics.addRetained("surface-tuning",
+            "surface decoder=$name fps=$fps performance=$tunePerformance standardLowLatencyRequested=$standardLowLatency vendorRequested=$lowLatency")
         LowLatencyVideoDecoder.applyStreamParameters({ decoder.setParameters(it) }, lowLatency, standardLowLatency)
     }
 }

@@ -39,6 +39,20 @@ internal object DisplayRefreshDiagnostics {
     fun snapshot(): String = latestSnapshot
 }
 
+// Follow the provider's stable stream profile, never the instantaneous decoded rate.
+// A temporary stall must not lower the display rate just as the receiver catches up.
+internal fun OpenNowUiState.streamCadenceFps(): Int {
+    val session = streamSession
+    fun Int?.valid() = this?.takeIf { it in MIN_STREAM_DISPLAY_FPS..MAX_STREAM_DISPLAY_FPS }
+    return session?.monitorSnapshot?.returnedFps.valid()
+        ?: session?.negotiatedStreamProfile?.fps.valid()
+        ?: activeStreamSettings?.fps
+        ?: settings.stream.fps
+}
+
+internal fun OpenNowUiState.shouldRequestStreamRefresh(): Boolean =
+    page == AppPage.Stream && !androidPictureInPictureActive && isNativeStreamReady()
+
 internal fun selectStreamDisplayMode(
     supportedModes: List<DisplayRefreshMode>,
     currentMode: DisplayRefreshMode?,

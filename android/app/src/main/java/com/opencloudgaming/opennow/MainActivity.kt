@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private var defaultLightNavigationBars = false
     private var streamDisplayRefreshActive = false
     private var streamDisplayRefreshFps = 60
+    private var refreshPreferenceApplied = false
     private var streamSystemUiEnforcerJob: Job? = null
     private var lastStreamSystemUiInputReapplyMs = 0L
     private var externalMousePointerCaptureEnabled = false
@@ -165,7 +166,7 @@ class MainActivity : ComponentActivity() {
                 )
                 updateSpaceUiSystemBars(state)
                 applyStreamSystemUi(streamActive)
-                applyStreamDisplayRefreshRate(streamActive, state.activeStreamSettings?.fps ?: state.settings.stream.fps)
+                applyStreamDisplayRefreshRate(state.shouldRequestStreamRefresh(), state.streamCadenceFps())
             }
         }
     }
@@ -208,7 +209,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (startupDataReady) updateSpaceUiSystemBars(viewModel.screenState.value, newConfig)
+        if (startupDataReady) {
+            updateSpaceUiSystemBars(viewModel.screenState.value, newConfig)
+            if (streamDisplayRefreshActive) {
+                applyStreamDisplayRefreshRate(true, streamDisplayRefreshFps, force = true)
+            }
+        }
     }
 
     private fun updateSpaceUiSystemBars(state: OpenNowUiState, config: Configuration = resources.configuration) {
@@ -701,8 +707,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyStreamDisplayRefreshRate(active: Boolean, requestedFps: Int, force: Boolean = false) {
+        // Stats, catalogue and input updates do not change the requested display mode.
+        // Focus, resume and configuration changes explicitly recheck the physical display.
+        if (!force && refreshPreferenceApplied && active == streamDisplayRefreshActive &&
+            (!active || requestedFps == streamDisplayRefreshFps)
+        ) return
         streamDisplayRefreshActive = active
         streamDisplayRefreshFps = requestedFps
+        refreshPreferenceApplied = false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             DisplayRefreshDiagnostics.update(
                 active = active,
@@ -736,6 +748,7 @@ class MainActivity : ComponentActivity() {
             attributes.preferredDisplayModeId == preferredModeId &&
             kotlin.math.abs(attributes.preferredRefreshRate - preferredRefreshRate) < 0.01f
         ) {
+            refreshPreferenceApplied = display != null
             DisplayRefreshDiagnostics.update(
                 active = active,
                 requestedFps = requestedFps,
@@ -756,6 +769,7 @@ class MainActivity : ComponentActivity() {
                 this.preferredRefreshRate = preferredRefreshRate
             }
             applied = true
+            refreshPreferenceApplied = display != null
         }.onFailure { error ->
             failure = error
             Log.w(MAIN_ACTIVITY_LOG_TAG, "Unable to apply stream display refresh preference", error)

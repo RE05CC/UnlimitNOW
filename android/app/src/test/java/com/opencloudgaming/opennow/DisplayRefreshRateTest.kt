@@ -166,6 +166,44 @@ class DisplayRefreshRateTest {
         assertEquals(2, selected?.id)
     }
 
+    private val ready = SessionInfo(
+        sessionId = "a", status = 2, serverIp = "server", signalingServer = "server",
+        signalingUrl = "wss://example.invalid", negotiatedStreamProfile = NegotiatedStreamProfile(fps = 120),
+    )
+    private val playing = OpenNowUiState(
+        page = AppPage.Stream, streamStatus = "streaming", activeStreamSettings = StreamSettings(fps = 120),
+        streamSession = ready,
+    )
+
+    @Test fun returnedSixtyUsesSixtyHzWithoutChangingTheRequestedProfile() {
+        val session = ready.copy(monitorSnapshot = SessionMonitorSnapshot(requestedFps = 120, returnedFps = 60))
+        val state = playing.copy(streamSession = session)
+        val modes = listOf(mode(1, 60f), mode(2, 120f))
+        assertEquals(true, state.shouldRequestStreamRefresh())
+        assertEquals(1, selectStreamDisplayMode(modes, modes.last(), state.streamCadenceFps())?.id)
+        assertEquals(120, state.activeStreamSettings?.fps)
+        assertEquals(2, selectStreamDisplayMode(modes, modes.first(), playing.streamCadenceFps())?.id)
+    }
+
+    @Test fun invalidProviderRatesFallBackToNegotiatedThenLaunchProfile() {
+        val session = ready.copy(monitorSnapshot = SessionMonitorSnapshot(returnedFps = 0))
+        val state = playing.copy(activeStreamSettings = StreamSettings(fps = 90), streamSession = session)
+        assertEquals(120, state.streamCadenceFps())
+        assertEquals(90, state.copy(streamSession = session.copy(
+            negotiatedStreamProfile = NegotiatedStreamProfile(fps = 999),
+        )).streamCadenceFps())
+    }
+
+    @Test fun queuesPictureInPictureAndClosedSessionsReleaseTheRefreshRequest() {
+        assertEquals(true, playing.copy(streamStatus = "connecting").shouldRequestStreamRefresh())
+        assertEquals(false, playing.copy(streamSession = ready.copy(status = 1)).shouldRequestStreamRefresh())
+        assertEquals(false, playing.copy(streamSession = null).shouldRequestStreamRefresh())
+        assertEquals(false, playing.copy(androidPictureInPictureActive = true).shouldRequestStreamRefresh())
+        assertEquals(false, playing.copy(page = AppPage.Home).shouldRequestStreamRefresh())
+        assertEquals(false, playing.copy(streamStatus = "stopping").shouldRequestStreamRefresh())
+        assertEquals(true, playing.shouldRequestStreamRefresh())
+    }
+
     private fun mode(
         id: Int,
         refreshRate: Float,

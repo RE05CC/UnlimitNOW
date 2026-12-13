@@ -1,7 +1,9 @@
 package com.opencloudgaming.opennow
 
 import android.content.Context
+import android.os.Build
 import android.view.Gravity
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
@@ -48,6 +50,7 @@ class StreamVideoSurface(context: Context, private val hdr: Boolean, preferDirec
     internal var stretchToFit = false
         private set
     private var firstFrame = true
+    private var streamFrameRate = 0
     @Volatile private var recordingSink: VideoSink? = null
 
     // SDR can switch to texture frames before recording; HDR must keep opaque ten-bit output.
@@ -160,6 +163,26 @@ class StreamVideoSurface(context: Context, private val hdr: Boolean, preferDirec
         surfaces.forEach { surface ->
             surface.layout(x, y, x + videoWidth, y + videoHeight)
             updatePresentationScale(surface)
+        }
+    }
+
+    // A SurfaceView has a separate compositor layer. Vote on the active producer
+    // when it appears or the profile changes, never from a decoder callback.
+    internal fun updateStreamFrameRate(fps: Int) {
+        if (streamFrameRate == fps) return
+        streamFrameRate = fps
+        if (acceptingFrames) applyStreamFrameRate(holder.surface)
+    }
+
+    internal fun applyStreamFrameRate(surface: Surface?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !acceptingFrames || surface?.isValid != true) return
+        try {
+            // The two-argument overload only permits seamless changes. DEFAULT is
+            // appropriate for interactive games. Zero clears the vote in PiP.
+            surface.setFrameRate(streamFrameRate.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+        } catch (error: RuntimeException) {
+            // The window preference remains in effect if an OEM rejects the signal.
+            NativeInputDiagnostics.addRetained("surface-rate", "Frame rate hint failed: ${error.javaClass.simpleName}")
         }
     }
 

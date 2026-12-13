@@ -76,6 +76,49 @@ class SurfacePresentationClockTest {
         }
     }
 
+    @Test fun lateNvstCallbackDoesNotAddAFrameOrShiftTheNextDeadline() {
+        for (fps in listOf(60, 120, 240, 360)) {
+            val clock = SurfacePresentationClock(fps)
+            val frame = 1_000_000_000L / fps
+            val start = 10_000_000_000L
+            assertEquals(start + frame, clock.next(0, start))
+            val late = start + 2 * frame + 1_000_000
+            assertEquals(late, clock.next(frame, late))
+            assertEquals(start + 3 * frame, clock.next(2 * frame, late + 100_000))
+        }
+    }
+
+    @Test fun discontinuityAfterBurstNeverMovesPresentationBackwards() {
+        val frame = 1_000_000_000L / 120
+        val clock = SurfacePresentationClock(120)
+        clock.next(0, 0)
+        val horizon = clock.next(5 * frame, 1)
+        assertEquals(2 * frame + 1, horizon)
+        assertEquals(horizon, clock.next(5 * frame, 2))
+        assertEquals(horizon, clock.next(0, 3))
+        clock.reset()
+        assertEquals(frame + 4, clock.next(0, 4))
+    }
+
+    @Test fun irregular120FpsDeliveryStaysMonotonicAndBoundedAcrossRepeatedStalls() {
+        val clock = SurfacePresentationClock(120)
+        val frame = 1_000_000_000L / 120
+        var previous = 0L
+        var now = 0L
+        for (i in 0..7199) {
+            now += when {
+                i % 480 == 0 -> 90_000_000L
+                i % 15 == 0 -> 1L
+                i % 15 == 1 -> 2 * frame
+                else -> frame
+            }
+            val target = clock.next(i % 600 * frame, now)
+            assertTrue(target in now..(now + 2 * frame))
+            assertTrue(target >= previous)
+            previous = target
+        }
+    }
+
     @Test fun highFpsRetainsItsOwnSchedulingInterval() {
         for (fps in listOf(120, 240, 360)) {
             val clock = SurfacePresentationClock(fps)

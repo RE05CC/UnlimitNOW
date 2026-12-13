@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -143,7 +144,8 @@ internal fun StreamScreen(
     var statsVisible by remember(state.settings.showStatsOnLaunch) { mutableStateOf(state.settings.showStatsOnLaunch) }
     val touchControlsShortcutEnabled = StreamStatusItem.TouchControls.enabledIn(state.settings)
     var touchControlsHidden by remember(session?.sessionId) { mutableStateOf(false) }
-    var streamStats by remember { mutableStateOf(StreamRuntimeStats()) }
+    val liveStats = remember(session?.sessionId) { mutableStateOf(StreamRuntimeStats()) }
+    val streamStats by liveStats
     var networkNotice by remember(session?.sessionId) { mutableStateOf<StreamNetworkWarning?>(null) }
     var networkNoticeSequence by remember(session?.sessionId) { mutableIntStateOf(0) }
     val networkWarningGate = remember(session?.sessionId) { StreamNetworkWarningGate() }
@@ -362,6 +364,17 @@ internal fun StreamScreen(
         NativeInputDiagnostics.addRetained("stream.controls.back", "stream controls back origin=android-back-dispatcher")
         handleStreamBack()
     }
+    // Count each actual report, including equal consecutive samples. Keying an
+    // effect on the stats object both conflated equal samples and invalidated the
+    // whole input/video composition even while the overlay was hidden.
+    val handleStats by rememberUpdatedState<(StreamRuntimeStats) -> Unit> { stats ->
+        liveStats.value = stats
+        viewModel.updateStreamRuntimeStats(stats)
+        networkWarningGate.update(if (streamReady) streamNetworkWarning(stats) else null)?.let { warning ->
+            networkNotice = warning
+            networkNoticeSequence += 1
+        }
+    }
     val client = remember {
         NativeStreamClient(
             context = context.applicationContext,
@@ -385,10 +398,7 @@ internal fun StreamScreen(
             },
             onTransportRestarted = viewModel::recordLocalTransportRestart,
             onVideoRecoveryStarted = viewModel::recordVideoRecoveryStarted,
-            onStats = {
-                streamStats = it
-                viewModel.updateStreamRuntimeStats(it)
-            },
+            onStats = { handleStats(it) },
             onControllerMouseAssistChanged = {
                 controllerMouseAssistEnabled = it
             },
@@ -854,7 +864,7 @@ internal fun StreamScreen(
     val serverNegotiatedResolution = session?.monitorSnapshot?.returnedResolution
         ?: session?.negotiatedStreamProfile?.resolution
     val serverFinalSelectedResolution = session?.monitorSnapshot?.finalSelectedResolution
-    val decodedResolution = streamStats.resolution
+    val decodedResolution by remember(liveStats) { derivedStateOf { liveStats.value.resolution } }
     val activeStreamMode = remember(
         requestedStreamSettings,
         launchStreamSettings,
@@ -879,16 +889,8 @@ internal fun StreamScreen(
             viewModel.recordActiveStreamMode(activeStreamMode, videoTransportFallbackReason)
         }
     }
-    LaunchedEffect(streamReady, streamStats) {
-        val candidate = if (streamReady) {
-            streamNetworkWarning(streamStats)
-        } else {
-            null
-        }
-        networkWarningGate.update(candidate)?.let { warning ->
-            networkNotice = warning
-            networkNoticeSequence += 1
-        }
+    LaunchedEffect(streamReady, networkWarningGate) {
+        if (!streamReady) networkWarningGate.update(null)
     }
     LaunchedEffect(networkNoticeSequence) {
         if (networkNoticeSequence <= 0) return@LaunchedEffect
@@ -922,7 +924,8 @@ internal fun StreamScreen(
                 client = client,
                 settings = streamSettings,
                 viewportSettings = requestedStreamSettings,
-                decodedResolution = streamStats.resolution,
+                surfaceFps = if (state.shouldRequestStreamRefresh()) state.streamCadenceFps() else 0,
+                decodedResolution = decodedResolution,
                 serverNegotiatedResolution = session.monitorSnapshot?.returnedResolution
                     ?: session.negotiatedStreamProfile?.resolution,
                 serverFinalSelectedResolution = session.monitorSnapshot?.finalSelectedResolution,
@@ -948,29 +951,35 @@ internal fun StreamScreen(
             )
             val topNoticePadding = statusPlacement.topNoticeOffset
             if (statsVisible) {
-                StreamStatsPill(
-                    streamStats = streamStats,
-                    streamSettings = requestedStreamSettings,
-                    style = state.settings.streamStatsStyle,
-                    metrics = state.settings.streamStatsMetrics,
-                    sessionStartBatteryPercent = sessionStartBatteryPercent,
-                    sessionStartedAtMs = sessionStartedAtMs,
-                    sessionNowMs = timerNowMs,
-                    backgroundAlpha = state.settings.streamStatsBackgroundAlpha(),
-                    serverLocation = session.reportedServerZone(),
-                    keyboardButtonEnabled = !state.settings.hideStreamButtons && !physicalControllerConnected &&
-                        !physicalKeyboardMouse.keyboardConnected && !keyboardModeEnabled,
-                    onKeyboardOpen = openStreamKeyboard,
-                    touchControlsHidden = touchControlsHidden,
-                    onTouchControlsToggle = if (touchControlsShortcutAvailable) {
-                        { touchControlsHidden = !touchControlsHidden }
-                    } else null,
-                    touchControlsToggleEnabled = !streamOverlayOpen,
-                    keyboardButtonInteractive = !statusBarDragging,
-                    modifier = statusPlacement.modifier
-                        .then(if (touchControlsShortcutAvailable && !streamOverlayOpen) Modifier.zIndex(1f) else Modifier)
-                        .onSizeChanged { statusPillSize = it },
-                )
+                // Limit periodic reads to the overlay's restart scope.
+                val statusContent: @Composable () -> Unit = {
+                    StreamStatsPill(
+                        streamStats = streamStats,
+                        streamSettings = requestedStreamSettings,
+                        targetFps = state.streamCadenceFps(),
+                        recentStatus = viewModel::recentStreamStatus,
+                        style = state.settings.streamStatsStyle,
+                        metrics = state.settings.streamStatsMetrics,
+                        sessionStartBatteryPercent = sessionStartBatteryPercent,
+                        sessionStartedAtMs = sessionStartedAtMs,
+                        sessionNowMs = if (state.settings.streamStatsMetrics.playtime) timerNowMs else sessionStartedAtMs,
+                        backgroundAlpha = state.settings.streamStatsBackgroundAlpha(),
+                        serverLocation = session.reportedServerZone(),
+                        keyboardButtonEnabled = !state.settings.hideStreamButtons && !physicalControllerConnected &&
+                            !physicalKeyboardMouse.keyboardConnected && !keyboardModeEnabled,
+                        onKeyboardOpen = openStreamKeyboard,
+                        touchControlsHidden = touchControlsHidden,
+                        onTouchControlsToggle = if (touchControlsShortcutAvailable) {
+                            { touchControlsHidden = !touchControlsHidden }
+                        } else null,
+                        touchControlsToggleEnabled = !streamOverlayOpen,
+                        keyboardButtonInteractive = !statusBarDragging,
+                        modifier = statusPlacement.modifier
+                            .then(if (touchControlsShortcutAvailable && !streamOverlayOpen) Modifier.zIndex(1f) else Modifier)
+                            .onSizeChanged { statusPillSize = it },
+                    )
+                }
+                statusContent()
             }
             if (recordingPhase == StreamRecorderPhase.Recording) {
                 Surface(
@@ -1637,6 +1646,7 @@ private fun StreamVideoSurface(
     client: NativeStreamClient,
     settings: StreamSettings,
     viewportSettings: StreamSettings,
+    surfaceFps: Int,
     decodedResolution: String?,
     serverNegotiatedResolution: String?,
     serverFinalSelectedResolution: String?,
@@ -1782,29 +1792,17 @@ private fun StreamVideoSurface(
                         isFocusable = false
                         isFocusableInTouchMode = false
                         if (hideExternalMousePointer) hideAndroidPointerTree()
-                        updateStretchToFit(stretchToFit)
+                        setOnGenericMotionListener { _, event -> client.dispatchMotion(event) }
+                        setOnTouchListener { view, event ->
+                            NativeStreamInputRouter.dispatchTouch(event, view.width, view.height)
+                        }
                     }
                 },
                 update = { renderer ->
-                    client.applyLiveSettings(settings, vibrationEnabled, hapticsOutput, stretchToFit)
+                    // Pointer visibility is owned by DisposableEffect above. Walking the
+                    // decor hierarchy on every mouse or joystick event delays input delivery.
+                    renderer.updateStreamFrameRate(surfaceFps)
                     renderer.updateStretchToFit(stretchToFit)
-                    renderer.isFocusable = false
-                    renderer.isFocusableInTouchMode = false
-                    if (hideExternalMousePointer) {
-                        pointerRootView.hideAndroidPointerTree()
-                        renderer.hideAndroidPointerTree()
-                    } else {
-                        pointerRootView.showAndroidPointerTree()
-                        renderer.showAndroidPointerTree()
-                    }
-                    renderer.setOnKeyListener(null)
-                    renderer.setOnGenericMotionListener { _, event ->
-                        if (hideExternalMousePointer) pointerRootView.hideAndroidPointerTree()
-                        client.dispatchMotion(event)
-                    }
-                    renderer.setOnTouchListener { view, event ->
-                        NativeStreamInputRouter.dispatchTouch(event, view.width, view.height)
-                    }
                 },
                 onRelease = client::releaseRenderer,
             )

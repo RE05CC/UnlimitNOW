@@ -74,6 +74,10 @@ internal class MediaCodecSurfaceVideoDecoder(
     private var outputCount = 0
     private var outputCallbackCount = 0
     private var presentedCount = 0
+    private var peakQueueDepth = 0
+    private var peakDecodeMs = 0
+    private var peakSubmitGapNs = 0L
+    private var previousSubmissionNs: Long = 0
     private var codec: MediaCodec? = null
     private var outputSurface: DecoderSurfaceTarget? = null
     private var callback: VideoDecoder.Callback? = null
@@ -148,9 +152,11 @@ internal class MediaCodecSurfaceVideoDecoder(
             val nowMs = SystemClock.elapsedRealtime()
             val oldestMs = minOf((if (frames.size() > 0) frames.valueAt(0).queuedAtMs else nowMs),
                 pendingFrames.peekFirst()?.info?.queuedAtMs ?: nowMs)
-            queuePolicy.failure(frames.size() + pendingFrames.size, queuedBytes + frame.buffer.remaining(),
+            val inFlight = frames.size() + pendingFrames.size
+            queuePolicy.failure(inFlight, queuedBytes + frame.buffer.remaining(),
                 nowMs - oldestMs, nowMs)?.let { return@synchronized failLocked(it) }
             val frameInfo = FrameInfo(frame.captureTimeNs, frame.rotation, nowMs, frame.buffer.remaining())
+            peakQueueDepth = maxOf(peakQueueDepth, inFlight + 1)
             queuedBytes += frameInfo.size
             needsKeyFrame = false
             if (pendingFrames.isEmpty() && inputSlots.isNotEmpty()) {
@@ -177,21 +183,33 @@ internal class MediaCodecSurfaceVideoDecoder(
         }
 
         override fun onOutputBufferAvailable(decoder: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
-            val delivery = synchronized(lock) {
+            val deliveredFrame: VideoFrame
+            val decodeMs: Int
+            val recipient: VideoDecoder.Callback?
+            synchronized(lock) {
                 if (!isCurrentCodec(decoder, codecGeneration)) return
                 try {
                     outputCallbackCount++
+                    // Codec configuration is not a video frame. Some codecs reuse its
+                    // timestamp for the first picture, which still needs its input metadata.
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                        decoder.releaseOutputBuffer(index, false)
+                        return
+                    }
                     val frame = frames[info.presentationTimeUs]
                     frames.remove(info.presentationTimeUs)
                     if (frame != null) queuedBytes -= frame.size
-                    if (frame == null || failureReason != null || info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                    if (frame == null || failureReason != null) {
                         if (frame == null) NativeInputDiagnostics.addRetained("surface-unmatched-output",
                             "surface output unmatched ptsUs=${info.presentationTimeUs} flags=${info.flags} " +
                                 "oldestPtsUs=${(if (frames.size() > 0) frames.keyAt(0) else null)} newestPtsUs=$nextPtsUs callbacks=$outputCallbackCount")
                         decoder.releaseOutputBuffer(index, false)
                         return
                     }
-                    queuePolicy.outputProduced(SystemClock.elapsedRealtime())
+                    val outputAtMs = SystemClock.elapsedRealtime()
+                    decodeMs = (outputAtMs - frame.queuedAtMs).toInt()
+                    peakDecodeMs = maxOf(peakDecodeMs, decodeMs)
+                    queuePolicy.outputProduced(outputAtMs)
                     outputCount++
                     val buffer = MediaCodecSurfaceBuffer(outputWidth, outputHeight) { render ->
                         synchronized(lock) {
@@ -200,13 +218,16 @@ internal class MediaCodecSurfaceVideoDecoder(
                                 val present = render && failureReason == null && surface() === outputSurface && outputSurface?.surface?.isValid == true
                                 // WebRTC has already paced sink delivery. Only direct NVST
                                 // callbacks need an additional media clock for SurfaceView.
-                                if (present) decoder.releaseOutputBuffer(index,
-                                    presentationClock.next(frame.timestampNs, System.nanoTime()))
-                                else decoder.releaseOutputBuffer(index, false)
                                 if (present) {
+                                    val nowNs = System.nanoTime()
+                                    decoder.releaseOutputBuffer(index, presentationClock.next(frame.timestampNs, nowNs))
+                                    if (presentedCount > 0) {
+                                        peakSubmitGapNs = maxOf(peakSubmitGapNs, nowNs - previousSubmissionNs)
+                                    }
+                                    previousSubmissionNs = nowNs
                                     presentedCount++
                                     retainProgressLocked()
-                                }
+                                } else decoder.releaseOutputBuffer(index, false)
                                 present
                             } catch (error: Exception) {
                                 failLocked("output release", error)
@@ -214,21 +235,21 @@ internal class MediaCodecSurfaceVideoDecoder(
                             }
                         }
                     }
-                    Triple(VideoFrame(buffer, frame.rotation, frame.timestampNs),
-                        (SystemClock.elapsedRealtime() - frame.queuedAtMs).toInt(), callback)
+                    deliveredFrame = VideoFrame(buffer, frame.rotation, frame.timestampNs)
+                    recipient = callback
                 } catch (error: Exception) {
                     failLocked("output callback", error)
                     return
                 }
             }
             // Do not call WebRTC under the codec lock: rendering/dropped-frame release returns slots.
-            try { delivery.third?.onDecodedFrame(delivery.first, delivery.second, null) }
+            try { recipient?.onDecodedFrame(deliveredFrame, decodeMs, null) }
             catch (error: Exception) {
                 synchronized(lock) {
                     if (isCurrentCodec(decoder, codecGeneration)) failLocked("frame delivery", error)
                 }
             }
-            finally { delivery.first.release() }
+            finally { deliveredFrame.release() }
         }
 
         override fun onOutputFormatChanged(decoder: MediaCodec, format: MediaFormat) {
@@ -318,6 +339,10 @@ internal class MediaCodecSurfaceVideoDecoder(
         outputCount = 0
         outputCallbackCount = 0
         presentedCount = 0
+        peakQueueDepth = 0
+        peakDecodeMs = 0
+        peakSubmitGapNs = 0
+        previousSubmissionNs = 0
         needsKeyFrame = true
         if (previous != null) {
             runCatching { previous.stop() }
@@ -343,7 +368,11 @@ internal class MediaCodecSurfaceVideoDecoder(
         if (presentedCount == 1 || presentedCount % fps.coerceAtLeast(1) == 0) {
             NativeInputDiagnostics.addRetained("surface-decoder-progress",
                 "MediaCodec direct surface progress input=$inputCount output=$outputCount presented=$presentedCount " +
-                    "pending=${pendingFrames.size} inCodec=${frames.size()} queuedBytes=$queuedBytes hdr=$hdr")
+                    "pending=${pendingFrames.size} inCodec=${frames.size()} queuedBytes=$queuedBytes hdr=$hdr " +
+                    "peakQueueDepth=$peakQueueDepth peakDecodeMs=$peakDecodeMs peakSubmitGapUs=${peakSubmitGapNs / 1000}")
+            peakQueueDepth = frames.size() + pendingFrames.size
+            peakDecodeMs = 0
+            peakSubmitGapNs = 0
         }
     }
 }

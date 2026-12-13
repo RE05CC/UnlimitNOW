@@ -24,6 +24,17 @@ class StreamSurfaceDecoderPolicyTest {
         }
     }
 
+    @Test fun snapdragonHighRefreshOnlyUsesAdvertisedStandardSurfaceSupport() {
+        for (name in listOf("c2.qti.avc.decoder", "c2.qti.hevc.decoder", "C2.QTI.AV1.DECODER")) {
+            assertTrue(useQualcommSurfaceLowLatency(name, 120, true, false))
+            assertFalse(useQualcommSurfaceLowLatency(name, 120, false, false))
+            assertFalse(useQualcommSurfaceLowLatency(name, 120, true, true))
+            assertFalse(useQualcommSurfaceLowLatency(name, 60, true, false))
+        }
+        assertFalse(useQualcommSurfaceLowLatency("c2.android.avc.decoder", 120, true, false))
+        assertFalse(useQualcommSurfaceLowLatency("c2.mtk.hevc.decoder", 120, true, false))
+    }
+
     @Test fun sharpeningKeepsTextureFrames() {
         assertFalse(shouldPreferDirectSdrSurface(sdr.copy(streamSharpeningEnabled = true)))
     }

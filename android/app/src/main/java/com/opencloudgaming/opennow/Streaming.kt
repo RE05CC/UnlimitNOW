@@ -767,7 +767,10 @@ class NativeStreamClient(
             renderer = rendererView
             rendererSurfaceCallback = object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
-                    if (rendererView.holder === holder) attachRendererSinkIfAvailable(rendererView)
+                    if (rendererView.holder === holder) {
+                        rendererView.applyStreamFrameRate(holder.surface)
+                        attachRendererSinkIfAvailable(rendererView)
+                    }
                 }
 
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {

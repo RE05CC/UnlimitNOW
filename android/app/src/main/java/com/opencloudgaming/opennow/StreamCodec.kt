@@ -473,11 +473,16 @@ internal class OpenNowVideoDecoderFactory(
             requestTextureOutput("no approved hardware surface decoder")
             return textureDecoder
         }
+        // Only the direct path gets the extra Android hint. A rejected surface
+        // configuration falls back to the original texture path without retrying it.
+        val directStandardLatency = !tuningRejected && (standardLowLatencyEnabled ||
+            useQualcommSurfaceLowLatency(hardwareDecoderImplementation, exactRequestedFps,
+                standardLowLatencyAdvertised, nativeLowLatencyDecoderEnabled))
         val surfaceDecoder = MediaCodecSurfaceVideoDecoder(exactRequestedFps, decoderSurface,
             hdr = false, presentationMode = surfacePresentationMode) { width, height, rate ->
             sdrSurfaceDecoderConfiguration(codec, hardwareDecoderImplementation, width, height, rate,
                 tuneSelectedDecoder && !tuningRejected, nativeLowLatencyDecoderEnabled && !tuningRejected,
-                standardLowLatencyEnabled && !tuningRejected)
+                directStandardLatency)
         }
         return SurfaceOrTextureVideoDecoder(surfaceDecoder, textureDecoder, directSdrEnabled,
             surfaceFailure = { surfaceDecoder.failureReason }, requestTexture = requestTextureOutput)
