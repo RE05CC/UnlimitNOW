@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><title>UnlimitNOW · Android phone previews</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.45 system-ui;margin:0 auto;max-width:1580px;padding:22px;background:#090e15;color:#f2f6fa}
+header,nav,.line,article{display:flex;align-items:center;flex-wrap:wrap;gap:9px}header{justify-content:space-between;border-bottom:1px solid #28313b;padding-bottom:18px}
+h1{margin:0;font-size:19px;letter-spacing:-.65px;text-transform:none}h1 b{color:#71edda}
+strong{font-weight:590}p{font-size:14px;color:#aab9c9;margin:10px 0}article{align-items:flex-start;gap:20px;justify-content:center}
+select,button{font:inherit;color:inherit;background:#18202d;border:1px solid #344355;border-radius:9px;padding:9px 13px;cursor:pointer}
+button[aria-pressed=true]{color:#7af2de;background:#163632;border-color:#296e63}button:focus-visible,select:focus-visible{outline:2px solid #91bfff}
+figure{min-width:0;flex:1;text-align:center;margin:0}img{display:block;margin:auto;max-width:100%;max-height:76vh;border:1px solid #354152;border-radius:13px}figcaption{color:#d1deed;margin:5px 0 12px}
+a{outline-offset:4px}small{color:#b6c2d5}article:has(figure[hidden]){max-width:1100px;margin:auto}
+@media(max-width:720px){body{padding:14px}article{display:grid;grid-template-columns:1fr}img{max-height:none}header{gap:13px}}
+</style><header><h1>Unlimit<b>NOW</b> &nbsp; <small>Android phone</small></h1>
+<nav aria-label="Scene"><select id="screen" aria-label="Screen"></select>
+<button id="portrait" aria-pressed="true">Portrait</button><button id="landscape" aria-pressed="false">Landscape</button></nav>
+</header><p id="note"></p>
+<article><figure id="before"><figcaption>Before · ccc96a9</figcaption><a><img alt=""></a></figure>
+<figure id="after"><figcaption>Candidate · 5c9b7d1</figcaption><a><img alt=""></a></figure></article>
+<p>Android 15 host rendering with synthetic catalog, account and stream readings, bundled artwork and no service connection. Select an image to download the original PNG. These are layout comparisons. They provide no evidence of physical screen performance or live streaming.</p>
+<script>
+const images={"before-portrait-settings": "before/portrait-settings.png", "before-landscape-library": "before/landscape-library.png", "before-portrait-library": "before/portrait-library.png", "before-landscape-quick-menu": "before/landscape-quick-menu.png", "before-landscape-decoder": "before/landscape-decoder.png", "before-landscape-settings": "before/landscape-settings.png", "before-landscape-home": "before/landscape-home.png", "before-portrait-queue": "before/portrait-queue.png", "before-landscape-details": "before/landscape-details.png", "before-portrait-decoder": "before/portrait-decoder.png", "before-portrait-details": "before/portrait-details.png", "before-portrait-home": "before/portrait-home.png", "before-portrait-quick-menu": "before/portrait-quick-menu.png", "before-landscape-queue": "before/landscape-queue.png", "before-landscape-discover": "before/landscape-discover.png", "before-portrait-discover": "before/portrait-discover.png", "after-portrait-settings": "after/portrait-settings.png", "after-landscape-library": "after/landscape-library.png", "after-portrait-library": "after/portrait-library.png", "after-landscape-quick-menu": "after/landscape-quick-menu.png", "after-landscape-space-library": "after/landscape-space-library.png", "after-landscape-decoder": "after/landscape-decoder.png", "after-landscape-floating": "after/landscape-floating.png", "after-portrait-floating": "after/portrait-floating.png", "after-portrait-search": "after/portrait-search.png", "after-portrait-space-library": "after/portrait-space-library.png", "after-landscape-settings": "after/landscape-settings.png", "after-landscape-network-error": "after/landscape-network-error.png", "after-landscape-connection": "after/landscape-connection.png", "after-portrait-profiles": "after/portrait-profiles.png", "after-landscape-connection-error": "after/landscape-connection-error.png", "after-landscape-no-results": "after/landscape-no-results.png", "after-portrait-overlay": "after/portrait-overlay.png", "after-landscape-report": "after/landscape-report.png", "after-portrait-network-error": "after/portrait-network-error.png", "after-portrait-connection-error": "after/portrait-connection-error.png", "after-portrait-no-results": "after/portrait-no-results.png", "after-landscape-search": "after/landscape-search.png", "after-landscape-home": "after/landscape-home.png", "after-landscape-account": "after/landscape-account.png", "after-portrait-stream-settings": "after/portrait-stream-settings.png", "after-portrait-queue": "after/portrait-queue.png", "after-landscape-details": "after/landscape-details.png", "after-landscape-stream-settings": "after/landscape-stream-settings.png", "after-landscape-loading": "after/landscape-loading.png", "after-portrait-decoder": "after/portrait-decoder.png", "after-portrait-account": "after/portrait-account.png", "after-landscape-profiles": "after/landscape-profiles.png", "after-portrait-report": "after/portrait-report.png", "after-portrait-details": "after/portrait-details.png", "after-portrait-home": "after/portrait-home.png", "after-portrait-quick-menu": "after/portrait-quick-menu.png", "after-landscape-overlay": "after/landscape-overlay.png", "after-portrait-loading": "after/portrait-loading.png", "after-portrait-connection": "after/portrait-connection.png", "after-landscape-queue": "after/landscape-queue.png", "after-landscape-discover": "after/landscape-discover.png", "after-portrait-discover": "after/portrait-discover.png"}, scenes=["home", "library", "discover", "details", "settings", "queue", "quick-menu", "stream-settings", "search", "space-library", "account", "connection", "connection-error", "decoder", "no-results", "network-error", "loading", "profiles", "overlay", "floating", "report"];
+const sceneTitles={'report':'Session report','overlay':'Black bar placement','floating':'Floating panel','profiles':'Streaming profiles','no-results':'Empty search','connection-error':'Connection error','space-library':'Space library','quick-menu':'Quick Menu'};
+const get=id=>document.getElementById(id), screenChoice=get('screen');
+let orientation='portrait';
+for(const scene of scenes) if(images['after-portrait-'+scene]||images['after-landscape-'+scene]) screenChoice.add(new Option(sceneTitles[scene]||scene[0].toUpperCase()+scene.slice(1).replaceAll('-',' '),scene));
+function render(){
+  let frame=orientation+'-'+screenChoice.value;
+  for(const tag of ['before','after']){
+    const figure=get(tag), image=figure.querySelector('img'), src=images[tag+'-'+frame];
+    figure.hidden=!src;if(!src)continue;
+    if(tag==='before')figure.querySelector('figcaption').textContent='Before · '+(['quick-menu','decoder'].includes(screenChoice.value)?'33e7fb6':'ccc96a9');
+    image.src=src; image.alt=tag+' '+screenChoice.value+' in '+orientation;
+    figure.querySelector('a').href=src;figure.querySelector('a').download=tag+'-'+frame+'.png';
+  }
+  get('note').textContent=(orientation==='portrait'?'416 × 900':'900 × 416')+' dp  ·  '+(images['before-'+frame]?'Same screen and fixture':'Candidate view')+'  ·  API 35';
+}
+for(const o of ['portrait','landscape'])get(o).onclick=()=>{get(orientation).setAttribute('aria-pressed','false');orientation=o;get(o).setAttribute('aria-pressed','true');render()};
+screenChoice.onchange=render;render()
+</script></html>
