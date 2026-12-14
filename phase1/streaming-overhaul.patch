@@ -1,0 +1,1431 @@
+diff --git a/android/app/src/androidTest/java/com/opencloudgaming/opennow/StreamTimingOverlayInstrumentedTest.kt b/android/app/src/androidTest/java/com/opencloudgaming/opennow/StreamTimingOverlayInstrumentedTest.kt
+new file mode 100644
+index 0000000..4d4fbf4
+--- /dev/null
++++ b/android/app/src/androidTest/java/com/opencloudgaming/opennow/StreamTimingOverlayInstrumentedTest.kt
+@@ -0,0 +1,93 @@
++package com.opencloudgaming.opennow
++
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.key
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.test.assertIsDisplayed
++import androidx.compose.ui.test.click
++import androidx.compose.ui.test.junit4.v2.createComposeRule
++import androidx.compose.ui.test.onNodeWithTag
++import androidx.compose.ui.test.onNodeWithText
++import androidx.compose.ui.test.performTouchInput
++import org.junit.Assert.assertEquals
++import org.junit.Rule
++import org.junit.Test
++
++class StreamTimingOverlayInstrumentedTest {
++    @get:Rule val compose = createComposeRule()
++
++    @Test fun batteryAndCellularReadingsDoNotMoveTheSmallPill() {
++        var sample by mutableStateOf(AndroidRuntimeDiagnosticsSnapshot(batteryPercent = 8))
++        compose.setContent {
++            MaterialTheme {
++                // Re-enter the status reader so this test doesn't depend on a polling timer.
++                key(sample) {
++                    StreamStatsPill(
++                        streamStats = StreamRuntimeStats(fps = 120), streamSettings = StreamSettings(fps = 120),
++                        style = StreamStatsStyle.Small, metrics = StreamStatsMetrics(),
++                        sessionStartBatteryPercent = null, sessionStartedAtMs = 0, sessionNowMs = 0,
++                        backgroundAlpha = .9f, serverLocation = null, keyboardButtonEnabled = false,
++                        onKeyboardOpen = {}, modifier = Modifier.testTag("compact"), recentStatus = { sample },
++                    )
++                }
++            }
++        }
++        compose.onNodeWithText("8%").assertIsDisplayed()
++        val before = compose.onNodeWithTag("compact").fetchSemanticsNode().boundsInRoot
++        compose.runOnIdle {
++            sample = AndroidRuntimeDiagnosticsSnapshot(
++                batteryPercent = 100, networkKind = AndroidNetworkKind.Cellular, cellularGeneration = "LTE+",
++            )
++        }
++        compose.onNodeWithText("100%").assertIsDisplayed()
++        compose.onNodeWithText("LTE+").assertIsDisplayed()
++        assertEquals(before, compose.onNodeWithTag("compact").fetchSemanticsNode().boundsInRoot)
++    }
++
++    @Test fun detailedTimingUsesDecodedRatePreservesGapsAndPassesThroughTaps() {
++        var stats by mutableStateOf(StreamRuntimeStats(
++            fps = 117, decodedFps = 119, pingMs = 34, decodeMs = 3.25, jitterMs = 1.0,
++            interFrameMs = 8.36, interFrameDeviationMs = 1.14,
++        ))
++        var taps = 0
++        compose.setContent {
++            MaterialTheme {
++                Box(Modifier.fillMaxSize().testTag("game").pointerInput(Unit) {
++                    detectTapGestures { taps++ }
++                }) {
++                    StreamStatsPill(
++                        streamStats = stats, streamSettings = StreamSettings(fps = 240), targetFps = 120,
++                        style = StreamStatsStyle.Detailed,
++                        metrics = StreamStatsMetrics(latency = true, battery = false, connection = false),
++                        sessionStartBatteryPercent = null, sessionStartedAtMs = 0, sessionNowMs = 0,
++                        backgroundAlpha = .9f, serverLocation = null,
++                        keyboardButtonEnabled = false, onKeyboardOpen = {},
++                        modifier = Modifier.testTag("timing"),
++                    )
++                }
++            }
++        }
++        compose.onNodeWithText("119 / 120").assertIsDisplayed()
++        compose.onNodeWithText("8.4").assertIsDisplayed()
++        val game = compose.onNodeWithTag("game")
++        val center = compose.onNodeWithTag("timing").fetchSemanticsNode().boundsInRoot.center
++        val origin = game.fetchSemanticsNode().boundsInRoot.topLeft
++        game.performTouchInput { click(center - origin) }
++        compose.runOnIdle {
++            assertEquals(1, taps)
++            stats = StreamRuntimeStats(decodedFps = 0)
++        }
++        compose.onNodeWithText("0 / 120").assertIsDisplayed()
++        compose.onNodeWithText("8.4").assertDoesNotExist()
++        compose.runOnIdle { stats = StreamRuntimeStats() }
++        compose.onNodeWithText("-- / 120").assertIsDisplayed()
++    }
++}
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/AndroidRuntimeDiagnostics.kt b/android/app/src/main/java/com/opencloudgaming/opennow/AndroidRuntimeDiagnostics.kt
+index 4ba780c..4390a38 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/AndroidRuntimeDiagnostics.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/AndroidRuntimeDiagnostics.kt
+@@ -215,6 +215,11 @@ internal object AndroidRuntimeDiagnostics {
+         )
+     }
+ 
++    fun batterySnapshot(context: Context): AndroidRuntimeDiagnosticsSnapshot {
++        val battery = readBattery(context.applicationContext)
++        return AndroidRuntimeDiagnosticsSnapshot(batteryPercent = battery.percent, batteryCharging = battery.charging)
++    }
++
+     fun networkSnapshot(context: Context): AndroidRuntimeDiagnosticsSnapshot {
+         val network = readNetwork(context.applicationContext)
+         return AndroidRuntimeDiagnosticsSnapshot(
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/DisplayRefreshRate.kt b/android/app/src/main/java/com/opencloudgaming/opennow/DisplayRefreshRate.kt
+index 048bc58..357a0d0 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/DisplayRefreshRate.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/DisplayRefreshRate.kt
+@@ -39,6 +39,20 @@ internal object DisplayRefreshDiagnostics {
+     fun snapshot(): String = latestSnapshot
+ }
+ 
++// Follow the provider's stable stream profile, never the instantaneous decoded rate.
++// A temporary stall must not lower the display rate just as the receiver catches up.
++internal fun OpenNowUiState.streamCadenceFps(): Int {
++    val session = streamSession
++    fun Int?.valid() = this?.takeIf { it in MIN_STREAM_DISPLAY_FPS..MAX_STREAM_DISPLAY_FPS }
++    return session?.monitorSnapshot?.returnedFps.valid()
++        ?: session?.negotiatedStreamProfile?.fps.valid()
++        ?: activeStreamSettings?.fps
++        ?: settings.stream.fps
++}
++
++internal fun OpenNowUiState.shouldRequestStreamRefresh(): Boolean =
++    page == AppPage.Stream && !androidPictureInPictureActive && isNativeStreamReady()
++
+ internal fun selectStreamDisplayMode(
+     supportedModes: List<DisplayRefreshMode>,
+     currentMode: DisplayRefreshMode?,
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/MainActivity.kt b/android/app/src/main/java/com/opencloudgaming/opennow/MainActivity.kt
+index b5e1961..4c7b946 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/MainActivity.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/MainActivity.kt
+@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
+     private var defaultLightNavigationBars = false
+     private var streamDisplayRefreshActive = false
+     private var streamDisplayRefreshFps = 60
++    private var refreshPreferenceApplied = false
+     private var streamSystemUiEnforcerJob: Job? = null
+     private var lastStreamSystemUiInputReapplyMs = 0L
+     private var externalMousePointerCaptureEnabled = false
+@@ -165,7 +166,7 @@ class MainActivity : ComponentActivity() {
+                 )
+                 updateSpaceUiSystemBars(state)
+                 applyStreamSystemUi(streamActive)
+-                applyStreamDisplayRefreshRate(streamActive, state.activeStreamSettings?.fps ?: state.settings.stream.fps)
++                applyStreamDisplayRefreshRate(state.shouldRequestStreamRefresh(), state.streamCadenceFps())
+             }
+         }
+     }
+@@ -208,7 +209,12 @@ class MainActivity : ComponentActivity() {
+ 
+     override fun onConfigurationChanged(newConfig: Configuration) {
+         super.onConfigurationChanged(newConfig)
+-        if (startupDataReady) updateSpaceUiSystemBars(viewModel.screenState.value, newConfig)
++        if (startupDataReady) {
++            updateSpaceUiSystemBars(viewModel.screenState.value, newConfig)
++            if (streamDisplayRefreshActive) {
++                applyStreamDisplayRefreshRate(true, streamDisplayRefreshFps, force = true)
++            }
++        }
+     }
+ 
+     private fun updateSpaceUiSystemBars(state: OpenNowUiState, config: Configuration = resources.configuration) {
+@@ -701,8 +707,14 @@ class MainActivity : ComponentActivity() {
+     }
+ 
+     private fun applyStreamDisplayRefreshRate(active: Boolean, requestedFps: Int, force: Boolean = false) {
++        // Stats, catalogue and input updates do not change the requested display mode.
++        // Focus, resume and configuration changes explicitly recheck the physical display.
++        if (!force && refreshPreferenceApplied && active == streamDisplayRefreshActive &&
++            (!active || requestedFps == streamDisplayRefreshFps)
++        ) return
+         streamDisplayRefreshActive = active
+         streamDisplayRefreshFps = requestedFps
++        refreshPreferenceApplied = false
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+             DisplayRefreshDiagnostics.update(
+                 active = active,
+@@ -736,6 +748,7 @@ class MainActivity : ComponentActivity() {
+             attributes.preferredDisplayModeId == preferredModeId &&
+             kotlin.math.abs(attributes.preferredRefreshRate - preferredRefreshRate) < 0.01f
+         ) {
++            refreshPreferenceApplied = display != null
+             DisplayRefreshDiagnostics.update(
+                 active = active,
+                 requestedFps = requestedFps,
+@@ -756,6 +769,7 @@ class MainActivity : ComponentActivity() {
+                 this.preferredRefreshRate = preferredRefreshRate
+             }
+             applied = true
++            refreshPreferenceApplied = display != null
+         }.onFailure { error ->
+             failure = error
+             Log.w(MAIN_ACTIVITY_LOG_TAG, "Unable to apply stream display refresh preference", error)
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/MediaCodecSurfaceVideoDecoder.kt b/android/app/src/main/java/com/opencloudgaming/opennow/MediaCodecSurfaceVideoDecoder.kt
+index e2a0b9d..3855da6 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/MediaCodecSurfaceVideoDecoder.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/MediaCodecSurfaceVideoDecoder.kt
+@@ -74,6 +74,10 @@ internal class MediaCodecSurfaceVideoDecoder(
+     private var outputCount = 0
+     private var outputCallbackCount = 0
+     private var presentedCount = 0
++    private var peakQueueDepth = 0
++    private var peakDecodeMs = 0
++    private var peakSubmitGapNs = 0L
++    private var previousSubmissionNs: Long = 0
+     private var codec: MediaCodec? = null
+     private var outputSurface: DecoderSurfaceTarget? = null
+     private var callback: VideoDecoder.Callback? = null
+@@ -148,9 +152,11 @@ internal class MediaCodecSurfaceVideoDecoder(
+             val nowMs = SystemClock.elapsedRealtime()
+             val oldestMs = minOf((if (frames.size() > 0) frames.valueAt(0).queuedAtMs else nowMs),
+                 pendingFrames.peekFirst()?.info?.queuedAtMs ?: nowMs)
+-            queuePolicy.failure(frames.size() + pendingFrames.size, queuedBytes + frame.buffer.remaining(),
++            val inFlight = frames.size() + pendingFrames.size
++            queuePolicy.failure(inFlight, queuedBytes + frame.buffer.remaining(),
+                 nowMs - oldestMs, nowMs)?.let { return@synchronized failLocked(it) }
+             val frameInfo = FrameInfo(frame.captureTimeNs, frame.rotation, nowMs, frame.buffer.remaining())
++            peakQueueDepth = maxOf(peakQueueDepth, inFlight + 1)
+             queuedBytes += frameInfo.size
+             needsKeyFrame = false
+             if (pendingFrames.isEmpty() && inputSlots.isNotEmpty()) {
+@@ -177,21 +183,33 @@ internal class MediaCodecSurfaceVideoDecoder(
+         }
+ 
+         override fun onOutputBufferAvailable(decoder: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
+-            val delivery = synchronized(lock) {
++            val deliveredFrame: VideoFrame
++            val decodeMs: Int
++            val recipient: VideoDecoder.Callback?
++            synchronized(lock) {
+                 if (!isCurrentCodec(decoder, codecGeneration)) return
+                 try {
+                     outputCallbackCount++
++                    // Codec configuration is not a video frame. Some codecs reuse its
++                    // timestamp for the first picture, which still needs its input metadata.
++                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
++                        decoder.releaseOutputBuffer(index, false)
++                        return
++                    }
+                     val frame = frames[info.presentationTimeUs]
+                     frames.remove(info.presentationTimeUs)
+                     if (frame != null) queuedBytes -= frame.size
+-                    if (frame == null || failureReason != null || info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
++                    if (frame == null || failureReason != null) {
+                         if (frame == null) NativeInputDiagnostics.addRetained("surface-unmatched-output",
+                             "surface output unmatched ptsUs=${info.presentationTimeUs} flags=${info.flags} " +
+                                 "oldestPtsUs=${(if (frames.size() > 0) frames.keyAt(0) else null)} newestPtsUs=$nextPtsUs callbacks=$outputCallbackCount")
+                         decoder.releaseOutputBuffer(index, false)
+                         return
+                     }
+-                    queuePolicy.outputProduced(SystemClock.elapsedRealtime())
++                    val outputAtMs = SystemClock.elapsedRealtime()
++                    decodeMs = (outputAtMs - frame.queuedAtMs).toInt()
++                    peakDecodeMs = maxOf(peakDecodeMs, decodeMs)
++                    queuePolicy.outputProduced(outputAtMs)
+                     outputCount++
+                     val buffer = MediaCodecSurfaceBuffer(outputWidth, outputHeight) { render ->
+                         synchronized(lock) {
+@@ -200,13 +218,16 @@ internal class MediaCodecSurfaceVideoDecoder(
+                                 val present = render && failureReason == null && surface() === outputSurface && outputSurface?.surface?.isValid == true
+                                 // WebRTC has already paced sink delivery. Only direct NVST
+                                 // callbacks need an additional media clock for SurfaceView.
+-                                if (present) decoder.releaseOutputBuffer(index,
+-                                    presentationClock.next(frame.timestampNs, System.nanoTime()))
+-                                else decoder.releaseOutputBuffer(index, false)
+                                 if (present) {
++                                    val nowNs = System.nanoTime()
++                                    decoder.releaseOutputBuffer(index, presentationClock.next(frame.timestampNs, nowNs))
++                                    if (presentedCount > 0) {
++                                        peakSubmitGapNs = maxOf(peakSubmitGapNs, nowNs - previousSubmissionNs)
++                                    }
++                                    previousSubmissionNs = nowNs
+                                     presentedCount++
+                                     retainProgressLocked()
+-                                }
++                                } else decoder.releaseOutputBuffer(index, false)
+                                 present
+                             } catch (error: Exception) {
+                                 failLocked("output release", error)
+@@ -214,21 +235,21 @@ internal class MediaCodecSurfaceVideoDecoder(
+                             }
+                         }
+                     }
+-                    Triple(VideoFrame(buffer, frame.rotation, frame.timestampNs),
+-                        (SystemClock.elapsedRealtime() - frame.queuedAtMs).toInt(), callback)
++                    deliveredFrame = VideoFrame(buffer, frame.rotation, frame.timestampNs)
++                    recipient = callback
+                 } catch (error: Exception) {
+                     failLocked("output callback", error)
+                     return
+                 }
+             }
+             // Do not call WebRTC under the codec lock: rendering/dropped-frame release returns slots.
+-            try { delivery.third?.onDecodedFrame(delivery.first, delivery.second, null) }
++            try { recipient?.onDecodedFrame(deliveredFrame, decodeMs, null) }
+             catch (error: Exception) {
+                 synchronized(lock) {
+                     if (isCurrentCodec(decoder, codecGeneration)) failLocked("frame delivery", error)
+                 }
+             }
+-            finally { delivery.first.release() }
++            finally { deliveredFrame.release() }
+         }
+ 
+         override fun onOutputFormatChanged(decoder: MediaCodec, format: MediaFormat) {
+@@ -318,6 +339,10 @@ internal class MediaCodecSurfaceVideoDecoder(
+         outputCount = 0
+         outputCallbackCount = 0
+         presentedCount = 0
++        peakQueueDepth = 0
++        peakDecodeMs = 0
++        peakSubmitGapNs = 0
++        previousSubmissionNs = 0
+         needsKeyFrame = true
+         if (previous != null) {
+             runCatching { previous.stop() }
+@@ -343,7 +368,11 @@ internal class MediaCodecSurfaceVideoDecoder(
+         if (presentedCount == 1 || presentedCount % fps.coerceAtLeast(1) == 0) {
+             NativeInputDiagnostics.addRetained("surface-decoder-progress",
+                 "MediaCodec direct surface progress input=$inputCount output=$outputCount presented=$presentedCount " +
+-                    "pending=${pendingFrames.size} inCodec=${frames.size()} queuedBytes=$queuedBytes hdr=$hdr")
++                    "pending=${pendingFrames.size} inCodec=${frames.size()} queuedBytes=$queuedBytes hdr=$hdr " +
++                    "peakQueueDepth=$peakQueueDepth peakDecodeMs=$peakDecodeMs peakSubmitGapUs=${peakSubmitGapNs / 1000}")
++            peakQueueDepth = frames.size() + pendingFrames.size
++            peakDecodeMs = 0
++            peakSubmitGapNs = 0
+         }
+     }
+ }
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamStatus.kt b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamStatus.kt
+index 933395d..548559c 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamStatus.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamStatus.kt
+@@ -76,6 +76,7 @@ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberUpdatedState
+ import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.AbsoluteAlignment
+@@ -88,6 +89,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.layout.layout
+ import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalFocusManager
+ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+ import androidx.compose.ui.res.stringResource
+@@ -100,6 +102,7 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.input.ImeAction
+ import androidx.compose.ui.text.input.KeyboardType
+ import androidx.compose.ui.text.input.TextFieldValue
++import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.text.style.TextDirection
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.IntOffset
+@@ -290,11 +293,13 @@ internal fun StreamStatsPill(
+     onTouchControlsToggle: (() -> Unit)? = null,
+     touchControlsToggleEnabled: Boolean = true,
+     keyboardButtonInteractive: Boolean = true,
++    targetFps: Int = streamSettings.fps,
++    recentStatus: () -> AndroidRuntimeDiagnosticsSnapshot? = { null },
+ ) {
+     if (metrics.enabledCount() == 0 && !keyboardButtonEnabled && onTouchControlsToggle == null) return
+     val compact = style != StreamStatsStyle.Detailed
+     val small = style == StreamStatsStyle.Small
+-    val deviceStatus = rememberCompactStreamDeviceStatus(includeWifiName = metrics.wifiSsid)
++    val deviceStatus = rememberCompactStreamDeviceStatus(metrics, recentStatus)
+     val touchControlsButton: @Composable () -> Unit = {
+         if (onTouchControlsToggle != null) {
+             StreamStatusButton(
+@@ -338,39 +343,78 @@ internal fun StreamStatsPill(
+                     touchControlsButton()
+                     StreamStatsMetricItems(
+                         streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent,
+-                        sessionStartedAtMs, sessionNowMs, serverLocation, small = small,
++                        sessionStartedAtMs, sessionNowMs, serverLocation, targetFps, small = small,
+                     )
+                     keyboardButton()
+                 }
+             } else {
+-                FlowRow(
+-                    modifier = Modifier
+-                        .fillMaxWidth()
+-                        .padding(horizontal = OpenNowSpacing.md, vertical = OpenNowSpacing.sm),
+-                    maxItemsInEachRow = 2,
+-                    horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
+-                    verticalArrangement = Arrangement.spacedBy(6.dp),
++                Column(
++                    Modifier.fillMaxWidth().padding(horizontal = OpenNowSpacing.md, vertical = OpenNowSpacing.sm),
++                    verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm),
+                 ) {
+-                    StreamStatsMetricItems(
+-                        streamStats,
+-                        streamSettings,
+-                        metrics,
+-                        deviceStatus,
+-                        sessionStartBatteryPercent,
+-                        sessionStartedAtMs,
+-                        sessionNowMs,
+-                        serverLocation,
+-                        // Two aligned columns instead of a ragged pair of runs.
+-                        itemModifier = Modifier.weight(1f),
+-                    )
+-                    touchControlsButton()
+-                    keyboardButton()
++                    if (metrics.fps) StreamFrameRateGauge(streamStats, targetFps)
++                    FlowRow(
++                        modifier = Modifier.fillMaxWidth(),
++                        maxItemsInEachRow = 2,
++                        horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.md),
++                        verticalArrangement = Arrangement.spacedBy(6.dp),
++                    ) {
++                        StreamStatsMetricItems(
++                            streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent,
++                            sessionStartedAtMs, sessionNowMs, serverLocation, targetFps,
++                            detailed = true, itemModifier = Modifier.weight(1f),
++                        )
++                        touchControlsButton()
++                        keyboardButton()
++                    }
++                    if (metrics.latency && streamStats.interFrameMs != null) {
++                        Row(verticalAlignment = Alignment.CenterVertically) {
++                            Text(
++                                stringResource(R.string.performance_frame_interval),
++                                Modifier.weight(1f).padding(end = OpenNowSpacing.sm),
++                                color = TextPrimary.copy(alpha = .85f),
++                            )
++                            StreamStatsText("%.1f".format(Locale.US, streamStats.interFrameMs))
++                            streamStats.interFrameDeviationMs?.let { deviation ->
++                                val sigma = "%.1f".format(Locale.US, deviation)
++                                StreamStatsText(
++                                    " ± $sigma",
++                                    contentDescription = stringResource(R.string.performance_frame_deviation, sigma),
++                                )
++                            }
++                        }
++                    }
+                 }
+             }
+         }
+     }
+ }
+ 
++// A stable scale makes a dip visible without continuously animating over gameplay.
++// Keep the measured number even during catch-up above the target.
++@Composable
++private fun StreamFrameRateGauge(stats: StreamRuntimeStats, targetFps: Int) {
++    val fps = stats.decodedFps ?: stats.fps
++    val quality = fps?.let { StreamQuality.frameRate(it.toDouble(), targetFps) }
++    val title = stringResource(if (stats.decodedFps != null) R.string.performance_decoded_fps else R.string.performance_fps)
++    val reading = "${fps ?: NO_STAT_VALUE} / $targetFps"
++    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            Text(title, Modifier.weight(1f).padding(end = OpenNowSpacing.sm), color = TextPrimary.copy(alpha = .85f))
++            ProvideTextStyle(MaterialTheme.typography.titleSmall) {
++                StreamStatsText(reading, quality = quality, contentDescription = reading)
++            }
++        }
++        val shape = RoundedCornerShape(2.dp)
++        Box(Modifier.fillMaxWidth().height(3.dp).background(TextPrimary.copy(alpha = .16f), shape)) {
++            if (fps != null) {
++                val fraction = (fps.toFloat() / targetFps.coerceAtLeast(1)).coerceIn(0f, 1f)
++                Box(Modifier.fillMaxWidth(fraction).height(3.dp).background(quality?.tint() ?: Green, shape))
++            }
++        }
++    }
++}
++
+ @Composable
+ private fun StreamStatusButton(
+     icon: ImageVector,
+@@ -432,13 +476,13 @@ private fun StreamStatsMetricItems(
+     sessionStartedAtMs: Long,
+     sessionNowMs: Long,
+     serverLocation: String?,
++    targetFps: Int,
++    detailed: Boolean = false,
+     /** Applied to every item; the expanded layout passes a weight so its two columns line up. */
+     itemModifier: Modifier = Modifier,
+     small: Boolean = false,
+ ) {
+-    // The requested target is used for quality thresholds. An absent measurement stays absent.
+-    val targetFps = streamSettings.fps
+-    if (metrics.fps) {
++    if (metrics.fps && !detailed) {
+         val fps = streamStats.fps
+         StreamStatsText(
+             value = "FPS ${fps ?: NO_STAT_VALUE}",
+@@ -461,7 +505,7 @@ private fun StreamStatsMetricItems(
+             StreamStatsText(
+                 value = stringResource(R.string.stream_stats_decode, "%.1f".format(Locale.US, decode)),
+                 modifier = itemModifier,
+-                quality = StreamQuality.decode(decode, targetFps, streamStats.fps?.toDouble()),
++                quality = StreamQuality.decode(decode, targetFps, (streamStats.decodedFps ?: streamStats.fps)?.toDouble()),
+                 contentDescription = stringResource(R.string.stream_stats_cd_decode, "%.1f".format(Locale.US, decode)),
+             )
+         }
+@@ -598,7 +642,7 @@ internal fun StreamQualityLevel.labelRes(): Int = when (this) {
+     StreamQualityLevel.Poor -> R.string.stream_quality_poor
+ }
+ 
+-private data class CompactStreamDeviceStatus(
++internal data class CompactStreamDeviceStatus(
+     val batteryPercent: Int? = null,
+     val batteryCharging: Boolean = false,
+     val networkKind: AndroidNetworkKind = AndroidNetworkKind.Unknown,
+@@ -614,38 +658,78 @@ internal fun rememberSessionStartBatteryPercent(sessionId: String?): Int? {
+     var startPercent by rememberSaveable(sessionId) { mutableStateOf<Int?>(null) }
+     LaunchedEffect(appContext, sessionId) {
+         if (sessionId != null && startPercent == null) {
+-            startPercent = withContext(Dispatchers.IO) { AndroidRuntimeDiagnostics.batteryPercent(appContext) }
++            startPercent = withContext(Dispatchers.IO) {
++                runCatching { AndroidRuntimeDiagnostics.batteryPercent(appContext) }.getOrNull()
++            }
+         }
+     }
+     return startPercent
+ }
+ 
+ @Composable
+-private fun rememberCompactStreamDeviceStatus(includeWifiName: Boolean): CompactStreamDeviceStatus {
+-    val context = LocalContext.current
+-    val appContext = remember(context) { context.applicationContext }
+-    var status by remember(appContext, includeWifiName) { mutableStateOf(CompactStreamDeviceStatus()) }
+-    LaunchedEffect(appContext, includeWifiName) {
++private fun rememberCompactStreamDeviceStatus(
++    metrics: StreamStatsMetrics,
++    recentStatus: () -> AndroidRuntimeDiagnosticsSnapshot?,
++): CompactStreamDeviceStatus {
++    val battery = metrics.battery || metrics.sessionBattery
++    val network = metrics.connection || metrics.wifiSsid
++    if (!battery && !network) return EmptyDeviceStatus
++    val appContext = LocalContext.current.applicationContext
++    val latestStatus by rememberUpdatedState(recentStatus)
++    var status by remember(appContext, battery, network, metrics.wifiSsid) { mutableStateOf(EmptyDeviceStatus) }
++    LaunchedEffect(appContext, battery, network, metrics.wifiSsid) {
+         while (true) {
+-            status = withContext(Dispatchers.IO) { readCompactStreamDeviceStatus(appContext, includeWifiName) }
++            val sample = latestStatus()
++            val needsService = (battery && sample?.batteryPercent == null) ||
++                (network && sample == null) || (metrics.wifiSsid && sample?.networkKind == AndroidNetworkKind.Wifi)
++            fun readStatus() = readStreamStatus(
++                metrics, sample,
++                readBattery = { AndroidRuntimeDiagnostics.batterySnapshot(appContext) },
++                readNetwork = { AndroidRuntimeDiagnostics.networkSnapshot(appContext) },
++                readWifiName = { readStreamWifiName(appContext) },
++            )
++            status = if (needsService) withContext(Dispatchers.IO) { readStatus() } else readStatus()
+             delay(COMPACT_STREAM_DEVICE_STATUS_REFRESH_MS)
+         }
+     }
+     return status
+ }
+ 
+-private fun readCompactStreamDeviceStatus(context: Context, includeWifiName: Boolean): CompactStreamDeviceStatus {
+-    val diagnostics = AndroidRuntimeDiagnostics.snapshot(context)
++private val EmptyDeviceStatus = CompactStreamDeviceStatus()
++
++// SSID stays in the overlay and never enters diagnostics or persisted reports.
++internal fun readStreamStatus(
++    metrics: StreamStatsMetrics,
++    sample: AndroidRuntimeDiagnosticsSnapshot?,
++    readBattery: () -> AndroidRuntimeDiagnosticsSnapshot,
++    readNetwork: () -> AndroidRuntimeDiagnosticsSnapshot,
++    readWifiName: () -> String?,
++): CompactStreamDeviceStatus {
++    val battery = if (metrics.battery || metrics.sessionBattery) {
++        sample?.takeIf { it.batteryPercent != null } ?: runCatching(readBattery).getOrNull()
++    } else null
++    val network = if (metrics.connection || metrics.wifiSsid) {
++        sample ?: runCatching(readNetwork).getOrNull()
++    } else null
+     return CompactStreamDeviceStatus(
+-        batteryPercent = diagnostics.batteryPercent,
+-        batteryCharging = diagnostics.batteryCharging,
+-        networkKind = diagnostics.networkKind,
+-        networkBars = diagnostics.networkSignalBars,
+-        cellularGeneration = diagnostics.cellularGeneration,
+-        wifiName = if (includeWifiName && diagnostics.networkKind == AndroidNetworkKind.Wifi) readStreamWifiName(context) else null,
++        batteryPercent = battery?.batteryPercent,
++        batteryCharging = battery?.batteryCharging == true,
++        networkKind = network?.networkKind ?: AndroidNetworkKind.Unknown,
++        networkBars = network?.networkSignalBars,
++        cellularGeneration = network?.cellularGeneration,
++        wifiName = if (metrics.wifiSsid && network?.networkKind == AndroidNetworkKind.Wifi) {
++            runCatching(readWifiName).getOrNull()
++        } else null,
+     )
+ }
+ 
++// Reserve room for 100% and LTE+ at the user's text scale. Otherwise an
++// asynchronous reading can shift a centered pill between drag and restore.
++@Composable
++private fun statusReadingWidth() = with(LocalDensity.current) {
++    (LocalTextStyle.current.fontSize * 2.8f).toDp()
++}
++
+ @Composable
+ private fun StreamBatteryIndicator(status: CompactStreamDeviceStatus, modifier: Modifier, small: Boolean) {
+     val description = status.batteryPercent?.let { percent ->
+@@ -691,8 +775,10 @@ private fun StreamBatteryIndicator(status: CompactStreamDeviceStatus, modifier:
+         }
+         Text(
+             status.batteryPercent?.let { "$it%" } ?: "--%",
++            modifier = Modifier.widthIn(min = statusReadingWidth()),
+             color = batteryTint,
+-            style = LocalTextStyle.current,
++            textAlign = TextAlign.End,
++            style = LocalTextStyle.current.numeric(),
+             maxLines = 1,
+         )
+     }
+@@ -736,6 +822,8 @@ private fun StreamNetworkIndicator(status: CompactStreamDeviceStatus, modifier:
+         if (label != null) {
+             Text(
+                 label,
++                modifier = Modifier.widthIn(min = statusReadingWidth()),
++                textAlign = TextAlign.End,
+                 color = TextPrimary,
+                 style = LocalTextStyle.current,
+                 fontWeight = FontWeight.SemiBold,
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt
+index a6719fc..96e0bf7 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowStreamSurface.kt
+@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.derivedStateOf
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableFloatStateOf
+ import androidx.compose.runtime.mutableIntStateOf
+@@ -143,7 +144,8 @@ internal fun StreamScreen(
+     var statsVisible by remember(state.settings.showStatsOnLaunch) { mutableStateOf(state.settings.showStatsOnLaunch) }
+     val touchControlsShortcutEnabled = StreamStatusItem.TouchControls.enabledIn(state.settings)
+     var touchControlsHidden by remember(session?.sessionId) { mutableStateOf(false) }
+-    var streamStats by remember { mutableStateOf(StreamRuntimeStats()) }
++    val liveStats = remember(session?.sessionId) { mutableStateOf(StreamRuntimeStats()) }
++    val streamStats by liveStats
+     var networkNotice by remember(session?.sessionId) { mutableStateOf<StreamNetworkWarning?>(null) }
+     var networkNoticeSequence by remember(session?.sessionId) { mutableIntStateOf(0) }
+     val networkWarningGate = remember(session?.sessionId) { StreamNetworkWarningGate() }
+@@ -362,6 +364,17 @@ internal fun StreamScreen(
+         NativeInputDiagnostics.addRetained("stream.controls.back", "stream controls back origin=android-back-dispatcher")
+         handleStreamBack()
+     }
++    // Count each actual report, including equal consecutive samples. Keying an
++    // effect on the stats object both conflated equal samples and invalidated the
++    // whole input/video composition even while the overlay was hidden.
++    val handleStats by rememberUpdatedState<(StreamRuntimeStats) -> Unit> { stats ->
++        liveStats.value = stats
++        viewModel.updateStreamRuntimeStats(stats)
++        networkWarningGate.update(if (streamReady) streamNetworkWarning(stats) else null)?.let { warning ->
++            networkNotice = warning
++            networkNoticeSequence += 1
++        }
++    }
+     val client = remember {
+         NativeStreamClient(
+             context = context.applicationContext,
+@@ -385,10 +398,7 @@ internal fun StreamScreen(
+             },
+             onTransportRestarted = viewModel::recordLocalTransportRestart,
+             onVideoRecoveryStarted = viewModel::recordVideoRecoveryStarted,
+-            onStats = {
+-                streamStats = it
+-                viewModel.updateStreamRuntimeStats(it)
+-            },
++            onStats = { handleStats(it) },
+             onControllerMouseAssistChanged = {
+                 controllerMouseAssistEnabled = it
+             },
+@@ -854,7 +864,7 @@ internal fun StreamScreen(
+     val serverNegotiatedResolution = session?.monitorSnapshot?.returnedResolution
+         ?: session?.negotiatedStreamProfile?.resolution
+     val serverFinalSelectedResolution = session?.monitorSnapshot?.finalSelectedResolution
+-    val decodedResolution = streamStats.resolution
++    val decodedResolution by remember(liveStats) { derivedStateOf { liveStats.value.resolution } }
+     val activeStreamMode = remember(
+         requestedStreamSettings,
+         launchStreamSettings,
+@@ -879,16 +889,8 @@ internal fun StreamScreen(
+             viewModel.recordActiveStreamMode(activeStreamMode, videoTransportFallbackReason)
+         }
+     }
+-    LaunchedEffect(streamReady, streamStats) {
+-        val candidate = if (streamReady) {
+-            streamNetworkWarning(streamStats)
+-        } else {
+-            null
+-        }
+-        networkWarningGate.update(candidate)?.let { warning ->
+-            networkNotice = warning
+-            networkNoticeSequence += 1
+-        }
++    LaunchedEffect(streamReady, networkWarningGate) {
++        if (!streamReady) networkWarningGate.update(null)
+     }
+     LaunchedEffect(networkNoticeSequence) {
+         if (networkNoticeSequence <= 0) return@LaunchedEffect
+@@ -922,7 +924,8 @@ internal fun StreamScreen(
+                 client = client,
+                 settings = streamSettings,
+                 viewportSettings = requestedStreamSettings,
+-                decodedResolution = streamStats.resolution,
++                surfaceFps = if (state.shouldRequestStreamRefresh()) state.streamCadenceFps() else 0,
++                decodedResolution = decodedResolution,
+                 serverNegotiatedResolution = session.monitorSnapshot?.returnedResolution
+                     ?: session.negotiatedStreamProfile?.resolution,
+                 serverFinalSelectedResolution = session.monitorSnapshot?.finalSelectedResolution,
+@@ -948,29 +951,35 @@ internal fun StreamScreen(
+             )
+             val topNoticePadding = statusPlacement.topNoticeOffset
+             if (statsVisible) {
+-                StreamStatsPill(
+-                    streamStats = streamStats,
+-                    streamSettings = requestedStreamSettings,
+-                    style = state.settings.streamStatsStyle,
+-                    metrics = state.settings.streamStatsMetrics,
+-                    sessionStartBatteryPercent = sessionStartBatteryPercent,
+-                    sessionStartedAtMs = sessionStartedAtMs,
+-                    sessionNowMs = timerNowMs,
+-                    backgroundAlpha = state.settings.streamStatsBackgroundAlpha(),
+-                    serverLocation = session.reportedServerZone(),
+-                    keyboardButtonEnabled = !state.settings.hideStreamButtons && !physicalControllerConnected &&
+-                        !physicalKeyboardMouse.keyboardConnected && !keyboardModeEnabled,
+-                    onKeyboardOpen = openStreamKeyboard,
+-                    touchControlsHidden = touchControlsHidden,
+-                    onTouchControlsToggle = if (touchControlsShortcutAvailable) {
+-                        { touchControlsHidden = !touchControlsHidden }
+-                    } else null,
+-                    touchControlsToggleEnabled = !streamOverlayOpen,
+-                    keyboardButtonInteractive = !statusBarDragging,
+-                    modifier = statusPlacement.modifier
+-                        .then(if (touchControlsShortcutAvailable && !streamOverlayOpen) Modifier.zIndex(1f) else Modifier)
+-                        .onSizeChanged { statusPillSize = it },
+-                )
++                // Limit periodic reads to the overlay's restart scope.
++                val statusContent: @Composable () -> Unit = {
++                    StreamStatsPill(
++                        streamStats = streamStats,
++                        streamSettings = requestedStreamSettings,
++                        targetFps = state.streamCadenceFps(),
++                        recentStatus = viewModel::recentStreamStatus,
++                        style = state.settings.streamStatsStyle,
++                        metrics = state.settings.streamStatsMetrics,
++                        sessionStartBatteryPercent = sessionStartBatteryPercent,
++                        sessionStartedAtMs = sessionStartedAtMs,
++                        sessionNowMs = if (state.settings.streamStatsMetrics.playtime) timerNowMs else sessionStartedAtMs,
++                        backgroundAlpha = state.settings.streamStatsBackgroundAlpha(),
++                        serverLocation = session.reportedServerZone(),
++                        keyboardButtonEnabled = !state.settings.hideStreamButtons && !physicalControllerConnected &&
++                            !physicalKeyboardMouse.keyboardConnected && !keyboardModeEnabled,
++                        onKeyboardOpen = openStreamKeyboard,
++                        touchControlsHidden = touchControlsHidden,
++                        onTouchControlsToggle = if (touchControlsShortcutAvailable) {
++                            { touchControlsHidden = !touchControlsHidden }
++                        } else null,
++                        touchControlsToggleEnabled = !streamOverlayOpen,
++                        keyboardButtonInteractive = !statusBarDragging,
++                        modifier = statusPlacement.modifier
++                            .then(if (touchControlsShortcutAvailable && !streamOverlayOpen) Modifier.zIndex(1f) else Modifier)
++                            .onSizeChanged { statusPillSize = it },
++                    )
++                }
++                statusContent()
+             }
+             if (recordingPhase == StreamRecorderPhase.Recording) {
+                 Surface(
+@@ -1637,6 +1646,7 @@ private fun StreamVideoSurface(
+     client: NativeStreamClient,
+     settings: StreamSettings,
+     viewportSettings: StreamSettings,
++    surfaceFps: Int,
+     decodedResolution: String?,
+     serverNegotiatedResolution: String?,
+     serverFinalSelectedResolution: String?,
+@@ -1782,29 +1792,17 @@ private fun StreamVideoSurface(
+                         isFocusable = false
+                         isFocusableInTouchMode = false
+                         if (hideExternalMousePointer) hideAndroidPointerTree()
+-                        updateStretchToFit(stretchToFit)
++                        setOnGenericMotionListener { _, event -> client.dispatchMotion(event) }
++                        setOnTouchListener { view, event ->
++                            NativeStreamInputRouter.dispatchTouch(event, view.width, view.height)
++                        }
+                     }
+                 },
+                 update = { renderer ->
+-                    client.applyLiveSettings(settings, vibrationEnabled, hapticsOutput, stretchToFit)
++                    // Pointer visibility is owned by DisposableEffect above. Walking the
++                    // decor hierarchy on every mouse or joystick event delays input delivery.
++                    renderer.updateStreamFrameRate(surfaceFps)
+                     renderer.updateStretchToFit(stretchToFit)
+-                    renderer.isFocusable = false
+-                    renderer.isFocusableInTouchMode = false
+-                    if (hideExternalMousePointer) {
+-                        pointerRootView.hideAndroidPointerTree()
+-                        renderer.hideAndroidPointerTree()
+-                    } else {
+-                        pointerRootView.showAndroidPointerTree()
+-                        renderer.showAndroidPointerTree()
+-                    }
+-                    renderer.setOnKeyListener(null)
+-                    renderer.setOnGenericMotionListener { _, event ->
+-                        if (hideExternalMousePointer) pointerRootView.hideAndroidPointerTree()
+-                        client.dispatchMotion(event)
+-                    }
+-                    renderer.setOnTouchListener { view, event ->
+-                        NativeStreamInputRouter.dispatchTouch(event, view.width, view.height)
+-                    }
+                 },
+                 onRelease = client::releaseRenderer,
+             )
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowViewModel.kt b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowViewModel.kt
+index 67a99c6..59a5989 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowViewModel.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/OpenNowViewModel.kt
+@@ -4198,6 +4198,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
+         }
+     }
+ 
++    internal fun recentStreamStatus() = streamRuntimeDiagnosticsSampler.recentStatus()
++
+     fun updateStreamRuntimeStats(stats: StreamRuntimeStats) {
+         val collector = performanceCollector.takeIf { stats.transport != null }
+         if (collector != null) {
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/StreamCodec.kt b/android/app/src/main/java/com/opencloudgaming/opennow/StreamCodec.kt
+index 2210f7a..f2417c4 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/StreamCodec.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/StreamCodec.kt
+@@ -473,11 +473,16 @@ internal class OpenNowVideoDecoderFactory(
+             requestTextureOutput("no approved hardware surface decoder")
+             return textureDecoder
+         }
++        // Only the direct path gets the extra Android hint. A rejected surface
++        // configuration falls back to the original texture path without retrying it.
++        val directStandardLatency = !tuningRejected && (standardLowLatencyEnabled ||
++            useQualcommSurfaceLowLatency(hardwareDecoderImplementation, exactRequestedFps,
++                standardLowLatencyAdvertised, nativeLowLatencyDecoderEnabled))
+         val surfaceDecoder = MediaCodecSurfaceVideoDecoder(exactRequestedFps, decoderSurface,
+             hdr = false, presentationMode = surfacePresentationMode) { width, height, rate ->
+             sdrSurfaceDecoderConfiguration(codec, hardwareDecoderImplementation, width, height, rate,
+                 tuneSelectedDecoder && !tuningRejected, nativeLowLatencyDecoderEnabled && !tuningRejected,
+-                standardLowLatencyEnabled && !tuningRejected)
++                directStandardLatency)
+         }
+         return SurfaceOrTextureVideoDecoder(surfaceDecoder, textureDecoder, directSdrEnabled,
+             surfaceFailure = { surfaceDecoder.failureReason }, requestTexture = requestTextureOutput)
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSampler.kt b/android/app/src/main/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSampler.kt
+index 21089d2..28eac71 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSampler.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSampler.kt
+@@ -23,6 +23,21 @@ internal class StreamRuntimeDiagnosticsSampler(
+     private var lastNetworkSampleAtMs: Long? = null
+     private var lastDeviceSampleAtMs: Long? = null
+ 
++    private var lastStatus: AndroidRuntimeDiagnosticsSnapshot? = null
++    private var networkReadAtMs = 0L
++    private var deviceReadAtMs = 0L
++
++    // Main-thread reads only. A failed query must not refresh the timestamp of
++    // an old reading. Never copy these cached values back into session history.
++    fun recentStatus(): AndroidRuntimeDiagnosticsSnapshot? {
++        val status = lastStatus ?: return null
++        val now = elapsedRealtimeMs()
++        if (now - networkReadAtMs > 2 * NETWORK_SAMPLE_INTERVAL_MS) return null
++        return if (now - deviceReadAtMs > DEVICE_SAMPLE_INTERVAL_MS + NETWORK_SAMPLE_INTERVAL_MS) {
++            status.copy(batteryPercent = null, batteryCharging = false)
++        } else status
++    }
++
+     fun sampleIfDue(onSample: (AndroidRuntimeDiagnosticsSnapshot, includeDevice: Boolean) -> Unit): Job? {
+         if (samplingJob?.isCompleted == false) return null
+         val now = elapsedRealtimeMs()
+@@ -41,11 +56,22 @@ internal class StreamRuntimeDiagnosticsSampler(
+                     null
+                 }
+             } ?: return@launch
++            networkReadAtMs = now
++            lastStatus = if (includeDevice) {
++                deviceReadAtMs = now
++                snapshot
++            } else {
++                snapshot.copy(
++                    batteryPercent = lastStatus?.batteryPercent,
++                    batteryCharging = lastStatus?.batteryCharging == true,
++                )
++            }
+             onSample(snapshot, includeDevice)
+         }.also { samplingJob = it }
+     }
+ 
+     fun reset() {
++        lastStatus = null
+         samplingJob?.cancel()
+         // Keep the job until completion so a blocked service cannot accumulate worker requests.
+         lastNetworkSampleAtMs = null
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicy.kt b/android/app/src/main/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicy.kt
+index 3877e82..379fae8 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicy.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicy.kt
+@@ -18,6 +18,17 @@ internal fun shouldPreferDirectSdrSurface(
+         )
+ }
+ 
++// High-rate Snapdragon SDR sessions can request the public Android low-latency
++// feature without enabling experimental vendor keys or overriding the operating rate.
++// Keep the existing vendor opt-in path and Qualcomm AVC 60 FPS guard unchanged.
++internal fun useQualcommSurfaceLowLatency(
++    decoderName: String,
++    fps: Int,
++    featureAdvertised: Boolean,
++    vendorTuningEnabled: Boolean,
++): Boolean = !vendorTuningEnabled && featureAdvertised && fps >= 120 &&
++    decoderName.startsWith("c2.qti.", ignoreCase = true)
++
+ internal fun sdrSurfaceDecoderConfiguration(
+     codec: VideoCodec,
+     approvedDecoderName: String,
+@@ -44,6 +55,8 @@ internal fun sdrSurfaceDecoderConfiguration(
+         if (tunePerformance) LowLatencyVideoDecoder.applyStreamFormat(this, name, fps, lowLatency, standardLowLatency)
+     }
+     return SurfaceDecoderConfiguration(name, format) { decoder ->
++        NativeInputDiagnostics.addRetained("surface-tuning",
++            "surface decoder=$name fps=$fps performance=$tunePerformance standardLowLatencyRequested=$standardLowLatency vendorRequested=$lowLatency")
+         LowLatencyVideoDecoder.applyStreamParameters({ decoder.setParameters(it) }, lowLatency, standardLowLatency)
+     }
+ }
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/StreamVideoSurface.kt b/android/app/src/main/java/com/opencloudgaming/opennow/StreamVideoSurface.kt
+index 7a0bae0..fb7a805 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/StreamVideoSurface.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/StreamVideoSurface.kt
+@@ -1,7 +1,9 @@
+ package com.opencloudgaming.opennow
+ 
+ import android.content.Context
++import android.os.Build
+ import android.view.Gravity
++import android.view.Surface
+ import android.view.SurfaceHolder
+ import android.view.SurfaceView
+ import android.widget.FrameLayout
+@@ -48,6 +50,7 @@ class StreamVideoSurface(context: Context, private val hdr: Boolean, preferDirec
+     internal var stretchToFit = false
+         private set
+     private var firstFrame = true
++    private var streamFrameRate = 0
+     @Volatile private var recordingSink: VideoSink? = null
+ 
+     // SDR can switch to texture frames before recording; HDR must keep opaque ten-bit output.
+@@ -163,6 +166,26 @@ class StreamVideoSurface(context: Context, private val hdr: Boolean, preferDirec
+         }
+     }
+ 
++    // A SurfaceView has a separate compositor layer. Vote on the active producer
++    // when it appears or the profile changes, never from a decoder callback.
++    internal fun updateStreamFrameRate(fps: Int) {
++        if (streamFrameRate == fps) return
++        streamFrameRate = fps
++        if (acceptingFrames) applyStreamFrameRate(holder.surface)
++    }
++
++    internal fun applyStreamFrameRate(surface: Surface?) {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !acceptingFrames || surface?.isValid != true) return
++        try {
++            // The two-argument overload only permits seamless changes. DEFAULT is
++            // appropriate for interactive games. Zero clears the vote in PiP.
++            surface.setFrameRate(streamFrameRate.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
++        } catch (error: RuntimeException) {
++            // The window preference remains in effect if an OEM rejects the signal.
++            NativeInputDiagnostics.addRetained("surface-rate", "Frame rate hint failed: ${error.javaClass.simpleName}")
++        }
++    }
++
+     fun setEnableHardwareScaler(enabled: Boolean) { sdr?.setEnableHardwareScaler(enabled) }
+     fun setMirror(mirror: Boolean) { sdr?.setMirror(mirror) }
+     fun setScalingType(type: RendererCommon.ScalingType) { sdr?.setScalingType(type) }
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/Streaming.kt b/android/app/src/main/java/com/opencloudgaming/opennow/Streaming.kt
+index a12d2a5..f604cbb 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/Streaming.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/Streaming.kt
+@@ -767,7 +767,10 @@ class NativeStreamClient(
+             renderer = rendererView
+             rendererSurfaceCallback = object : SurfaceHolder.Callback {
+                 override fun surfaceCreated(holder: SurfaceHolder) {
+-                    if (rendererView.holder === holder) attachRendererSinkIfAvailable(rendererView)
++                    if (rendererView.holder === holder) {
++                        rendererView.applyStreamFrameRate(holder.surface)
++                        attachRendererSinkIfAvailable(rendererView)
++                    }
+                 }
+ 
+                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+diff --git a/android/app/src/main/java/com/opencloudgaming/opennow/SurfacePresentationClock.kt b/android/app/src/main/java/com/opencloudgaming/opennow/SurfacePresentationClock.kt
+index c7076ff..491a789 100644
+--- a/android/app/src/main/java/com/opencloudgaming/opennow/SurfacePresentationClock.kt
++++ b/android/app/src/main/java/com/opencloudgaming/opennow/SurfacePresentationClock.kt
+@@ -13,31 +13,37 @@ internal class SurfacePresentationClock(
+     private val frameNs = 1_000_000_000L / fps.coerceAtLeast(1)
+     private var mediaAnchorNs = 0L
+     private var localAnchorNs = 0L
+-    private var lastMediaNs: Long? = null
++    private var lastMediaNs = 0L
++    private var lastTargetNs = 0L
++    private var anchored = false
+ 
+     fun next(mediaNs: Long, nowNs: Long): Long {
+         if (mode == SurfacePresentationMode.Immediate) return nowNs
+-        val previous = lastMediaNs
+         val target = localAnchorNs + (mediaNs - mediaAnchorNs)
+-        // One frame of headroom absorbs callback jitter. A pause or a backward timestamp
+-        // starts a fresh timeline rather than building a queue.
+-        val reset = previous == null || mediaNs <= previous || target < nowNs
+-        lastMediaNs = mediaNs
+-        if (reset) {
+-            mediaAnchorNs = mediaNs
+-            localAnchorNs = nowNs + frameNs
+-            return localAnchorNs
+-        }
+-        if (target - nowNs > 2 * frameNs) {
+-            // A catch-up burst must not move presentation backwards from two frames ahead
+-            // to one frame ahead. Clamp the newest frame to the same bounded horizon,
+-            // allowing the Surface to replace stale scheduled output without sawtooth pacing.
+-            mediaAnchorNs = mediaNs
+-            localAnchorNs = nowNs + 2 * frameNs
+-            return localAnchorNs
++        val lead = target - nowNs
++        val next = when {
++            !anchored -> anchor(mediaNs, nowNs + frameNs)
++            mediaNs <= lastMediaNs || lead <= -frameNs -> {
++                // A timestamp reset can follow a burst already scheduled two frames
++                // ahead. Do not submit a newer buffer before that burst.
++                anchor(mediaNs, maxOf(lastTargetNs, nowNs + frameNs))
++            }
++            lead > 2 * frameNs -> anchor(mediaNs, nowNs + 2 * frameNs)
++            // If just late, submit immediately without shifting every future frame
++            // another interval into the future. Keep the original media timeline.
++            else -> maxOf(target, nowNs)
+         }
+-        return target
++        anchored = true
++        lastMediaNs = mediaNs
++        lastTargetNs = next
++        return next
++    }
++
++    private fun anchor(mediaNs: Long, targetNs: Long): Long {
++        mediaAnchorNs = mediaNs
++        localAnchorNs = targetNs
++        return targetNs
+     }
+ 
+-    fun reset() { lastMediaNs = null }
++    fun reset() { anchored = false }
+ }
+diff --git a/android/app/src/test/java/com/opencloudgaming/opennow/DisplayRefreshRateTest.kt b/android/app/src/test/java/com/opencloudgaming/opennow/DisplayRefreshRateTest.kt
+index 8454376..38fc501 100644
+--- a/android/app/src/test/java/com/opencloudgaming/opennow/DisplayRefreshRateTest.kt
++++ b/android/app/src/test/java/com/opencloudgaming/opennow/DisplayRefreshRateTest.kt
+@@ -166,6 +166,44 @@ class DisplayRefreshRateTest {
+         assertEquals(2, selected?.id)
+     }
+ 
++    private val ready = SessionInfo(
++        sessionId = "a", status = 2, serverIp = "server", signalingServer = "server",
++        signalingUrl = "wss://example.invalid", negotiatedStreamProfile = NegotiatedStreamProfile(fps = 120),
++    )
++    private val playing = OpenNowUiState(
++        page = AppPage.Stream, streamStatus = "streaming", activeStreamSettings = StreamSettings(fps = 120),
++        streamSession = ready,
++    )
++
++    @Test fun returnedSixtyUsesSixtyHzWithoutChangingTheRequestedProfile() {
++        val session = ready.copy(monitorSnapshot = SessionMonitorSnapshot(requestedFps = 120, returnedFps = 60))
++        val state = playing.copy(streamSession = session)
++        val modes = listOf(mode(1, 60f), mode(2, 120f))
++        assertEquals(true, state.shouldRequestStreamRefresh())
++        assertEquals(1, selectStreamDisplayMode(modes, modes.last(), state.streamCadenceFps())?.id)
++        assertEquals(120, state.activeStreamSettings?.fps)
++        assertEquals(2, selectStreamDisplayMode(modes, modes.first(), playing.streamCadenceFps())?.id)
++    }
++
++    @Test fun invalidProviderRatesFallBackToNegotiatedThenLaunchProfile() {
++        val session = ready.copy(monitorSnapshot = SessionMonitorSnapshot(returnedFps = 0))
++        val state = playing.copy(activeStreamSettings = StreamSettings(fps = 90), streamSession = session)
++        assertEquals(120, state.streamCadenceFps())
++        assertEquals(90, state.copy(streamSession = session.copy(
++            negotiatedStreamProfile = NegotiatedStreamProfile(fps = 999),
++        )).streamCadenceFps())
++    }
++
++    @Test fun queuesPictureInPictureAndClosedSessionsReleaseTheRefreshRequest() {
++        assertEquals(true, playing.copy(streamStatus = "connecting").shouldRequestStreamRefresh())
++        assertEquals(false, playing.copy(streamSession = ready.copy(status = 1)).shouldRequestStreamRefresh())
++        assertEquals(false, playing.copy(streamSession = null).shouldRequestStreamRefresh())
++        assertEquals(false, playing.copy(androidPictureInPictureActive = true).shouldRequestStreamRefresh())
++        assertEquals(false, playing.copy(page = AppPage.Home).shouldRequestStreamRefresh())
++        assertEquals(false, playing.copy(streamStatus = "stopping").shouldRequestStreamRefresh())
++        assertEquals(true, playing.shouldRequestStreamRefresh())
++    }
++
+     private fun mode(
+         id: Int,
+         refreshRate: Float,
+diff --git a/android/app/src/test/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSamplerTest.kt b/android/app/src/test/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSamplerTest.kt
+index be2f143..994fd76 100644
+--- a/android/app/src/test/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSamplerTest.kt
++++ b/android/app/src/test/java/com/opencloudgaming/opennow/StreamRuntimeDiagnosticsSamplerTest.kt
+@@ -83,6 +83,31 @@ class StreamRuntimeDiagnosticsSamplerTest {
+         assertEquals(1, delivered)
+     }
+ 
++    @Test
++    fun overlayReusesFreshSamplesWithoutChangingReportDataOrLeakingAcrossSessions() = runBlocking {
++        var now = 0L
++        val sampler = StreamRuntimeDiagnosticsSampler(
++            scope = this,
++            elapsedRealtimeMs = { now },
++            readSnapshot = { includeDevice ->
++                if (includeDevice) AndroidRuntimeDiagnosticsSnapshot(batteryPercent = 81, batteryCharging = true)
++                else AndroidRuntimeDiagnosticsSnapshot(networkKind = AndroidNetworkKind.Wifi)
++            },
++        )
++        assertNull(sampler.recentStatus())
++        sampler.sampleIfDue { _, _ -> }!!.join()
++        now = 5_000
++        sampler.sampleIfDue { sample, _ -> assertNull(sample.batteryPercent) }!!.join()
++        assertEquals(81, sampler.recentStatus()?.batteryPercent)
++        assertTrue(sampler.recentStatus()!!.batteryCharging)
++        assertEquals(AndroidNetworkKind.Wifi, sampler.recentStatus()?.networkKind)
++        now = 15_001
++        assertNull(sampler.recentStatus())
++        sampler.sampleIfDue { _, _ -> }!!.join()
++        sampler.reset()
++        assertNull(sampler.recentStatus())
++    }
++
+     @Test
+     fun failedOptionalServiceIsRetriedWithoutFailingTheOwner() = runBlocking {
+         var now = 0L
+diff --git a/android/app/src/test/java/com/opencloudgaming/opennow/StreamStatusSamplingTest.kt b/android/app/src/test/java/com/opencloudgaming/opennow/StreamStatusSamplingTest.kt
+new file mode 100644
+index 0000000..02104d4
+--- /dev/null
++++ b/android/app/src/test/java/com/opencloudgaming/opennow/StreamStatusSamplingTest.kt
+@@ -0,0 +1,52 @@
++package com.opencloudgaming.opennow
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class StreamStatusSamplingTest {
++    private val passive = StreamStatsMetrics(battery = false, connection = false)
++    private val sample = AndroidRuntimeDiagnosticsSnapshot(batteryPercent = 62, networkKind = AndroidNetworkKind.Wifi)
++    private val calls = mutableListOf<String>()
++
++    private fun read(metrics: StreamStatsMetrics, recent: AndroidRuntimeDiagnosticsSnapshot? = null) =
++        readStreamStatus(
++            metrics, recent,
++            readBattery = { calls += "battery"; sample },
++            readNetwork = { calls += "network"; sample },
++            readWifiName = { calls += "ssid"; "Test" },
++        )
++
++    @Test fun fpsAndPingNeedNoAndroidServiceCalls() {
++        assertEquals(CompactStreamDeviceStatus(), read(passive))
++        assertEquals(emptyList<String>(), calls)
++    }
++
++    @Test fun defaultOverlayReusesBothSamplesWithoutReadingTheNetworkName() {
++        val status = read(StreamStatsMetrics(), sample)
++        assertEquals(62, status.batteryPercent)
++        assertEquals(AndroidNetworkKind.Wifi, status.networkKind)
++        assertNull(status.wifiName)
++        assertEquals(emptyList<String>(), calls)
++    }
++
++    @Test fun missingMeasurementsOnlyQuerySelectedServices() {
++        assertEquals(62, read(passive.copy(sessionBattery = true)).batteryPercent)
++        assertEquals(listOf("battery"), calls)
++        val network = read(passive.copy(connection = true))
++        assertNull(network.batteryPercent)
++        assertEquals(listOf("battery", "network"), calls)
++        assertEquals("Test", read(passive.copy(wifiSsid = true), sample).wifiName)
++        assertEquals(listOf("battery", "network", "ssid"), calls)
++    }
++
++    @Test fun networkRevocationDoesNotBreakBatteryOrAttemptSsidLookup() {
++        val status = readStreamStatus(
++            StreamStatsMetrics(wifiSsid = true), null, { sample },
++            { throw SecurityException("unavailable") }, { calls += "ssid"; "Test" },
++        )
++        assertEquals(62, status.batteryPercent)
++        assertEquals(AndroidNetworkKind.Unknown, status.networkKind)
++        assertEquals(emptyList<String>(), calls)
++    }
++}
+diff --git a/android/app/src/test/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicyTest.kt b/android/app/src/test/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicyTest.kt
+index 731141a..77df7a4 100644
+--- a/android/app/src/test/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicyTest.kt
++++ b/android/app/src/test/java/com/opencloudgaming/opennow/StreamSurfaceDecoderPolicyTest.kt
+@@ -24,6 +24,17 @@ class StreamSurfaceDecoderPolicyTest {
+         }
+     }
+ 
++    @Test fun snapdragonHighRefreshOnlyUsesAdvertisedStandardSurfaceSupport() {
++        for (name in listOf("c2.qti.avc.decoder", "c2.qti.hevc.decoder", "C2.QTI.AV1.DECODER")) {
++            assertTrue(useQualcommSurfaceLowLatency(name, 120, true, false))
++            assertFalse(useQualcommSurfaceLowLatency(name, 120, false, false))
++            assertFalse(useQualcommSurfaceLowLatency(name, 120, true, true))
++            assertFalse(useQualcommSurfaceLowLatency(name, 60, true, false))
++        }
++        assertFalse(useQualcommSurfaceLowLatency("c2.android.avc.decoder", 120, true, false))
++        assertFalse(useQualcommSurfaceLowLatency("c2.mtk.hevc.decoder", 120, true, false))
++    }
++
+     @Test fun sharpeningKeepsTextureFrames() {
+         assertFalse(shouldPreferDirectSdrSurface(sdr.copy(streamSharpeningEnabled = true)))
+     }
+diff --git a/android/app/src/test/java/com/opencloudgaming/opennow/SurfacePresentationClockTest.kt b/android/app/src/test/java/com/opencloudgaming/opennow/SurfacePresentationClockTest.kt
+index ecfc2a9..ea41223 100644
+--- a/android/app/src/test/java/com/opencloudgaming/opennow/SurfacePresentationClockTest.kt
++++ b/android/app/src/test/java/com/opencloudgaming/opennow/SurfacePresentationClockTest.kt
+@@ -76,6 +76,49 @@ class SurfacePresentationClockTest {
+         }
+     }
+ 
++    @Test fun lateNvstCallbackDoesNotAddAFrameOrShiftTheNextDeadline() {
++        for (fps in listOf(60, 120, 240, 360)) {
++            val clock = SurfacePresentationClock(fps)
++            val frame = 1_000_000_000L / fps
++            val start = 10_000_000_000L
++            assertEquals(start + frame, clock.next(0, start))
++            val late = start + 2 * frame + 1_000_000
++            assertEquals(late, clock.next(frame, late))
++            assertEquals(start + 3 * frame, clock.next(2 * frame, late + 100_000))
++        }
++    }
++
++    @Test fun discontinuityAfterBurstNeverMovesPresentationBackwards() {
++        val frame = 1_000_000_000L / 120
++        val clock = SurfacePresentationClock(120)
++        clock.next(0, 0)
++        val horizon = clock.next(5 * frame, 1)
++        assertEquals(2 * frame + 1, horizon)
++        assertEquals(horizon, clock.next(5 * frame, 2))
++        assertEquals(horizon, clock.next(0, 3))
++        clock.reset()
++        assertEquals(frame + 4, clock.next(0, 4))
++    }
++
++    @Test fun irregular120FpsDeliveryStaysMonotonicAndBoundedAcrossRepeatedStalls() {
++        val clock = SurfacePresentationClock(120)
++        val frame = 1_000_000_000L / 120
++        var previous = 0L
++        var now = 0L
++        for (i in 0..7199) {
++            now += when {
++                i % 480 == 0 -> 90_000_000L
++                i % 15 == 0 -> 1L
++                i % 15 == 1 -> 2 * frame
++                else -> frame
++            }
++            val target = clock.next(i % 600 * frame, now)
++            assertTrue(target in now..(now + 2 * frame))
++            assertTrue(target >= previous)
++            previous = target
++        }
++    }
++
+     @Test fun highFpsRetainsItsOwnSchedulingInterval() {
+         for (fps in listOf(120, 240, 360)) {
+             val clock = SurfacePresentationClock(fps)
+diff --git a/android/docs/streaming-overhaul.md b/android/docs/streaming-overhaul.md
+new file mode 100644
+index 0000000..c822c1d
+--- /dev/null
++++ b/android/docs/streaming-overhaul.md
+@@ -0,0 +1,52 @@
++# Galaxy S26 Ultra streaming work
++
++## Starting point
++
++The original checkout followed `main` at `b89e243` (2.7.0). The signed 2.8.0 release corresponds to `v2.8.0` at `0b94817`. The checkout advanced by fast-forward to `development/2.8.0` at `22b65cef39b2623e8fc0dafa9a37f14c6a722e4d`, which adds only handoff and verification notes after that tag. It includes the Space UI work.
++
++This development build keeps package `io.github.re05cc.unlimitnow`, version 2.8.0 (218), storage and preferences. The [existing release record](2.8-validation.md) has the verified APK and certificate fingerprints. The local ARM64 build is unsigned. Keep the installed application and its data in place. Before distributing an update, assign a higher version code, sign with the original protected identity and compare the certificate with the release record.
++
++## Behavior and measurements
++
++* The display and visible video surface follow the server's returned rate, then the negotiated profile, then the launch target. Short decoded FPS dips leave this choice unchanged. Entering picture-in-picture clears the refresh requests. Android controls the physical mode.
++* Direct SDR on an approved `c2.qti.` decoder can request Android low latency at 120 FPS and above when the codec advertises support. This preserves the existing vendor opt-in, texture fallback, 60 FPS AVC guard and HDR path. The `surface-tuning` diagnostic records the request. Actual codec behavior requires a device trace.
++* Direct NVST output submits frames less than one interval late immediately and retains the next media deadline. Pauses and timestamp resets re-anchor the clock. Burst scheduling stays within two intervals. WebRTC keeps its own pacing.
++* In direct surface diagnostics, `peakQueueDepth` counts queued and in-codec inputs. `peakDecodeMs` spans enqueue to codec callback, including time waiting for an input slot. `peakSubmitGapUs` is the largest gap between submissions to the surface. Each peak covers the period since the previous progress entry. These measurements end before panel scanout.
++* The detailed overlay shows decoded FPS against the target and uses general stream FPS if decoded FPS is unavailable. Receiver interval and deviation appear when available with latency enabled. The overlay reuses recent system readings and fetches missing values only for selected metrics. The initial battery sample supports the session delta. Wi-Fi names stay out of history.
++
++## Cloud checks
++
++Run from `android/` with the configured JDK, SDK and Rust toolchains. In this workspace, `. /workspace/android-tools/activate.sh` selects them and enters that directory. Run Gradle commands sequentially. If the Kotlin daemon fails during compilation, retry with `-Pkotlin.compiler.execution.strategy=in-process`.
++
++```bash
++./gradlew --no-configuration-cache -PunlimitnowAbi=x86_64 :buildSrc:test :app:testDebugUnitTest
++./gradlew --no-configuration-cache -PunlimitnowAbi=x86_64 :app:compileDebugAndroidTestKotlin
++cargo test --locked --manifest-path nvst/Cargo.toml --workspace
++python3 scripts/test_stream_ui_host.py
++./gradlew --no-configuration-cache -PunlimitnowAbi=arm64-v8a :app:assembleRelease
++./gradlew --no-configuration-cache -PunlimitnowAbi=arm64-v8a :app:dependencies --configuration releaseRuntimeClasspath > /tmp/unlimit-runtime.txt
++apk=app/build/outputs/apk/release/app-release-unsigned.apk
++bt="$ANDROID_HOME/build-tools/37.0.0"
++python3 scripts/audit_release_ads.py "$apk" /tmp/unlimit-runtime.txt "$bt/aapt2"
++"$bt/aapt2" dump badging "$apk"
++"$bt/zipalign" -c -P 16 4 "$apk"
++```
++
++The optional host runner adds Robolectric 4.18.1 only to its own Gradle invocation. It runs temporary copies of five Android test classes on API 35 with a 900 × 416 dp landscape window. The first run needs access to Maven for the Android image and test dependencies. Reports are in `app/build/reports/tests/streamUiHost/`. A connected Wi-Fi network and precise location permission are required for the positive SSID test.
++
++| Local verification | Observed result |
++| --- | --- |
++| Android unit and build logic | 1,546 app tests and 32 build tests passed |
++| Android UI and storage | 10 host fixtures passed, one connected Wi-Fi check skipped. Android instrumentation sources compiled. No connected device was available. |
++| Rust | 193 passed, isolated GCM setup benchmark ignored |
++| ARM64 release | Unsigned build passed the advertising audit and ZIP alignment check. All five AArch64 libraries have at least 16 KiB ELF LOAD alignment. |
++| Comparison with signed 218 | Compiled manifest bytes and resource dumps matched. Three libraries matched byte-for-byte. The C++ library differed only in its build ID. The NVST binary includes different Cargo paths and differs in size. Native sources are unchanged and exported JNI names match. |
++
++The separate `python3 scripts/check_translations.py` check reports 194 missing overrides in each of 14 locales. A fresh export of the original 2.8.0 tag produced identical output. Android falls back to English for those keys.
++
++## Physical comparison still required
++
++1. On the Galaxy S26 Ultra, record the original signed build's account state, favorites, library, saved settings and a prior performance report. Verify these again after a signed in-place update. Do not uninstall or clear data.
++2. Follow the [paired network protocol](2.8-streaming.md#physical-comparison-protocol). Keep the game, scene, region, network, codec, resolution, brightness, charging state and starting temperature comparable. Capture at least three runs per build. Start with WebRTC at 120 FPS and a 60 FPS control. Test NVST separately.
++3. Compare decoded FPS, stalls, recovery, packet loss, receiver intervals, the queue peaks and Android frame timing. Check the active display mode and actual decoder. Measure input-to-display delay with synchronized physical input and display capture. Use matched longer runs for battery drain and thermal throttling.
++4. Check 21:9 letterboxing, touch pass-through, external mouse, controller, picture-in-picture return, rotation, HDR, sharpening and recording transitions. Include the [previously unresolved stretch screenshot check](2.8-validation.md). Record the session profile and any fallback before interpreting changes.
+diff --git a/android/scripts/test_stream_ui_host.py b/android/scripts/test_stream_ui_host.py
+new file mode 100644
+index 0000000..2e6b0c1
+--- /dev/null
++++ b/android/scripts/test_stream_ui_host.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++"""Run selected Android tests on a host JVM without a device or signing keys."""
++
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++
++
++ANDROID = Path(__file__).resolve().parents[1]
++TEST_DIR = ANDROID / "app/src/androidTest/java/com/opencloudgaming/opennow"
++SUITES = (
++    "StreamStatusLetterbox",
++    "StreamStatusDeviceInfo",
++    "StreamTimingOverlay",
++    "PerformanceHistory",
++    "PerformanceHistoryUi",
++)
++RUNNER = """@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
++@org.robolectric.annotation.Config(sdk = [35], qualifiers = "w900dp-h416dp-land-xhdpi", application = android.app.Application::class)
++@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
++"""
++# Keep host dependencies and generated test copies out of the regular build.
++INIT = """
++gradle.beforeProject { p ->
++    if (p.path != ':app') return
++    p.plugins.withId('com.android.application') {
++        p.android.testOptions.unitTests.includeAndroidResources = true
++        p.android.sourceSets.test.kotlin.directories.add(System.getProperty('unlimitnow.hostTests'))
++        p.dependencies.add('testImplementation', 'org.robolectric:robolectric:4.18.1')
++        p.dependencies.add('testImplementation', 'androidx.compose.ui:ui-test-junit4')
++        p.tasks.withType(Test).configureEach {
++            maxHeapSize = '4g'
++            systemProperty 'user.home', new File(p.gradle.gradleUserHomeDir, 'robolectric').absolutePath
++            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
++            ['https.proxyHost', 'https.proxyPort', 'javax.net.ssl.trustStore'].each { key ->
++                if (System.getProperty(key)) systemProperty key, System.getProperty(key)
++            }
++            testLogging { events 'skipped', 'failed' }
++        }
++    }
++}
++gradle.projectsEvaluated {
++    def app = gradle.rootProject.findProject(':app')
++    if (!app) return
++    app.tasks.named('testDebugUnitTest').configure {
++        reports.junitXml.outputLocation.set(app.layout.buildDirectory.dir('test-results/streamUiHost'))
++        reports.html.outputLocation.set(app.layout.buildDirectory.dir('reports/tests/streamUiHost'))
++    }
++}
++"""
++
++
++def main():
++    with tempfile.TemporaryDirectory(prefix="stream-ui-") as tmp:
++        folder = Path(tmp)
++        init = folder / "host.gradle"
++        init.write_text(INIT)
++        for suite in SUITES:
++            name = suite + "InstrumentedTest"
++            source = (TEST_DIR / f"{name}.kt").read_text()
++            declaration = f"class {name} "
++            if source.count(declaration) != 1 or "@RunWith(" in source:
++                raise ValueError(f"Check host runner compatibility for {name}")
++            (folder / f"{name}.kt").write_text(source.replace(declaration, RUNNER + declaration))
++        result = subprocess.run(
++            ["./gradlew", "--no-configuration-cache", "--console=plain", "-PunlimitnowAbi=x86_64",
++             f"-Dunlimitnow.hostTests={folder}", "-I", str(init), *sys.argv[1:],
++             ":app:testDebugUnitTest", "--tests", "*InstrumentedTest"],
++            cwd=ANDROID,
++        )
++        return result.returncode
++
++
++if __name__ == "__main__":
++    sys.exit(main())
