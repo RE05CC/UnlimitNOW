@@ -18,9 +18,16 @@ class BaselineDeviceSmokeTest {
         val handle = NvstBridge.create()
         try {
             assertNotEquals(0L, handle)
+            // Exercise JNI signatures without starting capture or opening a socket.
+            NvstBridge.microphoneGeneration(handle, 1L)
+            NvstBridge.microphoneGeneration(handle, 0L)
+            NvstBridge.microphoneGeneration(handle, 2L)
+            assertFalse(NvstBridge.microphoneFrame(handle, 1L, ShortArray(480), 0L, true))
         } finally {
             NvstBridge.stop(handle)
             assertFalse(NvstBridge.input(handle, byteArrayOf(), false))
+            assertFalse(NvstBridge.microphoneFrame(handle, 2L, ShortArray(480), 0L, true))
+            NvstBridge.stop(handle)
         }
     }
 

@@ -25,7 +25,7 @@ use std::{
 struct Attachment {
     stopped: AtomicBool,
     microphone: Mutex<Option<microphone::MicrophoneEncoder>>,
-    microphone_permit: Mutex<Arc<AtomicBool>>,
+    microphone_permit: Mutex<microphone::CapturePermit>,
     control: Mutex<Option<NvstUdpReceiverControl>>,
     feedback: Mutex<Option<SharedNvstFeedback>>,
 }
@@ -43,6 +43,10 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_create(
     _: JNIEnv,
     _: JObject,
 ) -> jlong {
+    register_attachment()
+}
+
+fn register_attachment() -> i64 {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     attachments()
         .lock()
@@ -56,13 +60,17 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_stop(
     _: JObject,
     id: jlong,
 ) {
-    if let Some(state) = attachment(id) {
+    stop_attachment(id);
+}
+
+fn stop_attachment(id: i64) {
+    // An idle attachment may never enter run() (startup cancellation or
+    // worker creation failure). Detach first. A running worker holds its
+    // own Arc until both receiver loops and JNI delivery have finished.
+    let removed = attachments().lock().unwrap().remove(&id);
+    if let Some(state) = removed {
         state.stopped.store(true, Ordering::Release);
-        state
-            .microphone_permit
-            .lock()
-            .unwrap()
-            .store(false, Ordering::Release);
+        state.microphone_permit.lock().unwrap().replace(0);
         if let Some(control) = state.control.lock().unwrap().as_ref() {
             let _ = control.stop();
         }
@@ -89,26 +97,25 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_input(
     control.is_some_and(|c| c.queue_input(bytes, partial != 0).is_ok()) as jboolean
 }
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_microphoneEnabled(
+pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_microphoneGeneration(
     _: JNIEnv,
     _: JObject,
     id: jlong,
-    enabled: jboolean,
+    generation: jlong,
 ) {
     if let Some(state) = attachment(id) {
         let mut permit = state.microphone_permit.lock().unwrap();
-        // Revoke queued frames permanently, even if unmute follows before dequeue.
-        permit.store(false, Ordering::Release);
-        *permit = Arc::new(AtomicBool::new(
-            enabled != 0 && !state.stopped.load(Ordering::Acquire),
-        ));
+        if !state.stopped.load(Ordering::Acquire) {
+            permit.replace(generation);
+        }
     }
 }
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_microphone(
+pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_microphoneFrame(
     env: JNIEnv,
     _: JObject,
     id: jlong,
+    generation: jlong,
     pcm: JShortArray,
     timestamp: jlong,
     restart: jboolean,
@@ -121,10 +128,14 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_microphone(
     {
         return 0;
     }
-    let permit = state.microphone_permit.lock().unwrap().clone();
-    if !permit.load(Ordering::Acquire) {
+    let Some(permit) = state
+        .microphone_permit
+        .lock()
+        .unwrap()
+        .for_capture(generation)
+    else {
         return 0;
-    }
+    };
     let mut samples = [0_i16; microphone::FRAME_SAMPLES];
     if env.get_short_array_region(&pcm, 0, &mut samples).is_err() {
         return 0;
@@ -147,6 +158,7 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_microphone(
     let control = state.control.lock().unwrap().clone();
     control.is_some_and(|c| {
         !state.stopped.load(Ordering::Acquire)
+            && permit.load(Ordering::Acquire)
             && c.send_microphone(payload, timestamp as u32, restart != 0, permit)
     }) as jboolean
 }
@@ -416,7 +428,8 @@ fn run(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if last_stats.elapsed() >= Duration::from_secs(1) {
-            let detail = measurements.take(feedback.network_metrics(), feedback.qos_packet_snapshot());
+            let detail =
+                measurements.take(feedback.network_metrics(), feedback.qos_packet_snapshot());
             event(env, callback, "network", &detail).map_err(|e| e.to_string())?;
             last_stats = Instant::now();
         }
@@ -446,4 +459,39 @@ pub extern "system" fn Java_com_opencloudgaming_opennow_NvstBridge_run(
         }
     }
     attachments().lock().unwrap().remove(&id);
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::*;
+
+    #[test]
+    fn idle_handles_can_stop_without_ever_entering_the_media_loop() {
+        for _ in 0..256 {
+            let id = register_attachment();
+            let weak = Arc::downgrade(&attachment(id).unwrap());
+            stop_attachment(id);
+            stop_attachment(id);
+            assert!(attachment(id).is_none());
+            assert!(weak.upgrade().is_none());
+        }
+    }
+
+    #[test]
+    fn stopping_hides_an_active_handle_and_does_not_cancel_a_replacement() {
+        let id = register_attachment();
+        let worker = attachment(id).unwrap();
+        let queued = {
+            let mut capture = worker.microphone_permit.lock().unwrap();
+            capture.replace(7);
+            capture.for_capture(7).unwrap()
+        };
+        let fresh = register_attachment();
+        stop_attachment(id);
+        assert!(worker.stopped.load(Ordering::Acquire));
+        assert!(!queued.load(Ordering::Acquire));
+        assert!(attachment(id).is_none());
+        assert!(!attachment(fresh).unwrap().stopped.load(Ordering::Acquire));
+        stop_attachment(fresh);
+    }
 }

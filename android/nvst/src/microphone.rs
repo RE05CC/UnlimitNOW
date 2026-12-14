@@ -1,5 +1,31 @@
 //! 10 ms, mono 48 kHz Opus voice on the DTLS bundle.
 use opus::{Application, Bitrate, Channels, Encoder};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
+/// The capture worker can enter JNI after mute or after another unmute.
+/// A generation must match at entry. Its revocable permit then travels with
+/// the packet so the socket thread can also reject frames still queued.
+#[derive(Default)]
+pub(crate) struct CapturePermit(Option<(i64, Arc<AtomicBool>)>);
+
+impl CapturePermit {
+    pub(crate) fn replace(&mut self, generation: i64) {
+        if let Some((_, previous)) = self.0.take() {
+            previous.store(false, Ordering::Release);
+        }
+        if generation > 0 {
+            self.0 = Some((generation, Arc::new(AtomicBool::new(true))));
+        }
+    }
+
+    pub(crate) fn for_capture(&self, generation: i64) -> Option<Arc<AtomicBool>> {
+        let (current, permit) = self.0.as_ref()?;
+        (*current == generation).then(|| Arc::clone(permit))
+    }
+}
 
 const SAMPLE_RATE: u32 = 48_000;
 // GFN's native microphone expects 10 ms frames. See OpenNOW #1014.
@@ -34,6 +60,24 @@ impl MicrophoneEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mute_and_reconnect_revoke_in_flight_and_not_yet_submitted_frames() {
+        let mut control = CapturePermit::default();
+        assert!(control.for_capture(0).is_none());
+        control.replace(1);
+        let queued = control.for_capture(1).unwrap();
+        assert!(queued.load(Ordering::Acquire));
+        control.replace(0);
+        control.replace(2);
+        assert!(!queued.load(Ordering::Acquire));
+        assert!(control.for_capture(1).is_none());
+        let resumed = control.for_capture(2).unwrap();
+        control.replace(3);
+        assert!(!resumed.load(Ordering::Acquire));
+        assert!(control.for_capture(2).is_none());
+        assert!(control.for_capture(3).is_some());
+    }
+
     #[test]
     fn microphone_packets_are_plain_ten_millisecond_opus() {
         let mut encoder = MicrophoneEncoder::new().unwrap();

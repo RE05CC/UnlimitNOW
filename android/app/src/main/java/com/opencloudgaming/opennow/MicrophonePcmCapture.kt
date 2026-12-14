@@ -18,28 +18,23 @@ private const val MICROPHONE_FRAME_SAMPLES = MICROPHONE_SAMPLE_RATE / 100
 internal class MicrophonePcmCapture(
     private val context: Context,
     private val deviceId: String,
-    private val ready: () -> Boolean,
-    private val send: (ShortArray, Long, Boolean) -> Boolean,
+    private val gate: MicrophoneCaptureGate,
+    private val send: (Long, ShortArray, Long, Boolean) -> Boolean,
     private val error: (String) -> Unit,
 ) {
-    private val generation = java.util.concurrent.atomic.AtomicInteger()
-    @Volatile var enabled = false
-        set(value) {
-            if (field != value) { generation.incrementAndGet(); field = value }
-        }
-    @Volatile private var closed = false
     private val worker = Thread(::capture, "OpenNOW-microphone")
 
     fun start() = worker.start()
-    fun stop() { closed = true; enabled = false }
+    fun setEnabled(enabled: Boolean) = gate.setEnabled(enabled)
+    fun setReady(ready: Boolean) = gate.setReady(ready)
+    fun stop() = gate.close()
     fun awaitStopped() = worker.join()
 
     private fun capture() {
         var timestamp = 0L
-        while (!closed) {
-            if (!enabled || !ready()) { Thread.sleep(10); continue }
-            val captureGeneration = generation.get()
-            fun active() = !closed && enabled && ready() && generation.get() == captureGeneration
+        while (true) {
+            val captureGeneration = gate.awaitCapture() ?: return
+            fun active() = gate.isActive(captureGeneration)
             var recorder: AudioRecord? = null
             var echo: AcousticEchoCanceler? = null
             var noise: NoiseSuppressor? = null
@@ -47,6 +42,7 @@ internal class MicrophonePcmCapture(
                 check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                     "Microphone permission is unavailable"
                 }
+                if (!active()) continue
                 val minimum = AudioRecord.getMinBufferSize(MICROPHONE_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
                 check(minimum > 0) { "48 kHz microphone capture is unavailable" }
                 recorder = AudioRecord.Builder()
@@ -77,22 +73,21 @@ internal class MicrophonePcmCapture(
                         // Recheck after read so muting cannot enqueue newly captured speech.
                         if (!active()) break
                         if (restart) timestamp = android.os.SystemClock.elapsedRealtime() * (MICROPHONE_SAMPLE_RATE / 1000)
-                        check(send(samples, timestamp, restart)) { "Microphone transport is unavailable" }
+                        check(send(captureGeneration, samples, timestamp, restart)) { "Microphone transport is unavailable" }
                         timestamp += samples.size
                         restart = false
                         filled = 0
                     }
                 }
             } catch (failure: Exception) {
-                if (active()) {
-                    enabled = false
+                if (gate.disableIfCurrent(captureGeneration)) {
                     error(failure.message ?: "Microphone capture failed")
                 }
             } finally {
                 runCatching { recorder?.stop() }
                 runCatching { echo?.release() }
                 runCatching { noise?.release() }
-                recorder?.release()
+                runCatching { recorder?.release() }
             }
         }
     }

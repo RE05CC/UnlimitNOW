@@ -115,6 +115,7 @@ internal class AndroidStreamRecorder(
     private val audioDroppedBlocks = AtomicLong(0L)
     private val videoDroppedFrames = AtomicLong(0L)
     private val inputFailure = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    private val localMicrophoneGate = MicrophoneCaptureGate {}
     private var microphoneCapture: MicrophonePcmCapture? = null
     private var cameraCapture: RecordingCameraCapture? = null
     private var cameraDrawer: GlRectDrawer? = null
@@ -366,6 +367,7 @@ internal class AndroidStreamRecorder(
             if (stopRequested.get()) return
             stopTimeNs = SystemClock.elapsedRealtimeNanos()
             stopRequested.set(true)
+            localMicrophoneGate.close()
         }
         val worker = workerThread
         if (worker != null) LockSupport.unpark(worker)
@@ -432,13 +434,19 @@ internal class AndroidStreamRecorder(
         }
         if (includeMicrophone && !usesSharedMicrophone) {
             microphoneCapture = MicrophonePcmCapture(appContext, microphoneDeviceId,
-                ready = { !stopRequested.get() },
-                send = { samples, _, _ ->
+                gate = localMicrophoneGate,
+                send = { _, samples, _, _ ->
                     queueMicrophoneAudio(samples)
                     true
                 },
                 error = { inputFailure.compareAndSet(null, "Microphone: $it") },
-            ).also { it.enabled = true; it.start() }
+            ).also {
+                // The gate is closed permanently by stop(), including when
+                // recording ends before this worker has finished starting.
+                it.setReady(true)
+                it.setEnabled(true)
+                it.start()
+            }
         }
     }
 

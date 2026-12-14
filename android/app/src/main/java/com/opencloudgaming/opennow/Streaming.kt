@@ -2720,7 +2720,11 @@ class NativeStreamClient(
                     transport.muted = audioMuted
                     transport.setMicrophoneEnabled(!microphoneMuted)
                     nvstTransport = transport
-                    enqueueNativeLifecycleOperation("nvst-start") { transport.start() }
+                    if (!enqueueNativeLifecycleOperation("nvst-start") { transport.start() }) {
+                        nvstTransport = null
+                        transport.stop()
+                        error("NVST lifecycle worker is unavailable")
+                    }
                 }
             }.onFailure { failStream("NVST startup failed: ${it.javaClass.simpleName}", generation) }
             return

@@ -154,8 +154,8 @@ internal object NvstBridge {
     external fun run(handle: Long, context: String, callback: NvstTransport)
     external fun stop(handle: Long)
     external fun input(handle: Long, bytes: ByteArray, partial: Boolean): Boolean
-    external fun microphoneEnabled(handle: Long, enabled: Boolean)
-    external fun microphone(handle: Long, samples: ShortArray, timestamp: Long, restart: Boolean): Boolean
+    external fun microphoneGeneration(handle: Long, generation: Long)
+    external fun microphoneFrame(handle: Long, generation: Long, samples: ShortArray, timestamp: Long, restart: Boolean): Boolean
     external fun keyframe(handle: Long)
 }
 
@@ -174,28 +174,17 @@ internal class NvstTransport(
     private val recordingAudio: (ByteBuffer) -> Unit = {},
     private val recordingMicrophone: (ShortArray) -> Unit = {},
 ) {
-    private val handle = NvstBridge.create()
     @Volatile private var stopped = false
-    @Volatile var inputReady = false
-        private set
+    @Volatile private var inputChannelReady = false
+    val inputReady get() = inputChannelReady && !stopped
     @Volatile var muted = false
-    private val microphone = MicrophonePcmCapture(context.applicationContext, settings.microphoneDeviceId,
-        ready = { inputReady && !stopped },
-        send = { samples, timestamp, restart ->
-            recordingMicrophone(samples)
-            NvstBridge.microphone(handle, samples, timestamp, restart)
-        },
-        error = { detail ->
-            NvstBridge.microphoneEnabled(handle, false)
-            event("microphone-error", detail)
-        })
-    fun setMicrophoneEnabled(enabled: Boolean) {
-        val capture = enabled && !stopped && settings.microphoneMode != MicrophoneMode.Disabled
-        if (microphone.enabled == capture) return
-        NvstBridge.microphoneEnabled(handle, capture)
-        microphone.enabled = capture
-    }
-    private val finished = java.util.concurrent.CountDownLatch(1)
+    private val microphone = MicrophonePcmCapture(
+        context.applicationContext, settings.microphoneDeviceId,
+        gate = MicrophoneCaptureGate(::publishMicrophoneGeneration),
+        send = ::sendMicrophoneFrame,
+        error = { detail -> event("microphone-error", detail) },
+    )
+    private val worker = Thread(::runMedia, "OpenNOW-NVST-media")
     private var decoder: VideoDecoder? = null
     @Volatile private var audio: NvstAudioOutput? = null
     private var needsKeyframe = true
@@ -216,37 +205,72 @@ internal class NvstTransport(
     private val decodedSize = DecodedResolutionTracker()
     private val initialDecoderSize = nvstDecoderInitialSize(session, settings)
 
+    // Allocate only after the Kotlin workers have been constructed. Native
+    // stop also owns handles for which run() was never entered.
+    private val handle = NvstBridge.create()
+
+    private fun publishMicrophoneGeneration(generation: Long) {
+        NvstBridge.microphoneGeneration(handle, generation)
+    }
+
+    private fun sendMicrophoneFrame(
+        generation: Long, samples: ShortArray, timestamp: Long, restart: Boolean,
+    ): Boolean {
+        recordingMicrophone(samples)
+        return NvstBridge.microphoneFrame(handle, generation, samples, timestamp, restart)
+    }
+
+    fun setMicrophoneEnabled(enabled: Boolean) {
+        microphone.setEnabled(enabled && !stopped && settings.microphoneMode != MicrophoneMode.Disabled)
+    }
+
+    private fun updateInputChannel(ready: Boolean) {
+        inputChannelReady = ready
+        microphone.setReady(ready)
+    }
+
     fun start() {
-        Thread({
+        if (stopped) return
+        try {
+            worker.start()
+        } catch (error: Throwable) {
+            stop()
+            event("error", "NVST worker failed to start (${error.javaClass.simpleName})")
+        }
+    }
+
+    private fun runMedia() {
+        try {
+            if (stopped) return
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
+            microphone.start()
+            NvstBridge.run(handle, nvstSessionContext(session, settings), this)
+        } catch (error: Exception) {
+            if (!stopped) {
+                NativeInputDiagnostics.addRetained("nvst.failure", boundedJavaCrashTrace(error))
+                event("error", nvstFailureDetail(error))
+            }
+        } finally {
+            stop()
             try {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
-                microphone.start()
-                NvstBridge.run(handle, nvstSessionContext(session, settings), this)
-            } catch (error: Exception) {
-                if (!stopped) {
-                    NativeInputDiagnostics.addRetained("nvst.failure", boundedJavaCrashTrace(error))
-                    event("error", nvstFailureDetail(error))
-                }
-            } finally {
-                stopped = true
-                inputReady = false
-                microphone.stop()
                 microphone.awaitStopped()
+            } finally {
                 runCatching { decoder?.release() }
                 runCatching { audio?.close() }
-                finished.countDown()
             }
-        }, "OpenNOW-NVST-media").start()
+        }
     }
 
     fun stop() {
-        microphone.stop()
         stopped = true
-        inputReady = false
+        inputChannelReady = false
+        microphone.stop()
         NvstBridge.stop(handle)
     }
 
-    fun awaitStopped() { finished.await() }
+    // Start and join are serialized by the native lifecycle executor. A
+    // canceled or rejected start has no thread to wait for.
+    fun awaitStopped() = worker.join()
 
     fun sendInput(bytes: ByteArray, partial: Boolean): Boolean {
         if (stopped || !inputReady) return false
@@ -267,8 +291,8 @@ internal class NvstTransport(
         if (stopped) return
         if (kind == "stage") NativeInputDiagnostics.add(detail)
         when (kind) {
-            "input-ready" -> inputReady = true
-            "input-unavailable", "error" -> inputReady = false
+            "input-ready" -> updateInputChannel(true)
+            "input-unavailable", "error" -> updateInputChannel(false)
         }
         if (kind == "connected") {
             statsAt = SystemClock.elapsedRealtime()
