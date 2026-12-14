@@ -1,6 +1,6 @@
 # UnlimitNOW Android · Renaissance handoff
 
-**Resume on `development/renaissance`.** The fixed checkpoint is `renaissance/handoff-2026-12-14`. The [copy-ready prompt](next-codex.md) is for the next Codex session. Continue native Android work for the **Samsung Galaxy S26 Ultra**. The app is **3.1.0-dev (221)** with 3.2 engineering and qualification in progress. There is no qualified 3.2 release.
+**Resume on `development/renaissance`.** The fixed source handoff is `renaissance/handoff-2026-12-14` at `cd4eb3d5079d56c5295ad7ac829d3e5acd40995b`. The subsequent documentation adds the lint outcome and recovery checks. The [copy-ready prompt](next-codex.md) is for the next Codex session. Continue native Android work for the **Samsung Galaxy S26 Ultra**. The app is **3.1.0-dev (221)** with 3.2 engineering and qualification in progress. There is no qualified 3.2 release.
 
 ## Recover the right checkout
 
@@ -38,6 +38,8 @@ git merge-base --is-ancestor a26c47fe8894fda20a1b0058c1c53afa0f8db083 HEAD
 | `renaissance/3.1.0-dev` | `b28f0c9737344fb4c1c756e45616e8dc1433936d` | [Profiles and overlay, code 221](renaissance-3.1.md) |
 | Last application change and verified APK | `a26c47fe8894fda20a1b0058c1c53afa0f8db083` | Post-3.1 qualification work, still code 221 |
 | Cloud setup and experiment | `ef42c6045dd1a64f05244c7a4f75dc1567a7d211` | Preserved installer and separate NVST draft. No application change. |
+
+The recovery steps above were exercised in a new GitHub checkout starting at `22b65cef` with only main configured for routine fetches. The original patch was also reconstructed in a temporary index and matched the phase-one Git tree exactly. A complete standalone source bundle passed a fresh clone and `git fsck --full`.
 
 Roll back **source** for comparisons in a separate checkout. A Git tag does not make an Android data downgrade safe.
 
@@ -108,9 +110,27 @@ The first Android lint attempt exhausted the default 6 GiB Gradle heap. This is 
 - The earlier Android 17 software emulator passed three context-free ART tests. No KVM was available and full boot was unstable. Those checks predate the latest JNI work. They are excluded from the total.
 - **No signed upgrade, Galaxy hardware run or live streaming comparison was completed.** Performance, HDR, extended use, actual controller latency, temperature, energy and server behavior still need physical qualification.
 
+## Android lint follow-up
+
+**Incomplete.** The larger-heap command above ran for 16 min 45 s and failed in `:app:lintAnalyzeDebug`. The Kotlin analyzer raised `KotlinIllegalArgumentExceptionWithAttachments` while resolving `LLFirPartialBodyResolveTarget` to `BODY_RESOLVE` in `OpenNowStreamSurface.kt`. The trace includes `FirKotlinUastResolveProviderService.resolveSyntheticJavaPropertyAccessorCall`. There is no final lint report. This is an analysis failure. Its location alone does not identify an app defect. Gradle release assembly and the regression suites are separate checks.
+
+The installed AGP 9.4.0 uses K2 for lint. Its `android.lint.useK2Uast` option was removed in 9.3. Keep the existing app Kotlin language mode. For a local reproduction, set `LINT_PRINT_STACKTRACE=true` for the command above and inspect the innermost cause privately. Do not upload logs or build scans. Before changing production code, isolate the triggering expression in a disposable checkout. Avoid hiding the crash with a blanket suppression.
+
+The unfinished `lint-definite.xml` recorded **1 fatal, 52 error, 157 warning and 13 informational entries**. The list below identifies the 53 most severe entries at `a26c47f`. Counts include repeat findings on the same line. No complete 2.8 lint comparison exists. Git blame places 52 entries on unchanged lines from the base or earlier. The catalog rail line was edited in `ccbff71`, but 2.8 already used the same layout container there.
+
+| Rule | Count | Files and lines to inspect |
+| --- | ---: | --- |
+| `ReferenceType` | 1 | `res/values/unlimitnow_brand.xml` 3, launcher mipmap alias to drawable. Retain the existing adaptive and fallback icons. |
+| `RestrictedApi` | 9 | `MainActivity.kt` 265, 271, 298, 864, 880. Review AndroidX key dispatch and preserve volume, controller and fallback routing. |
+| `ContextCastToActivity` | 2 | `OpenNowScreens.kt` 2256 and `OpenNowStreamControls.kt` 830. Check `LocalActivity` and null behavior. |
+| `LocalContextGetResourceValueCall` | 40 | `GameDetailInteractions.kt` 26, `OpenNowCatalogScreens.kt` 5334 and 5374, `OpenNowDeveloperOptions.kt` 26 entries on lines 110–301, `OpenNowLoginScreens.kt` 125, 132 and 287, `OpenNowSettingsPanels.kt` 531, 538, 858, 870, 879 and 1621, `OpenNowSettingsScreens.kt` 721 and 1033. Retest configuration and locale changes. |
+| `UnusedBoxWithConstraintsScope` | 1 | `OpenNowCatalogScreens.kt` 2448. Compare a regular `Box` for the rail, including width, bleed, padding and scrolling in both orientations. |
+
+The separate provisional file had 43 conditional entries, including eight `MissingPermission` and one `NotificationPermission`. Check the merged manifest, runtime grants and API guards before interpreting those. Do not add permissions from an incomplete report. No lint rule, build setting or application behavior was changed for this handoff.
+
 ## Artifacts and signing
 
-The [artifact branch at 932cf62](https://github.com/RE05CC/UnlimitNOW/tree/932cf6232812a5b2c4efd999b52c1f9aa6d6c592) is separate from source. Download it or fetch `artifacts/renaissance-a26c47f` in a separate checkout. Run `sha256sum -c SHA256SUMS` there. The archive includes the original patch (SHA-256 `829d8faad602f19ccca786648b3d1ead407828f554cad2cae49fcef0cbee71ba`) and fixture, all milestone APKs, [automated evidence](https://github.com/RE05CC/UnlimitNOW/blob/932cf6232812a5b2c4efd999b52c1f9aa6d6c592/evidence/verification.json), the offline Galaxy qualification kit and a gallery. Open `previews/index.html` locally. It compares 16 earlier and 42 later Compose host snapshots at 416 × 900 and 900 × 416 dp. The later UI revision was `5c9b7d1`. The account and stream data in the previews are fixtures. The remote archive was fetched in a new repository and all 76 listed checksums plus the four nested phase-one checksums passed.
+The [artifact branch at 932cf62](https://github.com/RE05CC/UnlimitNOW/tree/932cf6232812a5b2c4efd999b52c1f9aa6d6c592) is separate from source. Download it or fetch `artifacts/renaissance-a26c47f` in a separate checkout. Run `sha256sum -c SHA256SUMS` there. The archive includes the original patch (SHA-256 `829d8faad602f19ccca786648b3d1ead407828f554cad2cae49fcef0cbee71ba`) and fixture, all milestone APKs, [automated evidence](https://github.com/RE05CC/UnlimitNOW/blob/932cf6232812a5b2c4efd999b52c1f9aa6d6c592/evidence/verification.json), the offline Galaxy qualification kit and a gallery. Open `previews/index.html` locally. It compares 16 earlier and 42 later Compose host snapshots at 416 × 900 and 900 × 416 dp. The later UI revision was `5c9b7d1`. The account and stream data in the previews are fixtures. The remote archive was fetched in a new repository and all 76 listed checksums plus the four nested phase-one checksums passed. The extracted Galaxy kit passed all 19 tests and reproduced its blank template. Those tests are included in the Python total above.
 
 | Host preview | Portrait | Landscape |
 | --- | --- | --- |
