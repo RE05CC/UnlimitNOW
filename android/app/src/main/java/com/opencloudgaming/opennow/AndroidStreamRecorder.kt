@@ -199,10 +199,11 @@ internal class AndroidStreamRecorder(
     }
 
     fun queueMicrophoneAudio(samples: ShortArray) {
-        if (!acceptingInput || !includeMicrophone) return
-        val bytes = ByteBuffer.allocate(samples.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        bytes.asShortBuffer().put(samples)
-        queueMicrophoneAudio(bytes, DEFAULT_SAMPLE_RATE, 1)
+        synchronized(inputGate) {
+            if (!acceptingInput || !includeMicrophone) return
+            val durationNs = samples.size * 1_000_000_000L / RecordingAudioMixer.SAMPLE_RATE
+            audioMixer?.queueMicrophone(samples, SystemClock.elapsedRealtimeNanos() - durationNs)
+        }
     }
 
     fun onSharedMicrophoneError(message: String) {

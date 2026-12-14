@@ -279,10 +279,10 @@ class NativeStreamClient(
             .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
             .setUseStereoInput(false)
             .setSamplesReadyCallback { samples ->
-                if (!microphoneMuted && samples.audioFormat == android.media.AudioFormat.ENCODING_PCM_16BIT) {
-                    streamRecorder?.takeIf { it.usesSharedMicrophone }?.queueMicrophoneAudio(
-                        ByteBuffer.wrap(samples.data), samples.sampleRate, samples.channelCount,
-                    )
+                if (microphoneSwitch.peerActive && samples.audioFormat == android.media.AudioFormat.ENCODING_PCM_16BIT) {
+                    withRecordingMicrophone { recorder ->
+                        recorder.queueMicrophoneAudio(ByteBuffer.wrap(samples.data), samples.sampleRate, samples.channelCount)
+                    }
                 }
             }
             .setUseStereoOutput(true)
@@ -447,7 +447,7 @@ class NativeStreamClient(
     private var lastIceState: PeerConnection.IceConnectionState? = null
     private var iceUnreachableSinceMs: Long? = null
     private var audioMuted = false
-    @Volatile private var microphoneMuted = true
+    private val microphoneSwitch = StreamMicrophoneSwitch(audioDeviceModule::setMicrophoneMute)
     private var virtualButtons = 0
     private val virtualButtonPressSources = mutableMapOf<Int, MutableSet<String>>()
     private var virtualLeftTrigger = 0
@@ -1039,10 +1039,8 @@ class NativeStreamClient(
         onStats(StreamRuntimeStats())
         // Revoke the old transport first. The new transport applies the
         // session's mute decision before starting either input pipeline.
-        microphoneMuted = true
-        audioDeviceModule.setMicrophoneMute(true)
         closeTransport(clearInputState = false)
-        microphoneMuted = !microphoneEnabled || settings.microphoneMode == MicrophoneMode.Disabled
+        microphoneSwitch.setRequested(microphoneEnabled && settings.microphoneMode != MicrophoneMode.Disabled)
         armControllerMouseAssistForSession()
         recordStreamDiagnostic(
             "start session=${streamDiagnosticId(session.sessionId)} status=${session.status} server=${session.serverIp.take(96)} signaling=${signalingUrlForDiagnostics(session.signalingUrl, session.sessionId)} settings=${settings.resolution}/${settings.fps}/${settings.codec} bitrate=${settings.maxBitrateMbps} microphone=${settings.microphoneMode.name}",
@@ -2126,16 +2124,25 @@ class NativeStreamClient(
         }
     }
 
+    private inline fun withRecordingMicrophone(queue: (AndroidStreamRecorder) -> Unit) {
+        val recorder = streamRecorder?.takeIf { it.usesSharedMicrophone } ?: return
+        try {
+            queue(recorder)
+        } catch (failure: Exception) {
+            recorder.onSharedMicrophoneError("Recording input failed (${failure.javaClass.simpleName})")
+        }
+    }
+
     fun setMicrophoneEnabled(enabled: Boolean) {
-        microphoneMuted = !enabled
-        nvstTransport?.setMicrophoneEnabled(enabled)
-        audioDeviceModule.setMicrophoneMute(!enabled)
+        val requested = enabled && settings.microphoneMode != MicrophoneMode.Disabled
+        microphoneSwitch.setRequested(requested)
+        nvstTransport?.setMicrophoneEnabled(requested)
         val generation = transportGeneration
         enqueueNativeLifecycleOperation("microphone-track-mute") {
             if (activePeerConnection(generation) == null) return@enqueueNativeLifecycleOperation
-            microphoneTrack?.setEnabled(enabled)
+            microphoneTrack?.setEnabled(microphoneSwitch.peerActive)
         }
-        recordStreamDiagnostic("microphone ${if (enabled) "enabled" else "muted"}")
+        recordStreamDiagnostic("microphone ${if (requested) "enabled" else "muted"}")
     }
 
     /** Queues a receive bitrate ceiling for the next offer without replacing the active transport. */
@@ -2625,9 +2632,6 @@ class NativeStreamClient(
         firstVideoFrameWatchdog.reset()
         emitStats(StreamRuntimeStats())
         audioDeviceModule.setSpeakerMute(audioMuted)
-        audioDeviceModule.setMicrophoneMute(
-            settings.microphoneMode == MicrophoneMode.Disabled || microphoneMuted,
-        )
         recordStreamDiagnostic(
             "transport start generation=$generation reconnectAttempts=$reconnectAttempts session=${streamDiagnosticId(session.sessionId)} iceServers=${session.iceServers.size} media=${session.mediaConnectionInfo?.let { "${it.ip}:${it.port}" } ?: "unknown"}",
         )
@@ -2656,8 +2660,8 @@ class NativeStreamClient(
                         requestTextureOutput = { reason -> renderer?.requestTextureOutput(reason) }, directJavaDecode = true),
                     sink = { renderer },
                     recordingAudio = { pcm ->
-                        streamRecorder?.queueAudio(
-                            pcm.duplicate(),
+                        if (generation == transportGeneration) streamRecorder?.queueAudio(
+                            pcm,
                             bitsPerSample = 16,
                             sampleRate = 48_000,
                             numberOfChannels = 2,
@@ -2665,12 +2669,8 @@ class NativeStreamClient(
                         )
                     },
                     recordingMicrophone = { samples ->
-                        streamRecorder?.takeIf { it.usesSharedMicrophone && !microphoneMuted }?.let { recorder ->
-                            try {
-                                recorder.queueMicrophoneAudio(samples)
-                            } catch (failure: Exception) {
-                                recorder.onSharedMicrophoneError("Recording input failed (${failure.javaClass.simpleName})")
-                            }
+                        if (generation == transportGeneration && microphoneSwitch.requested) {
+                            withRecordingMicrophone { it.queueMicrophoneAudio(samples) }
                         }
                     },
                     event = { kind, detail -> scope.launch {
@@ -2733,7 +2733,7 @@ class NativeStreamClient(
                     } },
                 ).also { transport ->
                     transport.muted = audioMuted
-                    transport.setMicrophoneEnabled(!microphoneMuted)
+                    transport.setMicrophoneEnabled(microphoneSwitch.requested)
                     nvstTransport = transport
                     if (!enqueueNativeLifecycleOperation("nvst-start") { transport.start() }) {
                         nvstTransport = null
@@ -2763,6 +2763,7 @@ class NativeStreamClient(
         networkWaitProgress = null
         routeMonitor.stop()
         wifiPerformance.release()
+        microphoneSwitch.resetPeer(transportGeneration)
         val closingNvst = nvstTransport
         closingNvst?.stop()
         nvstTransport = null
@@ -2989,7 +2990,7 @@ class NativeStreamClient(
                         // microphone sender remains valid through transport teardown.
                         val transceivers = active.transceivers
                         applyVideoCodecPreferences(transceivers)
-                        attachMicrophoneTrack(preferred, transceivers)
+                        attachMicrophoneTrack(preferred, transceivers, generation)
                         active.createAnswer(
                             object : SimpleSdpObserver() {
                                 override fun onCreateSuccess(description: SessionDescription?) {
@@ -3152,7 +3153,10 @@ class NativeStreamClient(
     private fun attachMicrophoneTrack(
         offer: String,
         transceivers: List<RtpTransceiver>,
+        generation: Int,
     ) {
+        if (!microphoneSwitch.setAttached(generation, false)) return
+        releaseMicrophoneTrack()
         val permissionGranted = ContextCompat.checkSelfPermission(
             appContext,
             Manifest.permission.RECORD_AUDIO,
@@ -3164,7 +3168,6 @@ class NativeStreamClient(
             return
         }
 
-        releaseMicrophoneTrack()
         val mid = SdpTools.microphoneUplinkMid(offer)
         val transceiver = mid?.let { offeredMid ->
             transceivers.firstOrNull { it.mid == offeredMid && it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO }
@@ -3195,7 +3198,7 @@ class NativeStreamClient(
         }
         val source = requireNotNull(factory).createAudioSource(audioConstraints)
         val track = requireNotNull(factory).createAudioTrack(MICROPHONE_TRACK_ID, source)
-        track.setEnabled(!microphoneMuted)
+        track.setEnabled(microphoneSwitch.requested)
 
         val sender = transceiver.sender
         val attached = try {
@@ -3215,9 +3218,9 @@ class NativeStreamClient(
         microphoneSource = source
         microphoneTrack = track
         microphoneSender = sender
-        audioDeviceModule.setMicrophoneMute(microphoneMuted)
+        microphoneSwitch.setAttached(generation, true)
         recordStreamDiagnostic(
-            "microphone track attached mid=$mid direction=${transceiver.direction.name} muted=$microphoneMuted",
+            "microphone track attached mid=$mid direction=${transceiver.direction.name} muted=${!microphoneSwitch.peerActive}",
         )
     }
 

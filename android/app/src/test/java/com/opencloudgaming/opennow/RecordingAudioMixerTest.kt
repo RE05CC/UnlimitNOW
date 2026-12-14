@@ -82,4 +82,68 @@ class RecordingAudioMixerTest {
         assertEquals(origin + 9_000_000_000L, block.ptsNs)
         assertTrue(samples(block).all { it == 0.toShort() })
     }
+
+    @Test fun directMonoTakesOwnershipOfSamplesBeforeRecorderReusesArray() {
+        val mixer = RecordingAudioMixer(origin)
+        val microphone = ShortArray(480) { (it - 240).toShort() }
+        mixer.queueMicrophone(microphone, origin)
+        microphone.fill(0)
+        assertArrayEquals(ShortArray(960) { (it / 2 - 240).toShort() }, samples(mixer.poll(origin + blockNs)!!))
+    }
+
+    @Test fun stereoFastPathRespectsTheByteWindowAndDoesNotChangeTheCaller() {
+        for (littleEndian in listOf(true, false)) {
+            val mixer = RecordingAudioMixer(origin)
+            val packet = ByteBuffer.allocateDirect(1928).order(ByteOrder.LITTLE_ENDIAN)
+            packet.position(4)
+            repeat(480) { packet.putShort(it.toShort()); packet.putShort((-it).toShort()) }
+            packet.flip()
+            packet.position(4)
+            if (!littleEndian) packet.order(ByteOrder.BIG_ENDIAN)
+            val originalOrder = packet.order()
+            mixer.queue(RecordingAudioMixer.Source.Game, packet, 48_000, 2, origin)
+            assertEquals(4, packet.position())
+            assertEquals(1924, packet.limit())
+            assertEquals(originalOrder, packet.order())
+            assertArrayEquals(
+                ShortArray(960) { (if (it % 2 == 0) it / 2 else -(it / 2)).toShort() },
+                samples(mixer.poll(origin + blockNs)!!),
+            )
+        }
+    }
+
+    @Test fun rawAndByteMicrophonesMatchAcrossRingWrapJitterAndGaps() {
+        val raw = RecordingAudioMixer(origin)
+        val bytes = RecordingAudioMixer(origin)
+        val random = kotlin.random.Random(222)
+        repeat(350) { block ->
+            val timestamp = origin + blockNs * block
+            if (block !in 80..93 && block !in 172..188) {
+                val input = ShortArray(random.nextInt(320, 701)) { random.nextInt().toShort() }
+                val pts = timestamp + random.nextLong(-8_000_000L, 8_000_000L)
+                val pcm = ByteBuffer.allocate(input.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+                pcm.asShortBuffer().put(input)
+                raw.queueMicrophone(input, pts)
+                bytes.queue(RecordingAudioMixer.Source.Microphone, pcm, 48_000, 1, pts)
+            }
+            val a = raw.poll(timestamp + blockNs)!!
+            val b = bytes.poll(timestamp + blockNs)!!
+            assertEquals(b.ptsNs, a.ptsNs)
+            assertArrayEquals(b.bytes, a.bytes)
+        }
+    }
+
+    @Test fun sourceFrameIndexRemainsAbsoluteForLatePartiallyOverlappingPackets() {
+        val mixer = RecordingAudioMixer(origin)
+        repeat(99) { mixer.poll(origin + blockNs * (it + 1))!! }
+        mixer.queueMicrophone(ShortArray(1440) { it.toShort() }, origin + blockNs * 98)
+        for (block in 1..2) {
+            assertArrayEquals(
+                ShortArray(960) { (block * 480 + it / 2).toShort() },
+                samples(mixer.poll(origin + blockNs * (99 + block))!!),
+            )
+        }
+        mixer.queueMicrophone(ShortArray(48_001) { 1 }, origin + blockNs * 101)
+        assertTrue(samples(mixer.poll(origin + blockNs * 102)!!).all { it == 0.toShort() })
+    }
 }

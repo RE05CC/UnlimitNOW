@@ -20,7 +20,7 @@ internal class RecordingAudioMixer(private val originNs: Long) {
     private class Input {
         val tags = LongArray(CAPACITY) { -1L }
         val samples = ShortArray(CAPACITY * 2)
-        var nextFrame: Long? = null
+        var nextFrame = -1L
     }
     private val inputs = Array(2) { Input() }
     private var readFrame = 0L
@@ -29,22 +29,25 @@ internal class RecordingAudioMixer(private val originNs: Long) {
     @Synchronized
     fun queue(source: Source, pcm: ByteBuffer, sampleRate: Int, channels: Int, ptsNs: Long) {
         if (sampleRate !in 8_000..96_000 || channels !in 1..2) return
-        val data = pcm.duplicate().order(ByteOrder.LITTLE_ENDIAN)
-        if (data.remaining() % (channels * 2) != 0) return
-        val sourceFrames = data.remaining() / (channels * 2)
+        if (pcm.remaining() % (channels * 2) != 0) return
+        val sourceFrames = pcm.remaining() / (channels * 2)
         if (sourceFrames == 0 || sourceFrames > sampleRate) return
-        val input = inputs[source.ordinal]
-        val arrivalFrame = ((ptsNs - originNs) * SAMPLE_RATE / 1_000_000_000L).coerceAtLeast(0L)
-        // Use sample count between packets to remove callback scheduling jitter. Re-anchor after
-        // a real gap or capture restart; never shift old speech into a later point in the video.
-        val expected = input.nextFrame
-        val firstFrame = if (expected == null || abs(arrivalFrame - expected) > SAMPLE_RATE / 20) arrivalFrame else expected
-        val frames = (sourceFrames.toLong() * SAMPLE_RATE / sampleRate).toInt()
+        val data = if (pcm.order() == ByteOrder.LITTLE_ENDIAN) pcm else pcm.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val base = data.position()
-        for (frame in 0 until frames) {
-            val timelineFrame = firstFrame + frame
-            if (timelineFrame < readFrame || timelineFrame >= readFrame + CAPACITY) continue
-            val slot = (timelineFrame % CAPACITY).toInt()
+        val input = inputs[source.ordinal]
+        if (sampleRate == SAMPLE_RATE) {
+            // Both stream transports normally deliver 48 kHz. Preserve PCM
+            // bit-for-bit without interpolation or changing the caller's view.
+            place(input, sourceFrames, ptsNs) { frame, dst ->
+                val offset = base + frame * channels * 2
+                val left = data.getShort(offset)
+                input.samples[dst] = left
+                input.samples[dst + 1] = if (channels == 1) left else data.getShort(offset + 2)
+            }
+            return
+        }
+        val frames = (sourceFrames.toLong() * SAMPLE_RATE / sampleRate).toInt()
+        place(input, frames, ptsNs) { frame, dst ->
             val sourcePosition = frame.toDouble() * sampleRate / SAMPLE_RATE
             val low = sourcePosition.toInt().coerceAtMost(sourceFrames - 1)
             val high = (low + 1).coerceAtMost(sourceFrames - 1)
@@ -53,11 +56,37 @@ internal class RecordingAudioMixer(private val originNs: Long) {
                 val sourceChannel = channel.coerceAtMost(channels - 1)
                 val a = data.getShort(base + (low * channels + sourceChannel) * 2).toInt()
                 val b = data.getShort(base + (high * channels + sourceChannel) * 2).toInt()
-                input.samples[slot * 2 + channel] = (a + (b - a) * fraction).roundToInt().toShort()
+                input.samples[dst + channel] = (a + (b - a) * fraction).roundToInt().toShort()
             }
-            input.tags[slot] = timelineFrame
         }
+    }
+
+    /** Borrow a mono 48 kHz frame only for this call. The capture worker immediately reuses it. */
+    @Synchronized
+    fun queueMicrophone(samples: ShortArray, ptsNs: Long) {
+        if (samples.isEmpty() || samples.size > SAMPLE_RATE) return
+        val input = inputs[Source.Microphone.ordinal]
+        place(input, samples.size, ptsNs) { frame, dst ->
+            input.samples[dst] = samples[frame]
+            input.samples[dst + 1] = samples[frame]
+        }
+    }
+
+    private inline fun place(input: Input, frames: Int, ptsNs: Long, copy: (Int, Int) -> Unit) {
+        val arrivalFrame = ((ptsNs - originNs) * SAMPLE_RATE / 1_000_000_000L).coerceAtLeast(0L)
+        // Use sample count between packets to remove callback scheduling jitter. Re-anchor after
+        // a real gap or capture restart; never shift old speech into a later point in the video.
+        val expected = input.nextFrame
+        val firstFrame = if (expected < 0 || abs(arrivalFrame - expected) > SAMPLE_RATE / 20) arrivalFrame else expected
         input.nextFrame = firstFrame + frames
+        val start = (readFrame - firstFrame).coerceIn(0L, frames.toLong()).toInt()
+        val end = (readFrame + CAPACITY - firstFrame).coerceIn(0L, frames.toLong()).toInt()
+        var slot = ((firstFrame + start) % CAPACITY).toInt()
+        for (frame in start until end) {
+            copy(frame, slot * 2)
+            input.tags[slot] = firstFrame + frame
+            if (++slot == CAPACITY) slot = 0
+        }
     }
 
     /** The worker reads at most a fixed number of blocks each tick, including during shutdown. */
