@@ -1,4 +1,4 @@
-# NVST host measurements for 3.2
+# Streaming host measurements for 3.2
 
 The 2026-12-14 runs used Linux x86-64 on a Xeon Platinum 8573C cloud host with a four-core quota, Rust 1.100.1, release optimizations and a paused emulator. These are component measurements. Galaxy frame pacing, touch-to-photon time, power draw and live service performance still require [phone qualification](../../renaissance-phone-qualification.md).
 
@@ -47,3 +47,30 @@ taskset -c 4 cargo test --manifest-path nvst/Cargo.toml --locked --offline --rel
 taskset -c 2,4 cargo test --manifest-path experiments/nvst-wake/Cargo.toml --locked --offline \
   --release -- --ignored --nocapture --test-threads=1
 ```
+
+## Optional recording with microphone
+
+[Raw results](mixer.csv) compare the 3.1 handoff with the 48 kHz path in `25fd1c5`. One block represents 10 ms of simultaneous stereo game audio and mono microphone samples. The original path duplicates the incoming buffer and converts the microphone array through a new byte buffer. Both paths include timeline placement, saturating mixing, and output allocation. Neither path encodes AAC or touches a physical device.
+
+| Median across eight runs | Handoff | 3.2 |
+| --- | ---: | ---: |
+| Current thread CPU time per block | 26,212.5 ns | 7,281.5 ns |
+| JVM thread allocations per block | 3,336 B | 2,016 B |
+
+The [comparison program](RecordingMixerComparison.kt) checks timestamps and output bytes against the handoff for 2,000 blocks with seeded inputs, gaps, jitter, ring wraps, clipping and sample rates from 8 to 96 kHz. It then discards four warm-up pairs and measures eight pairs of 4,000 blocks each, alternating execution order. All checksums matched. It uses OpenJDK 21 thread counters on Linux, CPU 4, a paused emulator, Kotlin 2.3.20 in language mode 1.9 and JVM target 17. JVM object sizes, optimizations and timings can differ from ART. The NVST and separate local recording mic both benefit from the mono input path. WebRTC's own mic still uses its existing byte buffer.
+
+To rerun from `android/` on Linux with the handoff object, Kotlin compiler and JDK installed, use a permitted CPU number in place of 4 as needed.
+
+```sh
+tmp=$(mktemp -d)
+src=app/src/main/java/com/opencloudgaming/opennow/RecordingAudioMixer.kt
+git show "b898bf042b1139b7799755142677c53234daa5f7:android/$src" |
+  sed 's/RecordingAudioMixer/BaselineRecordingAudioMixer/g' > "$tmp/BaselineRecordingAudioMixer.kt"
+kotlinc -jvm-target 17 -language-version 1.9 -include-runtime \
+  "$tmp/BaselineRecordingAudioMixer.kt" "$src" docs/measurements/3.2/RecordingMixerComparison.kt -d "$tmp/mixer.jar"
+taskset -c 4 java -Xms384m -Xmx384m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -jar "$tmp/mixer.jar"
+```
+
+## Capture scheduling model
+
+`MicrophoneFrameReaderTest.emptyReadCadenceBacksOffWithoutSlowingABacklog` simulates complete 480-sample frames becoming available every 10 ms. Over one simulated second there are 100 intervals between 101 frames. Empty reads trigger 200 timed waits, compared with 500 under the handoff's fixed 2 ms sleep. The reader checks permission five times including both endpoints. A mute, disconnect or stop wakes the monitor immediately. Real driver packet sizes and scheduler delays vary. The model gives no battery or latency estimate for the phone.
