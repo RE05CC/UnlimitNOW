@@ -1,0 +1,12 @@
+io.github.re05cc.unlimitnow 2.9.0-dev (219) | 5 ARM64 libraries | 16 KiB checks passed
+APK SHA-256 5a82ad9ab877e357491db548f6e9630f3fa2045075f16ad8e079f286ad243eea
+UNSIGNED – cannot be installed
+io.github.re05cc.unlimitnow 3.0.0-dev (220) | 5 ARM64 libraries | 16 KiB checks passed
+APK SHA-256 9b7bff1c5f410f1d1b00ecba579d87a56b83a7078158f4739bde5adf11caf4cd
+UNSIGNED – cannot be installed
+io.github.re05cc.unlimitnow 3.1.0-dev (221) | 5 ARM64 libraries | 16 KiB checks passed
+APK SHA-256 0ec4e09e4c0236901e0928b0f86de46cdf9a9377e7fd99a10dbda7796f8c98eb
+UNSIGNED – cannot be installed
+io.github.re05cc.unlimitnow 2.8.0 (218) | 5 ARM64 libraries | 16 KiB checks passed
+APK SHA-256 88718c54a7df1c70439d91212acbf90f2805188929d152af2b7057654e94cec1
+UNSIGNED – cannot be installed
