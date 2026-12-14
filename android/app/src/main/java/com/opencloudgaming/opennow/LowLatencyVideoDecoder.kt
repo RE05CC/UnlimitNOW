@@ -245,7 +245,7 @@ class LowLatencyVideoDecoder(
             if (exactTargetFps != null) {
                 putInt(format, MediaFormat.KEY_FRAME_RATE, exactTargetFps)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (exactTargetFps != null || lowLatencyEnabled)) {
+            if (exactTargetFps != null || lowLatencyEnabled) {
                 putInt(format, MediaFormat.KEY_PRIORITY, 0)
                 putInt(
                     format,
@@ -262,14 +262,12 @@ class LowLatencyVideoDecoder(
             putInt(format, "low-latency", 1)
 
             val normalizedCodecName = codecName.lowercase(Locale.US)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                putInt(format, "priority", 0)
-                // Use Short.MAX_VALUE (0x7FFF) for non-Snapdragon decoders; for Qualcomm,
-                // forcing 32767 fps operating rate forces Adreno GPU/VPU clocks to maximum state,
-                // causing extreme power drain and overheating. Use 120 (or target FPS) instead.
-                val operatingRate = vendorLowLatencyOperatingRate(codecName, requestedFps)
-                putInt(format, "operating-rate", operatingRate)
-            }
+            putInt(format, "priority", 0)
+            // Use Short.MAX_VALUE (0x7FFF) for non-Snapdragon decoders; for Qualcomm,
+            // forcing 32767 fps operating rate forces Adreno GPU/VPU clocks to maximum state,
+            // causing extreme power drain and overheating. Use 120 (or target FPS) instead.
+            val operatingRate = vendorLowLatencyOperatingRate(codecName, requestedFps)
+            putInt(format, "operating-rate", operatingRate)
             putInt(format, "allow-frame-drop", 1)
             putInt(format, "vdec-lowlatency", 1)
             putInt(format, "vendor.low-latency.enable", 1)

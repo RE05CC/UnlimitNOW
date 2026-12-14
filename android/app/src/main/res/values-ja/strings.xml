@@ -1525,7 +1525,7 @@
     <string name="performance_history_accuracy_notes">FPS は観測した動作期間中にデコードされたフレームを数えます。WebRTC は直前の RTT を繰り返し報告することがあります。新しい NVST レポートは最新の応答を使用し、最初の測定値を別に保存します。組み立て時間は最初の映像パケットからフレーム完成まで、受け渡し時間はデコーダーがフレームを受け取るまでです。入力のキュー待ち時間はローカルの転送のみが対象です。グラフの縦線は各区間の値の範囲、空白は観測データのない区間を示します。</string>
     <string name="performance_nvst_probe">NVST ネットワーク RTT（ミリ秒）</string>
     <string name="performance_nvst_distribution">NVST 中央値 %1$s ミリ秒 · p95 %2$s ミリ秒 · p99 %3$s ミリ秒（応答 %4$d 件）</string>
-    <string name="performance_nvst_interval_loss">NVST の直近のパケット損失率（%）</string>
+    <string name="performance_nvst_interval_loss" formatted="false">NVST の直近のパケット損失率（%）</string>
     <string name="performance_nvst_queue">入力キューの最大待ち時間（ミリ秒）</string>
     <string name="performance_nvst_assembly">フレームの最大組み立て時間（ミリ秒）</string>
     <string name="performance_nvst_submission">デコーダーへの最大受け渡し時間（ミリ秒）</string>
@@ -1585,7 +1585,7 @@
     <string name="performance_surface_ranks">中央値 %1$s ミリ秒 · p95 %2$s ミリ秒 · p99 %3$s ミリ秒</string>
     <string name="performance_surface_slow">%3$d FPS 時 · %2$s ミリ秒超の間隔 %1$d 回 · 250 ミリ秒超 %4$d 回</string>
     <string name="performance_surface_source">Android の出力時刻には欠測値が含まれません。パーセンタイルは0.1ミリ秒単位で切り上げます。画面の走査時間は不明です。</string>
-    <string name="performance_process_cpu">アプリの CPU 使用率（論理コアごとに100%）</string>
+    <string name="performance_process_cpu" formatted="false">アプリの CPU 使用率（論理コアごとに100%）</string>
     <string name="performance_export">測定値を保存</string>
     <string name="performance_export_detail">選択したレポートを1つの JSON ファイルに保存します。アプリのバージョン、配信設定、タイミング、接続品質、デバイスの測定値が含まれます。ゲーム名、アカウント情報、サーバー名、セッション ID は含まれません。</string>
     <string name="performance_export_choose">保存先を選択</string>
@@ -1621,7 +1621,7 @@
     <string name="overlay_start">左または上</string>
     <string name="overlay_end">右または下</string>
     <string name="overlay_dock_help">画面の切り欠きを避けて映像の外側の空き領域を使います。収まらない場合は保存した位置に戻ります。表示項目を減らすか、文字を小さくするか、フィットモードをお試しください。</string>
-    <string name="overlay_surface_info">サーフェスの測定には Android 14 以降でのデコーダー直接出力が必要です。映像サーフェスへの描画を測るため、実際の画面表示は遅れることがあります。p95 はサンプルの95%がその値以下になる間隔です。</string>
+    <string name="overlay_surface_info" formatted="false">サーフェスの測定には Android 14 以降でのデコーダー直接出力が必要です。映像サーフェスへの描画を測るため、実際の画面表示は遅れることがあります。p95 はサンプルの95%がその値以下になる間隔です。</string>
     <string name="overlay_thermal_info">温度はバッテリーセンサーの測定値です。GPU 名は取得できる場合にクラウドセッションから表示します。</string>
     <string name="overlay_metrics">表示する測定値</string>
     <string name="overlay_appearance">オーバーレイのスタイル</string>

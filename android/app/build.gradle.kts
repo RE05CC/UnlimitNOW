@@ -166,8 +166,12 @@ val generateTouchButtonResources = tasks.register("generateTouchButtonResources"
             .replace("\n", "\\n")
         val output = outputs.files.singleFile.resolve("values/touch_buttons.xml")
         output.parentFile.mkdirs()
+        // These labels contain literal percentages. Android's format parser
+        // can otherwise interpret e.g. the start of "95% of" as a conversion.
+        val literalPercent = setOf("performance_nvst_interval_loss", "performance_process_cpu", "overlay_surface_info")
         output.writeText("<resources>\n" + strings.entries.joinToString("\n") { (key, value) ->
-            "    <string name=\"$key\">${xml(value as String)}</string>"
+            val format = if (key in literalPercent) " formatted=\"false\"" else ""
+            "    <string name=\"$key\"$format>${xml(value as String)}</string>"
         } + "\n</resources>\n")
     }
 }

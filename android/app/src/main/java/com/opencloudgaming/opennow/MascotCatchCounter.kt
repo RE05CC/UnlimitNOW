@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -33,10 +33,10 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun MascotCatchCounter(catches: Long, viewportWidth: Float, viewportHeight: Float, snowmanX: Float, snowmanY: Float) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     // The supplied logo is 1505px wide. Decode a small version once, rather than a full bitmap per frame.
-    val logo = remember(context) {
-        BitmapFactory.decodeResource(context.resources, R.drawable.zortos_mascot,
+    val logo = remember(resources) {
+        BitmapFactory.decodeResource(resources, R.drawable.zortos_mascot,
             BitmapFactory.Options().apply { inSampleSize = 8; inScaled = false })?.asImageBitmap()
     }
     val density = LocalDensity.current

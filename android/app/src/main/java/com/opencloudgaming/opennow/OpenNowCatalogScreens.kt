@@ -174,6 +174,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -4777,7 +4778,7 @@ internal fun GameLastPlayed(game: GameInfo) {
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
     }
     val absolute = formatter.format(Date(played.epochMs))
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     val relative = if (played.dateOnly) null else gamePlayAge(played.epochMs, nowMs)?.let { age ->
         when (age.unit) {
             GamePlayAgeUnit.JustNow -> resources.getString(R.string.catalog_last_played_just_now)

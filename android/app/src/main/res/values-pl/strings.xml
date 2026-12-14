@@ -1546,7 +1546,7 @@
     <string name="performance_history_accuracy_notes">FPS zlicza klatki zdekodowane w obserwowanych okresach aktywności. WebRTC może powtarzać ostatni RTT. Nowe raporty NVST korzystają z bieżących odpowiedzi i osobno zapisują pierwszy odczyt. Składanie trwa od pierwszego pakietu wideo do skompletowania klatki. Przekazywanie kończy się, gdy dekoder przyjmie klatkę. Czas oczekiwania na wejściu obejmuje tylko lokalny transport. Pionowe kreski pokazują zakres wartości w każdym przedziale wykresu. Przerwy oznaczają brak danych.</string>
     <string name="performance_nvst_probe">Sieciowy RTT NVST (ms)</string>
     <string name="performance_nvst_distribution">Mediana NVST %1$s ms · p95 %2$s ms · p99 %3$s ms (odpowiedzi: %4$d)</string>
-    <string name="performance_nvst_interval_loss">Ostatnia utrata pakietów NVST (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Ostatnia utrata pakietów NVST (%)</string>
     <string name="performance_nvst_queue">Maksymalny czas w kolejce wejściowej (ms)</string>
     <string name="performance_nvst_assembly">Maksymalny czas składania klatki (ms)</string>
     <string name="performance_nvst_submission">Maksymalny czas przekazania do dekodera (ms)</string>
@@ -1606,7 +1606,7 @@
     <string name="performance_surface_ranks">Mediana %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">Przy %3$d FPS · %1$d przerw &gt;%2$s ms · %4$d &gt;250 ms</string>
     <string name="performance_surface_source">Sygnatury czasowe wyjścia Androida pomijają brakujące próbki. Percentyle są zaokrąglane w górę do 0,1 ms. Czas skanowania ekranu jest nieznany.</string>
-    <string name="performance_process_cpu">Użycie procesora przez aplikację (100% na rdzeń logiczny)</string>
+    <string name="performance_process_cpu" formatted="false">Użycie procesora przez aplikację (100% na rdzeń logiczny)</string>
     <string name="performance_export">Zapisz pomiary</string>
     <string name="performance_export_detail">Zapisz wybrane raporty w jednym pliku JSON z wersją aplikacji, ustawieniami transmisji, czasami, jakością połączenia i odczytami urządzenia. Tytuły gier, dane konta, nazwy serwerów i identyfikatory sesji pozostaną prywatne.</string>
     <string name="performance_export_choose">Wybierz miejsce docelowe</string>
@@ -1642,7 +1642,7 @@
     <string name="overlay_start">Po lewej lub u góry</string>
     <string name="overlay_end">Po prawej lub u dołu</string>
     <string name="overlay_dock_help">Wykorzystuje przestrzeń poza obrazem i omija wycięcia ekranu. Jeśli zabraknie miejsca, nakładka wróci na zapisaną pozycję. Spróbuj wyświetlić mniej pomiarów, zmniejszyć tekst lub użyć trybu dopasowania.</string>
-    <string name="overlay_surface_info">Pomiary powierzchni wymagają bezpośredniego wyjścia dekodera na Androidzie 14 lub nowszym. Dotyczą renderowania na powierzchni wideo. Ekran może wyświetlić klatki później. P95 to odstęp, którego nie przekracza 95% próbek.</string>
+    <string name="overlay_surface_info" formatted="false">Pomiary powierzchni wymagają bezpośredniego wyjścia dekodera na Androidzie 14 lub nowszym. Dotyczą renderowania na powierzchni wideo. Ekran może wyświetlić klatki później. P95 to odstęp, którego nie przekracza 95% próbek.</string>
     <string name="overlay_thermal_info">Temperatura pochodzi z czujnika baterii. Nazwa GPU pochodzi z sesji w chmurze, gdy jest dostępna.</string>
     <string name="overlay_metrics">Wyświetlane pomiary</string>
     <string name="overlay_appearance">Styl nakładki</string>

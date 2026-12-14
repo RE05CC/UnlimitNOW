@@ -1525,7 +1525,7 @@
     <string name="performance_history_accuracy_notes">FPS 统计观测到的活跃时段内解码的视频帧。WebRTC 可能重复报告上一次往返时延。新的 NVST 报告使用最新回复并单独保留首次读数。组帧耗时从收到第一个视频包算起，直到整帧组装完成。提交耗时以解码器接受该帧为止。输入队列时间仅涵盖本地传输。图表中的竖线表示每个区间的取值范围，空白表示缺少观测数据。</string>
     <string name="performance_nvst_probe">NVST 网络往返时延 (ms)</string>
     <string name="performance_nvst_distribution">NVST 中位数 %1$s ms · p95 %2$s ms · p99 %3$s ms（%4$d 次回复）</string>
-    <string name="performance_nvst_interval_loss">NVST 近期丢包率 (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">NVST 近期丢包率 (%)</string>
     <string name="performance_nvst_queue">最长输入排队时间 (ms)</string>
     <string name="performance_nvst_assembly">最长组帧时间 (ms)</string>
     <string name="performance_nvst_submission">提交到解码器的最长耗时 (ms)</string>
@@ -1585,7 +1585,7 @@
     <string name="performance_surface_ranks">中位数 %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">在 %3$d FPS 下 · 超过 %2$s ms 的间隔有 %1$d 个 · 超过 250 ms 的有 %4$d 个</string>
     <string name="performance_surface_source">Android 输出时间戳不含缺失样本。百分位数向上取整到 0.1 ms。屏幕扫描输出时间未知。</string>
-    <string name="performance_process_cpu">应用 CPU 使用率（每个逻辑核心 100%）</string>
+    <string name="performance_process_cpu" formatted="false">应用 CPU 使用率（每个逻辑核心 100%）</string>
     <string name="performance_export">保存测量数据</string>
     <string name="performance_export_detail">将所选报告保存为一个 JSON 文件，其中包含应用版本、串流设置、计时、连接质量和设备读数。游戏名称、账号详情、服务器名称和会话 ID 不会包含在内。</string>
     <string name="performance_export_choose">选择保存位置</string>
@@ -1621,7 +1621,7 @@
     <string name="overlay_start">左侧或顶部</string>
     <string name="overlay_end">右侧或底部</string>
     <string name="overlay_dock_help">使用视频以外的空间并避开屏幕开孔。如果空间不足，浮层会回到已保存的位置。请尝试减少显示项目、缩小文字或使用适应模式。</string>
-    <string name="overlay_surface_info">输出表面读数需要 Android 14 或更高版本的解码器直接输出。它们测量视频渲染到输出表面的情况，屏幕实际显示画面的时间可能更晚。p95 表示 95% 的样本都不超过的间隔值。</string>
+    <string name="overlay_surface_info" formatted="false">输出表面读数需要 Android 14 或更高版本的解码器直接输出。它们测量视频渲染到输出表面的情况，屏幕实际显示画面的时间可能更晚。p95 表示 95% 的样本都不超过的间隔值。</string>
     <string name="overlay_thermal_info">温度来自电池传感器。可用时，GPU 名称由云端会话提供。</string>
     <string name="overlay_metrics">显示的读数</string>
     <string name="overlay_appearance">浮层样式</string>

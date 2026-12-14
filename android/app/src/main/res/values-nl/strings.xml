@@ -1532,7 +1532,7 @@
     <string name="performance_history_accuracy_notes">FPS telt gedecodeerde frames gedurende de gemeten actieve periodes. WebRTC kan de laatste RTT herhalen. Nieuwe NVST-rapporten gebruiken recente antwoorden en bewaren de eerste meting apart. Het samenstellen begint bij het eerste videopakket en eindigt bij een volledig frame. De overdracht eindigt zodra de decoder het frame accepteert. De wachttijd van invoer betreft alleen het lokale transport. Verticale streepjes geven het bereik per grafiekinterval aan. Gaten duiden op ontbrekende metingen.</string>
     <string name="performance_nvst_probe">NVST-netwerk-RTT (ms)</string>
     <string name="performance_nvst_distribution">NVST-mediaan %1$s ms · p95 %2$s ms · p99 %3$s ms (%4$d antwoorden)</string>
-    <string name="performance_nvst_interval_loss">Recent NVST-pakketverlies (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Recent NVST-pakketverlies (%)</string>
     <string name="performance_nvst_queue">Langste wachttijd voor invoer (ms)</string>
     <string name="performance_nvst_assembly">Langste tijd om een frame samen te stellen (ms)</string>
     <string name="performance_nvst_submission">Langste overdracht aan de decoder (ms)</string>
@@ -1592,7 +1592,7 @@
     <string name="performance_surface_ranks">Mediaan %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">Bij %3$d FPS · %1$d pauzes &gt;%2$s ms · %4$d &gt;250 ms</string>
     <string name="performance_surface_source">Uitvoertijdstempels van Android sluiten ontbrekende metingen uit. Percentielen worden naar boven afgerond op 0,1 ms. De uitleestijd van het scherm is onbekend.</string>
-    <string name="performance_process_cpu">CPU-gebruik van de app (100% per logische kern)</string>
+    <string name="performance_process_cpu" formatted="false">CPU-gebruik van de app (100% per logische kern)</string>
     <string name="performance_export">Metingen opslaan</string>
     <string name="performance_export_detail">Sla de geselecteerde rapporten op als één JSON-bestand met de appversie, streaminstellingen, tijden, verbindingskwaliteit en apparaatmetingen. Gametitels, accountgegevens, servernamen en sessie-ID’s blijven privé.</string>
     <string name="performance_export_choose">Bestemming kiezen</string>
@@ -1628,7 +1628,7 @@
     <string name="overlay_start">Links of boven</string>
     <string name="overlay_end">Rechts of onder</string>
     <string name="overlay_dock_help">Gebruikt de ruimte buiten de video en vermijdt schermuitsparingen. Als de overlay niet past, keert deze terug naar de opgeslagen positie. Probeer minder metingen, kleinere tekst of de aanpasmodus.</string>
-    <string name="overlay_surface_info">Oppervlakmetingen vereisen directe decoderuitvoer op Android 14 of hoger. Ze meten de weergave op het video-oppervlak. Het scherm kan de frames later tonen. P95 is het interval dat 95% van de metingen niet overschrijdt.</string>
+    <string name="overlay_surface_info" formatted="false">Oppervlakmetingen vereisen directe decoderuitvoer op Android 14 of hoger. Ze meten de weergave op het video-oppervlak. Het scherm kan de frames later tonen. P95 is het interval dat 95% van de metingen niet overschrijdt.</string>
     <string name="overlay_thermal_info">De temperatuur komt van de batterijsensor. De naam van de GPU komt uit de cloudsessie, indien beschikbaar.</string>
     <string name="overlay_metrics">Getoonde metingen</string>
     <string name="overlay_appearance">Overlaystijl</string>

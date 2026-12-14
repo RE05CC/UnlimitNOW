@@ -1539,7 +1539,7 @@
     <string name="performance_history_accuracy_notes">Los FPS cuentan los fotogramas decodificados en los periodos de actividad observados. WebRTC puede repetir el último RTT. Los nuevos informes de NVST usan respuestas recientes y guardan aparte la primera lectura. El ensamblado va del primer paquete de vídeo al fotograma completo. La entrega termina cuando el decodificador acepta el fotograma. El tiempo en cola de entrada solo mide el transporte local. Las marcas verticales indican el rango de cada intervalo de la gráfica. Los huecos señalan que faltan datos.</string>
     <string name="performance_nvst_probe">RTT de la red NVST (ms)</string>
     <string name="performance_nvst_distribution">Mediana de NVST %1$s ms · p95 %2$s ms · p99 %3$s ms (%4$d respuestas)</string>
-    <string name="performance_nvst_interval_loss">Pérdida reciente de paquetes de NVST (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Pérdida reciente de paquetes de NVST (%)</string>
     <string name="performance_nvst_queue">Tiempo máximo en cola de entrada (ms)</string>
     <string name="performance_nvst_assembly">Tiempo máximo de ensamblado de fotogramas (ms)</string>
     <string name="performance_nvst_submission">Tiempo máximo de entrega al decodificador (ms)</string>
@@ -1599,7 +1599,7 @@
     <string name="performance_surface_ranks">Mediana %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">A %3$d FPS · %1$d pausas &gt;%2$s ms · %4$d &gt;250 ms</string>
     <string name="performance_surface_source">Las marcas de tiempo de salida de Android excluyen muestras ausentes. Los percentiles se redondean hacia arriba a 0,1 ms. Se desconoce el barrido de la pantalla.</string>
-    <string name="performance_process_cpu">Uso de CPU de la aplicación (100 % por núcleo lógico)</string>
+    <string name="performance_process_cpu" formatted="false">Uso de CPU de la aplicación (100 % por núcleo lógico)</string>
     <string name="performance_export">Guardar mediciones</string>
     <string name="performance_export_detail">Guarda los informes seleccionados en un archivo JSON con la versión de la aplicación, los ajustes de transmisión, los tiempos, la calidad de conexión y las lecturas del dispositivo. Se excluyen los títulos de los juegos, datos de cuentas, nombres de servidores e identificadores de sesión.</string>
     <string name="performance_export_choose">Elegir destino</string>
@@ -1635,7 +1635,7 @@
     <string name="overlay_start">Izquierda o arriba</string>
     <string name="overlay_end">Derecha o abajo</string>
     <string name="overlay_dock_help">Usa el espacio fuera del vídeo y evita los recortes de pantalla. Si no cabe, el panel vuelve a la posición guardada. Prueba con menos lecturas, texto más pequeño o el modo de ajuste.</string>
-    <string name="overlay_surface_info">Las lecturas de superficie requieren salida directa del decodificador en Android 14 o posterior. Miden el renderizado en la superficie de vídeo. La pantalla puede mostrar los fotogramas más tarde. El 95 % de las muestras tiene un intervalo igual o inferior al p95.</string>
+    <string name="overlay_surface_info" formatted="false">Las lecturas de superficie requieren salida directa del decodificador en Android 14 o posterior. Miden el renderizado en la superficie de vídeo. La pantalla puede mostrar los fotogramas más tarde. El 95 % de las muestras tiene un intervalo igual o inferior al p95.</string>
     <string name="overlay_thermal_info">La temperatura procede del sensor de batería. El nombre de la GPU se obtiene de la sesión en la nube cuando está disponible.</string>
     <string name="overlay_metrics">Mediciones visibles</string>
     <string name="overlay_appearance">Estilo del panel</string>

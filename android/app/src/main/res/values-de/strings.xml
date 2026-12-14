@@ -1532,7 +1532,7 @@
     <string name="performance_history_accuracy_notes">Die FPS zählen decodierte Bilder in den beobachteten aktiven Zeiträumen. WebRTC kann die letzte RTT wiederholen. Neue NVST-Berichte verwenden aktuelle Antworten und speichern den ersten Messwert separat. Der Bildaufbau reicht vom ersten Videopaket bis zum vollständigen Bild. Die Übergabe endet mit der Annahme durch den Decoder. Die Wartezeit von Eingaben umfasst nur den lokalen Transport. Vertikale Striche zeigen die Spannweite je Diagrammintervall. Lücken kennzeichnen fehlende Messwerte.</string>
     <string name="performance_nvst_probe">NVST-Netzwerk-RTT (ms)</string>
     <string name="performance_nvst_distribution">NVST-Median %1$s ms · p95 %2$s ms · p99 %3$s ms (%4$d Antworten)</string>
-    <string name="performance_nvst_interval_loss">Jüngster NVST-Paketverlust (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Jüngster NVST-Paketverlust (%)</string>
     <string name="performance_nvst_queue">Maximale Wartezeit von Eingaben (ms)</string>
     <string name="performance_nvst_assembly">Maximale Dauer des Bildaufbaus (ms)</string>
     <string name="performance_nvst_submission">Maximale Übergabezeit an den Decoder (ms)</string>
@@ -1592,7 +1592,7 @@
     <string name="performance_surface_ranks">Median %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">Bei %3$d FPS · %1$d Lücken &gt;%2$s ms · %4$d &gt;250 ms</string>
     <string name="performance_surface_source">Android-Ausgabezeitstempel berücksichtigen keine fehlenden Messwerte. Perzentile werden auf 0,1 ms aufgerundet. Die Auslesezeit des Displays ist unbekannt.</string>
-    <string name="performance_process_cpu">CPU-Auslastung der App (100 % pro logischem Kern)</string>
+    <string name="performance_process_cpu" formatted="false">CPU-Auslastung der App (100 % pro logischem Kern)</string>
     <string name="performance_export">Messwerte speichern</string>
     <string name="performance_export_detail">Speichere die ausgewählten Berichte in einer JSON-Datei mit App-Version, Streameinstellungen, Zeitmessungen, Verbindungsqualität und Gerätedaten. Spieltitel, Kontodaten, Servernamen und Sitzungs-IDs bleiben privat.</string>
     <string name="performance_export_choose">Ziel auswählen</string>
@@ -1628,7 +1628,7 @@
     <string name="overlay_start">Links oder oben</string>
     <string name="overlay_end">Rechts oder unten</string>
     <string name="overlay_dock_help">Nutzt den Platz außerhalb des Videos und meidet Bildschirmaussparungen. Bei Platzmangel kehrt die Anzeige zur gespeicherten Position zurück. Probiere weniger Werte, kleinere Schrift oder den Einpassmodus.</string>
-    <string name="overlay_surface_info">Oberflächenmessungen erfordern eine direkte Decoderausgabe unter Android 14 oder neuer. Sie erfassen die Ausgabe auf der Videooberfläche. Das Display kann die Bilder später anzeigen. 95 % der gemessenen Intervalle sind höchstens so lang wie der p95-Wert.</string>
+    <string name="overlay_surface_info" formatted="false">Oberflächenmessungen erfordern eine direkte Decoderausgabe unter Android 14 oder neuer. Sie erfassen die Ausgabe auf der Videooberfläche. Das Display kann die Bilder später anzeigen. 95 % der gemessenen Intervalle sind höchstens so lang wie der p95-Wert.</string>
     <string name="overlay_thermal_info">Die Temperatur stammt vom Akkusensor. Der GPU-Name wird, falls verfügbar, von der Cloud-Sitzung bereitgestellt.</string>
     <string name="overlay_metrics">Angezeigte Messwerte</string>
     <string name="overlay_appearance">Anzeigestil</string>

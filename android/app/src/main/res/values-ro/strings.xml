@@ -1539,7 +1539,7 @@
     <string name="performance_history_accuracy_notes">FPS numără cadrele decodate în perioadele active observate. WebRTC poate repeta ultima valoare RTT. Rapoartele NVST noi folosesc răspunsuri recente și păstrează separat prima citire. Asamblarea începe la primul pachet video și se încheie la completarea cadrului. Predarea se încheie când decodorul acceptă cadrul. Timpul de așteptare al comenzilor acoperă doar transportul local. Marcajele verticale arată plaja de valori din fiecare interval al graficului. Golurile indică observații lipsă.</string>
     <string name="performance_nvst_probe">RTT în rețeaua NVST (ms)</string>
     <string name="performance_nvst_distribution">Mediana NVST %1$s ms · p95 %2$s ms · p99 %3$s ms (răspunsuri: %4$d)</string>
-    <string name="performance_nvst_interval_loss">Pierderi recente de pachete NVST (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Pierderi recente de pachete NVST (%)</string>
     <string name="performance_nvst_queue">Timp maxim în coada de intrare (ms)</string>
     <string name="performance_nvst_assembly">Timp maxim de asamblare a cadrului (ms)</string>
     <string name="performance_nvst_submission">Timp maxim de predare către decodor (ms)</string>
@@ -1599,7 +1599,7 @@
     <string name="performance_surface_ranks">Mediană %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">La %3$d FPS · %1$d pauze &gt;%2$s ms · %4$d &gt;250 ms</string>
     <string name="performance_surface_source">Marcajele de timp de la ieșirea Android exclud eșantioanele lipsă. Percentilele sunt rotunjite în sus la 0,1 ms. Durata scanării ecranului este necunoscută.</string>
-    <string name="performance_process_cpu">Utilizarea procesorului de către aplicație (100% pe nucleu logic)</string>
+    <string name="performance_process_cpu" formatted="false">Utilizarea procesorului de către aplicație (100% pe nucleu logic)</string>
     <string name="performance_export">Salvează măsurătorile</string>
     <string name="performance_export_detail">Salvează rapoartele selectate într-un singur fișier JSON cu versiunea aplicației, setările de streaming, timpii, calitatea conexiunii și măsurătorile dispozitivului. Titlurile jocurilor, datele contului, numele serverelor și ID-urile sesiunilor rămân private.</string>
     <string name="performance_export_choose">Alege destinația</string>
@@ -1635,7 +1635,7 @@
     <string name="overlay_start">Stânga sau sus</string>
     <string name="overlay_end">Dreapta sau jos</string>
     <string name="overlay_dock_help">Folosește spațiul din afara imaginii și evită decupajele ecranului. Dacă nu încape, panoul revine la poziția salvată. Încearcă mai puține valori, text mai mic sau modul de încadrare.</string>
-    <string name="overlay_surface_info">Măsurătorile pe suprafață necesită ieșire directă din decodor pe Android 14 sau ulterior. Măsoară randarea pe suprafața video. Ecranul poate afișa cadrele mai târziu. P95 este intervalul pe care 95% dintre eșantioane nu îl depășesc.</string>
+    <string name="overlay_surface_info" formatted="false">Măsurătorile pe suprafață necesită ieșire directă din decodor pe Android 14 sau ulterior. Măsoară randarea pe suprafața video. Ecranul poate afișa cadrele mai târziu. P95 este intervalul pe care 95% dintre eșantioane nu îl depășesc.</string>
     <string name="overlay_thermal_info">Temperatura este citită de senzorul bateriei. Numele plăcii grafice provine din sesiunea cloud, când este disponibil.</string>
     <string name="overlay_metrics">Valori afișate</string>
     <string name="overlay_appearance">Stilul panoului</string>

@@ -104,7 +104,7 @@ internal fun PerformanceHistoryDialog(
     }
     var detailId by rememberSaveable(initialId) { mutableStateOf(initialId) }
     var openedFromReport by rememberSaveable(initialId) { mutableStateOf(initialId != null) }
-    var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var compareOpen by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -117,7 +117,7 @@ internal fun PerformanceHistoryDialog(
             else -> onClose()
         }
     }
-    val ids = if (compareOpen) selected.toList() else listOfNotNull(detailId)
+    val ids = if (compareOpen) selected else listOfNotNull(detailId)
     val reports by key(ids) {
         produceState<Result<List<SessionPerformance>>?>(null, store, change) {
             if (ids.isNotEmpty()) value = historyIo { ids.map { requireNotNull(store.read(it)) } }
@@ -190,7 +190,7 @@ internal fun PerformanceHistoryDialog(
                                         Button(
                                             enabled = available.size == 2,
                                             onClick = {
-                                                selected = ArrayList(available)
+                                                selected = available
                                                 compareOpen = true
                                             },
                                         ) { Text(stringResource(R.string.performance_compare)) }
@@ -206,11 +206,11 @@ internal fun PerformanceHistoryDialog(
                                     }
                                     items(data.entries, key = { it.id }) { entry ->
                                         HistoryRow(entry, available, data.entries.size >= 2, onOpen = { detailId = entry.id }) {
-                                            selected = ArrayList(
-                                                if (entry.id in available) available - entry.id
-                                                else if (available.size < 2) available + entry.id
-                                                else available,
-                                            )
+                                            selected = when {
+                                                entry.id in available -> available - entry.id
+                                                available.size < 2 -> available + entry.id
+                                                else -> available
+                                            }
                                         }
                                     }
                                     item {
@@ -251,7 +251,7 @@ internal fun PerformanceHistoryDialog(
             confirmButton = {
                 Button(onClick = {
                     confirmClear = false
-                    selected = arrayListOf()
+                    selected = emptyList()
                     updateHistory(store::clear)
                 }) { Text(stringResource(R.string.performance_history_clear)) }
             },

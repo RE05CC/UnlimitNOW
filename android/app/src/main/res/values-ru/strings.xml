@@ -1546,7 +1546,7 @@
     <string name="performance_history_accuracy_notes">FPS учитывает декодированные кадры в наблюдаемые периоды активности. WebRTC может повторять последний RTT. В новых отчётах NVST используются свежие ответы, а первый замер хранится отдельно. Сборка отсчитывается от первого видеопакета до готовности кадра. Передача завершается, когда декодер принимает кадр. Время в очереди ввода учитывает только локальный транспорт. Вертикальные отметки показывают диапазон значений за каждый интервал графика. Пробелы означают отсутствие замеров.</string>
     <string name="performance_nvst_probe">Сетевой RTT NVST (мс)</string>
     <string name="performance_nvst_distribution">Медиана NVST %1$s мс · p95 %2$s мс · p99 %3$s мс (ответов: %4$d)</string>
-    <string name="performance_nvst_interval_loss">Потеря пакетов NVST за последнее время (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Потеря пакетов NVST за последнее время (%)</string>
     <string name="performance_nvst_queue">Максимальное время в очереди ввода (мс)</string>
     <string name="performance_nvst_assembly">Максимальное время сборки кадра (мс)</string>
     <string name="performance_nvst_submission">Максимальное время передачи в декодер (мс)</string>
@@ -1606,7 +1606,7 @@
     <string name="performance_surface_ranks">Медиана %1$s мс · p95 %2$s мс · p99 %3$s мс</string>
     <string name="performance_surface_slow">При %3$d FPS · пауз &gt;%2$s мс: %1$d · дольше 250 мс: %4$d</string>
     <string name="performance_surface_source">Временные метки вывода Android не учитывают пропущенные замеры. Перцентили округляются вверх до 0,1 мс. Время развёртки экрана неизвестно.</string>
-    <string name="performance_process_cpu">Загрузка ЦП приложением (100% на логическое ядро)</string>
+    <string name="performance_process_cpu" formatted="false">Загрузка ЦП приложением (100% на логическое ядро)</string>
     <string name="performance_export">Сохранить измерения</string>
     <string name="performance_export_detail">Сохраните выбранные отчёты в одном файле JSON с версией приложения, параметрами трансляции, временными показателями, качеством связи и замерами устройства. Названия игр, данные аккаунтов, имена серверов и идентификаторы сеансов останутся конфиденциальными.</string>
     <string name="performance_export_choose">Выбрать место сохранения</string>
@@ -1642,7 +1642,7 @@
     <string name="overlay_start">Слева или сверху</string>
     <string name="overlay_end">Справа или снизу</string>
     <string name="overlay_dock_help">Используется место вне видео и вырезов экрана. Если панель не поместится, она вернётся в сохранённое положение. Попробуйте уменьшить число показателей, размер текста или включить подгонку.</string>
-    <string name="overlay_surface_info">Для измерений на поверхности нужен прямой вывод декодера на Android 14 или новее. Они отражают отрисовку на поверхности видео. На экране кадры могут появиться позже. P95 — интервал, который не превышают 95% замеров.</string>
+    <string name="overlay_surface_info" formatted="false">Для измерений на поверхности нужен прямой вывод декодера на Android 14 или новее. Они отражают отрисовку на поверхности видео. На экране кадры могут появиться позже. P95 — интервал, который не превышают 95% замеров.</string>
     <string name="overlay_thermal_info">Температура считывается с датчика батареи. Название видеокарты поступает из облачного сеанса, если доступно.</string>
     <string name="overlay_metrics">Видимые показатели</string>
     <string name="overlay_appearance">Стиль панели</string>

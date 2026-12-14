@@ -319,8 +319,7 @@ class MainActivity : ComponentActivity() {
         NativeStreamInputRouter.releaseInputForLifecycle("picture-in-picture-changed")
     }
 
-    private fun isAndroidPictureInPictureActive(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+    private fun isAndroidPictureInPictureActive(): Boolean = isInPictureInPictureMode
 
     override fun onStop() {
         super.onStop()
@@ -726,19 +725,6 @@ class MainActivity : ComponentActivity() {
         streamDisplayRefreshActive = active
         streamDisplayRefreshFps = requestedFps
         refreshPreferenceApplied = false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            DisplayRefreshDiagnostics.update(
-                active = active,
-                requestedFps = requestedFps,
-                currentMode = null,
-                selectedMode = null,
-                supportedModes = emptyList(),
-                preferredModeId = 0,
-                preferredRefreshRate = 0f,
-                applied = false,
-            )
-            return
-        }
 
         val display = window.decorView.display
         val supportedModes = display?.supportedModes.orEmpty().map { it.toDisplayRefreshMode() }

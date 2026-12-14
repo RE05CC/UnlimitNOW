@@ -1560,7 +1560,7 @@
     <string name="performance_history_accuracy_notes">يُحتسب معدل الإطارات من الفيديو المفكوك ترميزه في فترات النشاط المرصودة. قد يكرّر WebRTC آخر قراءة لزمن الذهاب والإياب. تستخدم تقارير NVST الجديدة ردودًا حديثة وتحفظ القراءة الأولى منفصلة. يبدأ التجميع بأول حزمة فيديو وينتهي باكتمال الإطار. ينتهي التسليم عند قبول وحدة فك الترميز للإطار. يقتصر انتظار الإدخال على النقل المحلي. تبيّن العلامات العمودية نطاق القيم في كل فترة من الرسم. تشير الفجوات إلى غياب القياسات.</string>
     <string name="performance_nvst_probe">زمن الذهاب والإياب لشبكة NVST (مللي ثانية)</string>
     <string name="performance_nvst_distribution">وسيط NVST يساوي %1$s مللي ثانية · المئين 95 هو %2$s مللي ثانية · المئين 99 هو %3$s مللي ثانية (عدد الردود: %4$d)</string>
-    <string name="performance_nvst_interval_loss">فقد حزم NVST مؤخرًا (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">فقد حزم NVST مؤخرًا (%)</string>
     <string name="performance_nvst_queue">أطول انتظار في طابور الإدخال (مللي ثانية)</string>
     <string name="performance_nvst_assembly">أطول وقت لتجميع إطار (مللي ثانية)</string>
     <string name="performance_nvst_submission">أطول وقت للتسليم إلى وحدة فك الترميز (مللي ثانية)</string>
@@ -1620,7 +1620,7 @@
     <string name="performance_surface_ranks">الوسيط %1$s مللي ثانية · المئين 95 هو %2$s مللي ثانية · المئين 99 هو %3$s مللي ثانية</string>
     <string name="performance_surface_slow">عند %3$d إطار/ث · عدد الفجوات فوق %2$s مللي ثانية: %1$d · وفوق 250 مللي ثانية: %4$d</string>
     <string name="performance_surface_source">تستثني الطوابع الزمنية لمخرجات Android العيّنات المفقودة. تُقرّب المئينات لأعلى إلى أقرب 0.1 مللي ثانية. توقيت مسح الشاشة غير معروف.</string>
-    <string name="performance_process_cpu">استخدام التطبيق للمعالج (100% لكل نواة منطقية)</string>
+    <string name="performance_process_cpu" formatted="false">استخدام التطبيق للمعالج (100% لكل نواة منطقية)</string>
     <string name="performance_export">حفظ القياسات</string>
     <string name="performance_export_detail">احفظ التقارير المحددة في ملف JSON واحد يتضمّن إصدار التطبيق وإعدادات البث والتوقيت وجودة الاتصال وقراءات الجهاز. تبقى أسماء الألعاب وتفاصيل الحساب وأسماء الخوادم ومعرّفات الجلسات خاصة.</string>
     <string name="performance_export_choose">اختيار وجهة</string>
@@ -1656,7 +1656,7 @@
     <string name="overlay_start">يسار أو أعلى</string>
     <string name="overlay_end">يمين أو أسفل</string>
     <string name="overlay_dock_help">يستخدم المساحة خارج الفيديو ويتجنب فتحات الشاشة. إن لم تتسع المساحة، تعود اللوحة إلى موضعها المحفوظ. جرّب قراءات أقل أو نصًا أصغر أو وضع الاحتواء.</string>
-    <string name="overlay_surface_info">تتطلب قراءات السطح إخراجًا مباشرًا من وحدة فك الترميز على Android 14 أو أحدث. تقيس هذه القراءات عرض الفيديو على السطح. قد تعرض الشاشة الإطارات لاحقًا. المئين 95 هو الفاصل الذي لا تتجاوزه 95% من العيّنات.</string>
+    <string name="overlay_surface_info" formatted="false">تتطلب قراءات السطح إخراجًا مباشرًا من وحدة فك الترميز على Android 14 أو أحدث. تقيس هذه القراءات عرض الفيديو على السطح. قد تعرض الشاشة الإطارات لاحقًا. المئين 95 هو الفاصل الذي لا تتجاوزه 95% من العيّنات.</string>
     <string name="overlay_thermal_info">مصدر الحرارة هو مستشعر البطارية. تأتي أسماء معالجات الرسومات من الجلسة السحابية عند توفّرها.</string>
     <string name="overlay_metrics">القراءات المعروضة</string>
     <string name="overlay_appearance">نمط اللوحة</string>

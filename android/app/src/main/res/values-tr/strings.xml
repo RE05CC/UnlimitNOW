@@ -1532,7 +1532,7 @@
     <string name="performance_history_accuracy_notes">FPS, gözlenen etkin dönemlerde kodu çözülen kareleri sayar. WebRTC son RTT değerini tekrarlayabilir. Yeni NVST raporları güncel yanıtları kullanıp ilk ölçümü ayrı saklar. Birleştirme ilk video paketiyle başlar, kare tamamlanınca biter. Teslim, kod çözücü kareyi kabul edince sona erer. Giriş kuyruğu süresi yalnızca yerel aktarımı kapsar. Dikey işaretler her grafik aralığındaki değer aralığını gösterir. Boşluklar eksik ölçümleri belirtir.</string>
     <string name="performance_nvst_probe">NVST ağ RTT’si (ms)</string>
     <string name="performance_nvst_distribution">Ortanca NVST %1$s ms · p95 %2$s ms · p99 %3$s ms (%4$d yanıt)</string>
-    <string name="performance_nvst_interval_loss">Son NVST paket kaybı (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Son NVST paket kaybı (%)</string>
     <string name="performance_nvst_queue">En uzun giriş kuyruğu süresi (ms)</string>
     <string name="performance_nvst_assembly">En uzun kare birleştirme süresi (ms)</string>
     <string name="performance_nvst_submission">Kod çözücüye en uzun teslim süresi (ms)</string>
@@ -1592,7 +1592,7 @@
     <string name="performance_surface_ranks">Ortanca %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">%3$d FPS’de · %2$s ms üzeri %1$d boşluk · 250 ms üzeri %4$d boşluk</string>
     <string name="performance_surface_source">Android çıkış zaman damgaları eksik örnekleri içermez. Yüzdelikler 0,1 ms’ye yukarı yuvarlanır. Ekran tarama zamanı bilinmiyor.</string>
-    <string name="performance_process_cpu">Uygulamanın CPU kullanımı (mantıksal çekirdek başına %100)</string>
+    <string name="performance_process_cpu" formatted="false">Uygulamanın CPU kullanımı (mantıksal çekirdek başına %100)</string>
     <string name="performance_export">Ölçümleri kaydet</string>
     <string name="performance_export_detail">Seçili raporları uygulama sürümü, yayın ayarları, zamanlama, bağlantı kalitesi ve cihaz ölçümlerini içeren tek bir JSON dosyasına kaydedin. Oyun adları, hesap bilgileri, sunucu adları ve oturum kimlikleri gizli kalır.</string>
     <string name="performance_export_choose">Hedef seç</string>
@@ -1628,7 +1628,7 @@
     <string name="overlay_start">Sol veya üst</string>
     <string name="overlay_end">Sağ veya alt</string>
     <string name="overlay_dock_help">Videonun dışındaki alanı ekran kesiklerinden kaçınarak kullanır. Katman sığmazsa kayıtlı konumuna döner. Daha az ölçüm, daha küçük metin veya sığdırma modunu deneyin.</string>
-    <string name="overlay_surface_info">Yüzey ölçümleri Android 14 veya üzeri sürümlerde doğrudan kod çözücü çıkışı gerektirir. Video yüzeyine çizimi ölçer. Ekran kareleri daha sonra gösterebilir. P95, örneklerin %95’inin aşmadığı aralıktır.</string>
+    <string name="overlay_surface_info" formatted="false">Yüzey ölçümleri Android 14 veya üzeri sürümlerde doğrudan kod çözücü çıkışı gerektirir. Video yüzeyine çizimi ölçer. Ekran kareleri daha sonra gösterebilir. P95, örneklerin %95’inin aşmadığı aralıktır.</string>
     <string name="overlay_thermal_info">Sıcaklık pil sensöründen okunur. GPU adları varsa bulut oturumundan alınır.</string>
     <string name="overlay_metrics">Gösterilen ölçümler</string>
     <string name="overlay_appearance">Katman stili</string>

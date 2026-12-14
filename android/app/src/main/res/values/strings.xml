@@ -334,7 +334,6 @@
     <string name="stream_panel_key_esc">Esc</string>
     <string name="stream_panel_key_enter">Enter</string>
     <string name="stream_panel_key_backspace">⌫</string>
-    <item name="stream_panel_clear" type="string">@string/dev_action_clear</item>
     <string name="stream_keyboard_clear_confirm_title">Clear stream text?</string>
     <string name="stream_keyboard_clear_confirm_body">This clears the focused text field in the streamed game.</string>
     <string name="stream_keyboard_clear_never_ask_again">Never, ever ask me again</string>

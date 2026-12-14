@@ -213,7 +213,7 @@ internal fun StreamKeyboardBar(
                 },
                 contentPadding = PaddingValues(horizontal = 10.dp),
             ) {
-                Text(stringResource(R.string.stream_panel_clear))
+                Text(stringResource(R.string.dev_action_clear))
             }
             OutlinedButton(onClick = onEnter, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(stringResource(R.string.stream_panel_key_enter)) }
             TextButton(onClick = onEsc, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(stringResource(R.string.stream_panel_key_esc)) }
@@ -256,7 +256,7 @@ internal fun StreamKeyboardBar(
                         onClear()
                     },
                 ) {
-                    Text(stringResource(R.string.stream_panel_clear))
+                    Text(stringResource(R.string.dev_action_clear))
                 }
             },
             dismissButton = {

@@ -49,20 +49,6 @@
     <string name="settings_app_language">Bahasa aplikasi</string>
     <string name="app_language_system_default">Bawaan Sistem Perangkat</string>
     <string name="app_language_english">Inggris</string>
-    <string name="app_language_arabic" translatable="false">Arab</string>
-    <string name="app_language_german" translatable="false">Jerman</string>
-    <string name="app_language_spanish" translatable="false">Spanyol</string>
-    <string name="app_language_french" translatable="false">Perancis</string>
-    <string name="app_language_indonesian" translatable="false">Indonesia</string>
-    <string name="app_language_japanese" translatable="false">Jepang</string>
-    <string name="app_language_korean" translatable="false">Korea</string>
-    <string name="app_language_dutch" translatable="false">Belanda</string>
-    <string name="app_language_polish" translatable="false">Polandia</string>
-    <string name="app_language_portuguese" translatable="false">Portugis</string>
-    <string name="app_language_romanian" translatable="false">Romania</string>
-    <string name="app_language_russian" translatable="false">Rusia</string>
-    <string name="app_language_turkish" translatable="false">Turki</string>
-    <string name="app_language_simplified_chinese" translatable="false">Tiongkok (Bahasa Sederhana)</string>
     <string name="settings_category_stream">Streaming</string>
     <string name="settings_category_stream_summary">Resolusi, FPS, codec, HDR, proxy</string>
     <string name="settings_category_input">Input</string>
@@ -1537,7 +1523,7 @@
     <string name="performance_history_accuracy_notes">FPS menghitung frame yang didekode selama periode aktif yang teramati. WebRTC dapat mengulang RTT terakhir. Laporan NVST baru memakai respons terbaru dan menyimpan hasil pertama secara terpisah. Perakitan dihitung dari paket video pertama sampai frame lengkap. Penyerahan selesai saat dekoder menerima frame. Waktu antrean input hanya mencakup transpor lokal. Garis vertikal menunjukkan rentang nilai tiap interval grafik. Celah menandakan data yang tidak tersedia.</string>
     <string name="performance_nvst_probe">RTT jaringan NVST (ms)</string>
     <string name="performance_nvst_distribution">Median NVST %1$s ms · p95 %2$s ms · p99 %3$s ms (%4$d respons)</string>
-    <string name="performance_nvst_interval_loss">Kehilangan paket NVST terbaru (%)</string>
+    <string name="performance_nvst_interval_loss" formatted="false">Kehilangan paket NVST terbaru (%)</string>
     <string name="performance_nvst_queue">Waktu antrean input tertinggi (ms)</string>
     <string name="performance_nvst_assembly">Waktu perakitan frame tertinggi (ms)</string>
     <string name="performance_nvst_submission">Waktu penyerahan ke dekoder tertinggi (ms)</string>
@@ -1597,7 +1583,7 @@
     <string name="performance_surface_ranks">Median %1$s ms · p95 %2$s ms · p99 %3$s ms</string>
     <string name="performance_surface_slow">Pada %3$d FPS · %1$d jeda &gt;%2$s ms · %4$d &gt;250 ms</string>
     <string name="performance_surface_source">Stempel waktu keluaran Android tidak menyertakan sampel yang hilang. Persentil dibulatkan ke atas hingga 0,1 ms. Waktu pemindaian layar tidak diketahui.</string>
-    <string name="performance_process_cpu">Penggunaan CPU aplikasi (100% per inti logis)</string>
+    <string name="performance_process_cpu" formatted="false">Penggunaan CPU aplikasi (100% per inti logis)</string>
     <string name="performance_export">Simpan pengukuran</string>
     <string name="performance_export_detail">Simpan laporan terpilih dalam satu file JSON berisi versi aplikasi, pengaturan streaming, waktu, kualitas koneksi, dan hasil pengukuran perangkat. Judul game, detail akun, nama server, dan ID sesi tetap pribadi.</string>
     <string name="performance_export_choose">Pilih tujuan</string>
@@ -1633,7 +1619,7 @@
     <string name="overlay_start">Kiri atau atas</string>
     <string name="overlay_end">Kanan atau bawah</string>
     <string name="overlay_dock_help">Memakai ruang di luar video dan menghindari area takik layar. Jika tidak muat, overlay kembali ke posisi tersimpan. Coba kurangi jumlah data, perkecil teks, atau pakai mode pas.</string>
-    <string name="overlay_surface_info">Pengukuran permukaan memerlukan keluaran langsung dekoder di Android 14 atau lebih baru. Yang diukur adalah rendering ke permukaan video. Layar mungkin menampilkan frame lebih lambat. P95 adalah batas interval yang tidak dilampaui oleh 95% sampel.</string>
+    <string name="overlay_surface_info" formatted="false">Pengukuran permukaan memerlukan keluaran langsung dekoder di Android 14 atau lebih baru. Yang diukur adalah rendering ke permukaan video. Layar mungkin menampilkan frame lebih lambat. P95 adalah batas interval yang tidak dilampaui oleh 95% sampel.</string>
     <string name="overlay_thermal_info">Suhu berasal dari sensor baterai. Nama GPU diperoleh dari sesi cloud jika tersedia.</string>
     <string name="overlay_metrics">Pengukuran yang ditampilkan</string>
     <string name="overlay_appearance">Gaya overlay</string>

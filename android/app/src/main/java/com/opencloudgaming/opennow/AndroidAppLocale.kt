@@ -61,18 +61,8 @@ internal data class AndroidAppLocaleState(
         }
 }
 
-/**
- * [Configuration.getLocales] landed in API 24, but this module ships to API 23. Reading the
- * deprecated single-locale field below that level keeps locale detection — which runs on the
- * startup path — from throwing NoSuchMethodError on the oldest supported devices.
- */
 private val Configuration.primaryLocale: Locale?
-    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        locales.get(0)
-    } else {
-        @Suppress("DEPRECATION")
-        locale
-    }
+    get() = locales.get(0)
 
 internal fun currentAndroidAppLocale(context: Context): AndroidAppLocaleState {
     val selected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
