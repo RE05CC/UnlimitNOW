@@ -16,46 +16,61 @@ internal object ExternalLaunchSettings {
     const val CODEC = "codec"
     const val HDR = "hdr"
 
-    fun fromIntent(intent: Intent, base: StreamSettings): StreamSettings? {
+    fun fromIntent(intent: Intent): ExternalLaunchVideo? {
         val uri = intent.data
         fun read(name: String): String? = intent.getStringExtra(name)
             ?: intent.extras?.get(name)?.toString()
             ?: uri?.takeIf { it.isHierarchical }?.let { runCatching { it.getQueryParameter(name) }.getOrNull() }
-        return apply(base, read(RESOLUTION), read(FPS), read(BITRATE_MBPS), read(CODEC), read(HDR))
+        return parse(read(RESOLUTION), read(FPS), read(BITRATE_MBPS), read(CODEC), read(HDR))
     }
 
     /** Returns null when nothing valid was given, so the launch keeps the normal path. */
-    fun apply(
-        base: StreamSettings,
+    fun parse(
         resolution: String?,
         fps: String?,
         bitrateMbps: String?,
         codec: String?,
         hdr: String?,
-    ): StreamSettings? {
-        var settings = base
-        var changed = false
-        resolution?.trim()?.lowercase()?.let { value ->
-            val pixels = parseResolutionPixelsOrNull(value)
-            if (pixels != null && pixels.first in 640..7680 && pixels.second in 360..4320) {
-                settings = settings.copy(resolution = "${pixels.first}x${pixels.second}"); changed = true
-            }
+    ): ExternalLaunchVideo? {
+        val size = resolution?.trim()?.lowercase()?.let { value ->
+            parseResolutionPixelsOrNull(value)?.takeIf { (w, h) ->
+                w in 640..7680 && h in 360..4320 && value == "${w}x${h}"
+            }?.let { value }
         }
-        fps?.trim()?.toIntOrNull()?.takeIf { it in 30..240 }?.let { settings = settings.copy(fps = it); changed = true }
-        bitrateMbps?.trim()?.toIntOrNull()?.takeIf { it in 5..250 }?.let {
-            settings = settings.copy(maxBitrateMbps = it); changed = true
-        }
-        when (codec?.trim()?.lowercase()) {
-            "h264", "avc" -> VideoCodec.H264
-            "h265", "hevc" -> VideoCodec.H265
-            "av1" -> VideoCodec.AV1
-            else -> null
-        }?.let { settings = settings.copy(codec = it); changed = true }
-        when (hdr?.trim()?.lowercase()) {
-            "true", "1", "on" -> true
-            "false", "0", "off" -> false
-            else -> null
-        }?.let { settings = settings.copy(hdrEnabled = it); changed = true }
-        return settings.takeIf { changed }
+        val video = ExternalLaunchVideo(
+            resolution = size,
+            fps = fps?.trim()?.toIntOrNull()?.takeIf { it in 30..240 },
+            maxBitrateMbps = bitrateMbps?.trim()?.toIntOrNull()?.takeIf { it in 5..250 },
+            codec = when (codec?.trim()?.lowercase()) {
+                "h264", "avc" -> VideoCodec.H264
+                "h265", "hevc" -> VideoCodec.H265
+                "av1" -> VideoCodec.AV1
+                else -> null
+            },
+            hdrEnabled = when (hdr?.trim()?.lowercase()) {
+                "true", "1", "on" -> true
+                "false", "0", "off" -> false
+                else -> null
+            },
+        )
+        return video.takeUnless { it == ExternalLaunchVideo() }
     }
+}
+
+/** Only validated video choices survive a launcher, region or membership prompt. */
+data class ExternalLaunchVideo internal constructor(
+    val resolution: String? = null,
+    val fps: Int? = null,
+    val maxBitrateMbps: Int? = null,
+    val codec: VideoCodec? = null,
+    val hdrEnabled: Boolean? = null,
+) {
+    internal fun applyTo(base: StreamSettings) = base.copy(
+        resolution = resolution ?: base.resolution,
+        aspectRatio = resolution?.let(::streamAspectRatioForResolution) ?: base.aspectRatio,
+        fps = fps ?: base.fps,
+        maxBitrateMbps = maxBitrateMbps ?: base.maxBitrateMbps,
+        codec = codec ?: base.codec,
+        hdrEnabled = hdrEnabled ?: base.hdrEnabled,
+    )
 }

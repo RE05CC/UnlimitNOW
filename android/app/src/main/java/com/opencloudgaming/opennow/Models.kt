@@ -1466,6 +1466,7 @@ data class PendingMembershipNotice(
     val streamingBaseUrlOverride: String?,
     val skipPrintedWaste: Boolean,
     val skipStoreChoice: Boolean,
+    val externalVideo: ExternalLaunchVideo? = null,
 )
 
 internal fun gameMembershipRequirement(

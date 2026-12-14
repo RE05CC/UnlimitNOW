@@ -814,6 +814,7 @@ internal fun StreamControlsPanel(
     highlightDone: Boolean = false,
     touchSettings: AndroidTouchSettings = settings.androidTouch,
     gameLayouts: (@Composable () -> Unit)? = null,
+    sessionBitrateMbps: Int? = null,
     onClose: () -> Unit,
 ) {
     val doneFocusRequester = remember { FocusRequester() }
@@ -1064,9 +1065,9 @@ internal fun StreamControlsPanel(
                         }
                         ControlSliderRow(
                             label = stringResource(R.string.settings_bitrate),
-                            value = settings.stream.maxBitrateMbps.toFloat(),
+                            value = (sessionBitrateMbps ?: settings.stream.maxBitrateMbps).toFloat(),
                             min = 1f,
-                            max = 150f,
+                            max = maxOf(150, sessionBitrateMbps ?: 0).toFloat(),
                             step = 1f,
                             unit = "Mbps",
                             descriptionProvider = { mbps -> streamBitrateUsageEstimate(mbps) },
@@ -1074,6 +1075,11 @@ internal fun StreamControlsPanel(
                         )
                         // A requested ceiling can be queued for a later offer. Only measured
                         // receive traffic can truthfully be shown as live in the current session.
+                        if (sessionBitrateMbps != null) {
+                            Text(stringResource(R.string.stream_profile_session_bitrate),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         receivedBitrateKbps?.takeIf { it >= 0 }?.let { bitrate ->
                             ControlBitrateLiveHint(liveBitrateMbps = bitrate / 1000)
                         }

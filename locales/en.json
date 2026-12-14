@@ -846,6 +846,7 @@
     "boosteroid_library_failed": "Could not update the Library."
   },
   "androidSetup": {
+    "stream_profile_session_bitrate": "Changes here only request a new ceiling for this connection. The service may apply it on the next offer. Saved profiles stay unchanged.",
     "catalog_dns_title": "Server address unavailable",
     "catalog_dns_body": "The network could not look up the server. Check your connection or DNS settings and try again.",
     "catalog_timeout_title": "The server took too long to respond",

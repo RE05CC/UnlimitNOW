@@ -239,6 +239,11 @@ internal fun StreamScreen(
         audioController.playButtonTone(buttonToneEnabled)
     }
     val launchStreamSettings = state.activeStreamSettings ?: state.settings.stream
+    // Queue only for this connection. A fallback or a new session starts with
+    // its own bitrate ceiling. Changing this state cannot restart the transport.
+    var sessionBitrate by remember(session?.sessionId, launchStreamSettings.maxBitrateMbps) {
+        mutableIntStateOf(launchStreamSettings.maxBitrateMbps)
+    }
     val requestedStreamSettings = viewModel.requestedStreamSettingsForActiveSession(launchStreamSettings)
     val microphoneRequested = launchStreamSettings.microphoneMode != MicrophoneMode.Disabled
     val initialMicrophonePermissionGranted = remember(session?.sessionId, microphoneRequested) {
@@ -1140,6 +1145,7 @@ internal fun StreamScreen(
             ) {
                 StreamControlsPanel(
                     gameTitle = game?.title ?: stringResource(R.string.settings_section_stream),
+                    sessionBitrateMbps = sessionBitrate.takeIf { state.sessionVideoOverride },
                     status = (state.queuePosition?.let { "Queue $it" } ?: streamState).takeUnless(::shouldHideStreamStatusText),
                     settings = state.settings,
                     tvProfile = tvProfile,
@@ -1404,7 +1410,8 @@ internal fun StreamScreen(
                     },
                     onStretchToFitToggle = viewModel::setStretchStreamToFit,
                     onMaxBitrateChange = { value ->
-                        viewModel.updateStreamSettings { s -> s.copy(maxBitrateMbps = value) }
+                        if (state.sessionVideoOverride) sessionBitrate = value
+                        else viewModel.updateStreamSettings { s -> s.copy(maxBitrateMbps = value) }
                         // Preserve the active WSS/ICE transport. The new b=AS ceiling is queued for
                         // the next legitimate offer because replacing a healthy transport here can
                         // strand the allocated cloud session on a stale signaling endpoint.

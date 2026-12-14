@@ -243,8 +243,7 @@ private data class PendingActiveSessionLaunch(
     val game: GameInfo,
     val launchAppId: String,
     val baseUrl: String,
-    val settings: StreamSettings,
-    val requestedSettings: StreamSettings,
+    val launch: StreamLaunchSelection,
     val accountLinked: Boolean,
     val activeSession: ActiveSessionInfo,
     val returnPage: AppPage,
@@ -257,6 +256,7 @@ data class PendingBatteryOptimizationLaunch(
     val skipStoreChoice: Boolean,
     val skipMembershipNotice: Boolean,
     val streamSettingsOverride: StreamSettings?,
+    val externalVideo: ExternalLaunchVideo? = null,
 )
 
 data class PendingLaunchRecovery(
@@ -316,6 +316,7 @@ data class OpenNowUiState(
     val streamSession: SessionInfo? = null,
     val manuallySelectedServerForReport: Boolean = false,
     val activeStreamSettings: StreamSettings? = null,
+    val sessionVideoOverride: Boolean = false,
     val resumedStreamSession: Boolean = false,
     val streamVideoRecoveryReason: String? = null,
     val streamInputModeAtLaunch: StreamInputMode? = null,
@@ -330,6 +331,7 @@ data class OpenNowUiState(
     val error: String? = null,
     val deviceLoginPrompt: DeviceLoginPrompt? = null,
     val pendingStoreChoiceGame: GameInfo? = null,
+    val pendingStoreVideo: ExternalLaunchVideo? = null,
     /** Set when Play was pressed on a game whose membership tier this account cannot meet. */
     val pendingMembershipNotice: PendingMembershipNotice? = null,
     /** Set when CloudMatch says the signed-in NVIDIA account has no playable plan. */
@@ -337,6 +339,7 @@ data class OpenNowUiState(
     val pendingBatteryOptimizationLaunch: PendingBatteryOptimizationLaunch? = null,
     val pendingLaunchRecovery: PendingLaunchRecovery? = null,
     val pendingPrintedWasteGame: GameInfo? = null,
+    val pendingQueueVideo: ExternalLaunchVideo? = null,
     val printedWasteQueue: PrintedWasteQueueSnapshot? = null,
     val printedWasteMapping: Map<String, PrintedWasteServerMappingEntry> = emptyMap(),
     val printedWastePings: Map<String, Long?> = emptyMap(),
@@ -3026,27 +3029,30 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             streamingBaseUrlOverride = pending.streamingBaseUrlOverride,
             skipPrintedWaste = pending.skipPrintedWaste,
             skipStoreChoice = pending.skipStoreChoice,
+            externalVideo = pending.externalVideo,
             skipMembershipNotice = true,
         )
     }
 
     fun dismissStoreChoice() {
-        _state.update { it.copy(pendingStoreChoiceGame = null) }
+        _state.update { it.copy(pendingStoreChoiceGame = null, pendingStoreVideo = null) }
     }
 
     fun chooseStore(game: GameInfo) {
         if (boosteroid?.active == true || game.isBoosteroidGame) return play(game)
         val launchVariants = launchableGameVariants(game.variants)
         if (launchVariants.size > 1) {
-            _state.update { it.copy(pendingStoreChoiceGame = game, selectedGame = null, error = null) }
+            _state.update { it.copy(pendingStoreChoiceGame = game, pendingStoreVideo = null, selectedGame = null, error = null) }
         } else {
             play(game, skipStoreChoice = true)
         }
     }
 
     fun playVariant(game: GameInfo, variant: GameVariant) {
-        _state.update { it.copy(pendingStoreChoiceGame = null) }
-        play(game.withSelectedVariant(variant.id), skipStoreChoice = true)
+        val snapshot = state.value
+        val video = snapshot.pendingStoreVideo?.takeIf { snapshot.pendingStoreChoiceGame?.id == game.id }
+        dismissStoreChoice()
+        play(game.withSelectedVariant(variant.id), skipStoreChoice = true, externalVideo = video)
     }
 
     fun play(
@@ -3057,6 +3063,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         skipMembershipNotice: Boolean = false,
         skipBatteryOptimizationPrompt: Boolean = false,
         streamSettingsOverride: StreamSettings? = null,
+        externalVideo: ExternalLaunchVideo? = null,
     ) {
         if (game.isBoosteroidGame) {
             if (boosteroid?.active == true) boosteroid.play(game, screenState.value.settings.stream)
@@ -3090,6 +3097,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                             streamingBaseUrlOverride = streamingBaseUrlOverride,
                             skipPrintedWaste = skipPrintedWaste,
                             skipStoreChoice = skipStoreChoice,
+                            externalVideo = externalVideo,
                         ),
                         selectedGame = null,
                         error = null,
@@ -3118,12 +3126,15 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     skipPrintedWaste,
                     skipStoreChoice = true,
                     skipMembershipNotice = true,
+                    externalVideo = externalVideo,
                 )
                 return
             }
             if (launchVariants.size > 1) {
                 recordDebugEvent("launch", "Waiting for launcher choice game=${game.title} variants=${launchVariants.size}")
-                _state.update { it.copy(pendingStoreChoiceGame = game, selectedGame = null, error = null) }
+                _state.update {
+                    it.copy(pendingStoreChoiceGame = game, pendingStoreVideo = externalVideo, selectedGame = null, error = null)
+                }
                 return
             }
         }
@@ -3137,7 +3148,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             val returnPage = state.value.page.takeUnless { it == AppPage.Stream } ?: state.value.streamReturnPage ?: AppPage.Home
             if (!skipPrintedWaste && streamingBaseUrlOverride == null && shouldUsePrintedWasteQueue(auth)) {
                 recordDebugEvent("queue", "Opening PrintedWaste selector game=${game.title}")
-                showPrintedWasteSelector(game)
+                showPrintedWasteSelector(game, externalVideo)
                 return@launch
             }
             val application = getApplication<Application>()
@@ -3158,6 +3169,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                             streamingBaseUrlOverride = streamingBaseUrlOverride,
                             skipPrintedWaste = skipPrintedWaste,
                             skipStoreChoice = skipStoreChoice,
+                            externalVideo = externalVideo,
                             skipMembershipNotice = skipMembershipNotice,
                             streamSettingsOverride = streamSettingsOverride,
                         ),
@@ -3168,11 +3180,12 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                 return@launch
             }
             awaitDeviceCapabilityProbe()
-            val requestedSettings = streamSettingsOverride ?: streamSettingsBeforeDeviceAdjustment()
-            var settings = requestedSettings.adjustedForDevice(state.value.codecReport)
+            val launch = state.value.streamSelection(game, streamSettingsOverride, externalVideo)
+            val requestedSettings = launch.eligible
+            var settings = launch.adjusted
             prepareSessionReport(
                 gameTitle = game.title,
-                selectedSettings = state.value.settings.stream,
+                selectedSettings = launch.selected,
                 eligibleSettings = requestedSettings,
                 initialSettings = settings,
             )
@@ -3193,6 +3206,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     streamStatus = "queue",
                     launchPhase = "Resolving game",
                     streamGame = game,
+                    sessionVideoOverride = launch.temporaryVideo,
                     manuallySelectedServerForReport = manuallySelectedServer,
                     activeStreamSettings = settings,
                     streamInputModeAtLaunch = null,
@@ -3297,8 +3311,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                         game = launchGame,
                         launchAppId = launchAppId,
                         baseUrl = baseUrl,
-                        settings = settings,
-                        requestedSettings = requestedSettings,
+                        launch = launch,
                         accountLinked = accountLinked,
                         activeSession = activeConflict,
                         returnPage = returnPage,
@@ -3386,6 +3399,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             streamingBaseUrlOverride = pending.streamingBaseUrlOverride,
             skipPrintedWaste = pending.skipPrintedWaste,
             skipStoreChoice = pending.skipStoreChoice,
+            externalVideo = pending.externalVideo,
             skipMembershipNotice = pending.skipMembershipNotice,
             skipBatteryOptimizationPrompt = true,
             streamSettingsOverride = pending.streamSettingsOverride,
@@ -3427,7 +3441,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         if (streamReportLaunchProfile == null) {
             prepareSessionReport(
                 gameTitle = state.value.streamGame?.title.orEmpty(),
-                selectedSettings = state.value.settings.stream,
+                selectedSettings = state.value.settings.selectedStreamFor(state.value.streamGame),
                 eligibleSettings = settings,
                 initialSettings = settings,
             )
@@ -3536,7 +3550,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         val initialSettings = snapshot.activeStreamSettings ?: return
         val profile = streamReportLaunchProfile ?: StreamReportLaunchProfile(
             gameTitle = snapshot.streamGame?.title.orEmpty(),
-            selectedSettings = snapshot.settings.stream,
+            selectedSettings = snapshot.settings.selectedStreamFor(snapshot.streamGame),
             eligibleSettings = initialSettings,
             initialSettings = initialSettings,
             resumedSession = snapshot.resumedStreamSession,
@@ -3741,7 +3755,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     activeSessionDecision = null,
                     streamSession = null,
                     streamGame = pending.game,
-                    activeStreamSettings = pending.settings,
+                    activeStreamSettings = pending.launch.adjusted,
                     page = AppPage.Stream,
                     streamReturnPage = pending.returnPage,
                     streamLaunchMinimized = false,
@@ -3753,12 +3767,12 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     sessionPerformanceId = null,
                 )
             }
-            var settings = pending.settings
+            var settings = pending.launch.adjusted
             runCatching {
                 val token = launchAuthToken(auth)
                 settings = prepareNewSessionInput(pending.game, settings)
                 val appLaunchMode = appLaunchModeFor(pending.game, settings)
-                runCatching { sessionRepository.stopActiveSession(token, pending.activeSession, pending.settings) }
+                runCatching { sessionRepository.stopActiveSession(token, pending.activeSession, pending.launch.adjusted) }
                     .onSuccess {
                         sessionTimerAnchorStore.clear(pending.activeSession.sessionId)
                         recordDebugEvent("queue", "Stopped active session before new launch ${pending.activeSession.shortDebugId()}")
@@ -3862,20 +3876,21 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                 val active = cachedActive ?: sessionRepository.getActiveSessions(token, baseUrl, settings)
                     .let { activeSessionLaunchConflict(it, launchAppId = null, settings = settings) }
                     ?: error("No active cloud session was found. Start a game to create a new one.")
-                val resumeSettings = resumeSettingsForActiveSession(active, settings)
+                val target = state.value.resumeTarget(active)
+                val resumeSettings = active.resumeSettings(target.launch.adjusted.withHdrDeviceSupport(getApplication()))
                 prepareSessionReport(
-                    gameTitle = gameForActiveSession(active)?.title.orEmpty(),
-                    selectedSettings = state.value.settings.stream,
-                    eligibleSettings = streamSettingsBeforeDeviceAdjustment(),
+                    gameTitle = target.game?.title.orEmpty(),
+                    selectedSettings = target.launch.selected,
+                    eligibleSettings = target.launch.eligible,
                     initialSettings = resumeSettings,
                     resumedSession = true,
                 )
                 recordDebugEvent("queue", "Resume found active ${active.debugSummary()} base=${hostForDebug(baseUrl)} settings=${resumeSettings.debugSummary()}")
-                val matchingGame = gameForActiveSession(active)
                 _state.update {
                     it.copy(
                         activeSession = active,
-                        streamGame = matchingGame,
+                        streamGame = target.game,
+                        sessionVideoOverride = target.launch.temporaryVideo,
                         streamSession = active.toPendingSession(zone = "prod"),
                         activeStreamSettings = resumeSettings,
                         launchPhase = if (active.isReadyForClaim()) "Resuming session" else loadingPhaseFor(active.toPendingSession(zone = "prod")),
@@ -3922,12 +3937,15 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                 recordDebugEvent("queue", "Pending resume ignored without an auth session")
                 return@launch
             }
-            val resumeSettings = resumeSettingsForActiveSession(pending.activeSession, pending.settings)
+            val target = state.value.resumeTarget(
+                pending.activeSession, pending.launchAppId, pending.game, pending.launch,
+            )
+            val resumeSettings = pending.activeSession.resumeSettings(target.launch.adjusted)
             val pendingSession = pending.activeSession.toPendingSession(zone = "prod")
             prepareSessionReport(
-                gameTitle = gameForActiveSession(pending.activeSession)?.title ?: pending.game.title,
-                selectedSettings = state.value.settings.stream,
-                eligibleSettings = pending.requestedSettings,
+                gameTitle = target.game?.title.orEmpty(),
+                selectedSettings = target.launch.selected,
+                eligibleSettings = target.launch.eligible,
                 initialSettings = resumeSettings,
                 resumedSession = true,
             )
@@ -3938,7 +3956,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                     activeSession = pending.activeSession,
                     activeSessionDecision = null,
                     streamSession = pendingSession,
-                    streamGame = gameForActiveSession(pending.activeSession) ?: pending.game.takeIf { pending.activeSession.appId == pending.launchAppId.toIntOrNull() },
+                    streamGame = target.game,
+                    sessionVideoOverride = target.launch.temporaryVideo,
                     activeStreamSettings = resumeSettings,
                     page = AppPage.Stream,
                     streamReturnPage = pending.returnPage,
@@ -4003,10 +4022,12 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         _state.update {
             it.copy(
                 pendingPrintedWasteGame = null,
+                pendingQueueVideo = null,
                 printedWasteLoading = false,
             )
         }
-        play(game, streamingBaseUrlOverride = zoneUrl, skipPrintedWaste = true, skipStoreChoice = true)
+        play(game, streamingBaseUrlOverride = zoneUrl, skipPrintedWaste = true, skipStoreChoice = true,
+            externalVideo = snapshot.pendingQueueVideo)
     }
 
     internal fun onPrintedWasteOptionsExpired(game: GameInfo) {
@@ -4025,43 +4046,8 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         launchWithPrintedWaste(null)
     }
 
-    private fun effectiveStreamSettings(): StreamSettings {
-        return streamSettingsBeforeDeviceAdjustment().adjustedForDevice(state.value.codecReport)
-            .withHdrDeviceSupport(getApplication())
-    }
-
-    private fun resumeSettingsForActiveSession(active: ActiveSessionInfo, requested: StreamSettings): StreamSettings {
-        val resolution = active.resolution?.takeIf { parseResolutionPixelsOrNull(it) != null }
-        return requested
-            .let { settings ->
-                if (resolution == null) {
-                    settings
-                } else {
-                    settings.copy(
-                        resolution = resolution,
-                        aspectRatio = streamAspectRatioForResolution(resolution) ?: settings.aspectRatio,
-                    )
-                }
-            }
-            .let { settings -> active.fps?.takeIf { it > 0 }?.let { settings.copy(fps = it) } ?: settings }
-            .withCodecColorCompatibility()
-    }
-
-    private fun gameForActiveSession(active: ActiveSessionInfo): GameInfo? =
-        (state.value.games + state.value.libraryGames)
-            .firstOrNull { game ->
-                game.launchAppId == active.appId.toString() ||
-                    game.variants.any { variant -> variant.id == active.appId.toString() }
-            }
-
-    private fun streamSettingsBeforeDeviceAdjustment(): StreamSettings {
-        val snapshot = state.value
-        return snapshot.settings.stream.eligibleForAndroidLaunch(
-            subscriptionInfo = snapshot.subscriptionInfo,
-            fallbackMembershipTier = snapshot.authSession?.user?.membershipTier,
-            androidTvProfile = androidTvProfile,
-        )
-    }
+    private fun effectiveStreamSettings(): StreamSettings =
+        state.value.streamSelection(game = null).adjusted.withHdrDeviceSupport(getApplication())
 
     internal fun requestedStreamSettingsForActiveSession(transportSettings: StreamSettings): StreamSettings =
         streamReportLaunchProfile?.eligibleSettings ?: transportSettings
@@ -4094,6 +4080,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         _state.update {
             it.copy(
                 pendingPrintedWasteGame = null,
+                pendingQueueVideo = null,
                 printedWasteLoading = false,
             )
         }
@@ -4620,17 +4607,9 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             selectedVariantIndex = 0,
             variants = listOf(GameVariant(id = id, store = "Unknown")),
         )
-        // Optional one-session video settings from the launcher (see ExternalLaunchSettings).
-        // They pass the same membership checks as saved settings, so they never exceed the plan.
-        val sessionSettings = ExternalLaunchSettings.fromIntent(intent, state.value.settings.stream)?.let { requested ->
-            val snapshot = state.value
-            requested.eligibleForAndroidLaunch(
-                subscriptionInfo = snapshot.subscriptionInfo,
-                fallbackMembershipTier = snapshot.authSession?.user?.membershipTier,
-                androidTvProfile = androidTvProfile,
-            )
-        }
-        play(game, streamSettingsOverride = sessionSettings)
+        // Keep only validated fields through the prompts. Resolve against the selected
+        // game once the subscription refresh has completed, together with ordinary launches.
+        play(game, externalVideo = ExternalLaunchSettings.fromIntent(intent))
     }
 
     private fun extractExternalLaunchId(intent: Intent): String? {
@@ -5450,12 +5429,13 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             error.message ?: fallback
         }
 
-    private fun showPrintedWasteSelector(game: GameInfo) {
+    private fun showPrintedWasteSelector(game: GameInfo, video: ExternalLaunchVideo?) {
         recordDebugEvent("queue", "Loading PrintedWaste selector game=${game.title}")
         _state.update {
             it.copy(
                 pendingStoreChoiceGame = null,
                 pendingPrintedWasteGame = game,
+                pendingQueueVideo = video,
                 printedWasteLoading = true,
                 printedWasteQueue = null,
                 printedWasteMapping = emptyMap(),
@@ -5533,9 +5513,15 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
         val auth = state.value.authSession ?: return
         val settings = effectiveStreamSettings()
         val token = auth.tokens.idToken ?: auth.tokens.accessToken
-        val active = runCatching { sessionRepository.getActiveSessions(token, effectiveStreamingBaseUrl(auth), settings) }
+        val sessions = runCatching { sessionRepository.getActiveSessions(token, effectiveStreamingBaseUrl(auth), settings) }
             .getOrDefault(emptyList())
-            .firstOrNull { it.status in setOf(1, 2, 3) && it.matchesStreamSettings(settings) }
+        val snapshot = state.value
+        val active = sessions.firstOrNull { candidate ->
+            if (candidate.status !in 1..3) return@firstOrNull false
+            val expected = if (snapshot.settings.streamProfiles.games.isEmpty()) settings
+                else snapshot.resumeTarget(candidate).launch.adjusted.withHdrDeviceSupport(getApplication())
+            candidate.matchesStreamSettings(expected)
+        }
         _state.update { it.copy(activeSession = active) }
     }
 
