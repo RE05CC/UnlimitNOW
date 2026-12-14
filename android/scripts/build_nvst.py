@@ -27,12 +27,20 @@ if not cmake:
 # Prefer rustup's target-aware toolchain over a Homebrew host-only installation.
 if 'CARGO' not in os.environ and (Path.home() / '.cargo/bin/cargo').exists():
     cargo = str(Path.home() / '.cargo/bin/cargo')
-for abi, target, clang_target in [
+targets = [
     ('arm64-v8a', 'aarch64-linux-android', 'aarch64-linux-android'),
     ('armeabi-v7a', 'armv7-linux-androideabi', 'armv7a-linux-androideabi'),
     ('x86_64', 'x86_64-linux-android', 'x86_64-linux-android'),
     ('x86', 'i686-linux-android', 'i686-linux-android'),
-]:
+]
+# Direct callers without ABI arguments still build every supported library.
+supported = {abi for abi, _, _ in targets}
+selected = set(sys.argv[3:]) or supported
+if selected - supported:
+    raise SystemExit('Unsupported Android ABI: ' + ', '.join(sorted(selected - supported)))
+for abi, target, clang_target in targets:
+    if abi not in selected:
+        continue
     env = os.environ.copy()
     suffix = '.cmd' if os.name == 'nt' else ''
     cc = str(toolchain / (clang_target + '23-clang' + suffix))

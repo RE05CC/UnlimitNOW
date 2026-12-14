@@ -17,6 +17,9 @@ if (unlimitnowBaseline) {
         "Use unlimitnowAbi=arm64-v8a for delivery or x86_64 for emulator tests"
     }
 }
+// Match the packaged ABIs at the Rust build boundary, including emulator builds.
+val packagedAbis = if (unlimitnowBaseline) listOf(baselineAbi) else
+    listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 val appLinkScheme = if (unlimitnowBaseline) "unlimitnow" else "opennow"
 
 androidComponents.onVariants { variant ->
@@ -69,8 +72,7 @@ android {
 
         ndk {
             // Keep legacy Intel TV devices eligible; App Bundles deliver only the matching ABI.
-            abiFilters += if (unlimitnowBaseline) listOf(baselineAbi) else
-                listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            abiFilters += packagedAbis
         }
 
     }
@@ -193,10 +195,12 @@ if (unlimitnowBaseline) {
     tasks.named("preBuild").configure { dependsOn(packageBaselineNotices) }
 }
 
-val nvstJniOutput = layout.buildDirectory.dir("generated/nvstJniLibs")
+// Separate directories prevent leftover libraries when switching target sets.
+val nvstJniOutput = layout.buildDirectory.dir("generated/nvstJniLibs-${packagedAbis.joinToString("_")}")
 val buildNvst = tasks.register<Exec>("buildNvst") {
     inputs.files(fileTree(rootProject.file("nvst")) { exclude("target/**") })
     inputs.file(rootProject.file("scripts/build_nvst.py"))
+    inputs.property("packagedAbis", packagedAbis)
     outputs.dir(nvstJniOutput)
     val ndkDirectory = androidComponents.sdkComponents.ndkDirectory
     commandLine(
@@ -205,6 +209,7 @@ val buildNvst = tasks.register<Exec>("buildNvst") {
         ndkDirectory.get().asFile.absolutePath,
         nvstJniOutput.get().asFile.absolutePath,
     )
+    args(packagedAbis)
 }
 android.sourceSets.getByName("main").jniLibs.directories.add(nvstJniOutput.get().asFile.absolutePath)
 tasks.named("preBuild").configure { dependsOn(buildNvst) }
