@@ -1,4 +1,16 @@
 {
+  "222": {
+    "version": "3.2.0",
+    "notes": [
+      "Choose a streaming goal or save a custom profile and assign it to individual games.",
+      "Browse Favorites and Recent games in Library and Space. Search keeps your place when the phone rotates.",
+      "Place live readings in the black bars around a stream when space allows. Compare frame timing and network measurements in saved session reports.",
+      "NVST restores input when its channels reopen and discards commands left over from the previous connection.",
+      "Video frames take fewer processing steps on their way to the decoder. Audio keeps its own bounded queue.",
+      "New settings, controls, session reports and recovery messages are translated into all 14 supported languages alongside English.",
+      "This release uses a new signing certificate. Keep a copy of your settings before removing an installation signed with the previous key."
+    ]
+  },
   "218": {
     "version": "2.8.0",
     "notes": [
