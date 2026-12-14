@@ -53,6 +53,7 @@ abstract class PhoneScenes(private val orientation: String) {
     @Test fun streamSettings() = render("stream-settings", page = AppPage.Settings)
     @Test fun account() = render("account", page = AppPage.Settings)
     @Test fun controls() = render("quick-menu")
+    @Test fun profiles() = render("profiles")
     @Test fun firstFrame() = render("decoder")
     @Test fun networkIssue() = render("network-error")
     @Test fun emptyCatalog() = render("loading")
@@ -109,7 +110,11 @@ abstract class PhoneScenes(private val orientation: String) {
             OpenNowTheme(settings, physicalControllerConnected = false) {
                 CompositionLocalProvider(LocalImageLoadingTracker provides { pendingImages.addAndGet(it) }) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        if (name == "quick-menu") PreviewSessionPanel(settings, games.first())
+                        if (name == "profiles") Box(Modifier.fillMaxSize(),
+                            contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            StreamProfilePicker(settings, null, {}) {}
+                        }
+                        else if (name == "quick-menu") PreviewSessionPanel(settings, games.first())
                         else if (name == "decoder") InitialStreamConnectionOverlay(games.first().title,
                             initialStreamConnectionStatus("connecting"))
                         else if (queue) QueueLoadingScreen(state, vm)
@@ -128,6 +133,11 @@ abstract class PhoneScenes(private val orientation: String) {
         val root = compose.onRoot()
         root.assertIsDisplayed()
         when {
+            name == "profiles" -> {
+                compose.onNodeWithTag("profile-save-current").assertIsDisplayed().assertHasClickAction()
+                compose.onNodeWithTag("profile-balanced").assertIsDisplayed().assertHasClickAction()
+                compose.onNodeWithTag("profile-competitive").assertHeightIsAtLeast(48.dp)
+            }
             name == "decoder" -> {
                 compose.onNodeWithText(context.getString(R.string.stream_connection_starting_title)).assertIsDisplayed()
             }

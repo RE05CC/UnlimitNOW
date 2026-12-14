@@ -849,8 +849,9 @@ private fun SettingsContent(
     ) {
         PerformanceHistorySettings(settings, viewModel.performanceHistory, viewModel::editSettings)
     }
-    CategorySettingsSection(selectedCategory, SettingsCategory.Stream, searchQuery, stringResource(R.string.settings_section_stream_quality), "stream", "quality", "preset", "data saver", "low", "medium", "high", "custom", "resolution", "aspect ratio", "fps", "bitrate", "save", "in-game", "graphics") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.Stream, searchQuery, stringResource(R.string.settings_section_stream_quality), "stream", "quality", "preset", "profiles", stringResource(R.string.stream_profiles_title), "data saver", "low", "medium", "high", "custom", "resolution", "aspect ratio", "fps", "bitrate", "save", "in-game", "graphics") {
                 if (!boosteroidActive) {
+                    if (!state.androidTvProfile) StreamProfileButton(settings, viewModel::editSettings)
                     val persistenceAvailable = canRequestInGameSettingsPersistence(
                         state.authSession?.provider, state.subscriptionInfo,
                     )

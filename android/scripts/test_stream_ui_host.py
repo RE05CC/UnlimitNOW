@@ -22,7 +22,7 @@ SUITES = (
     "CatalogFirstPage",
 )
 EXTENDED_SUITES = SUITES + (
-    "AccountSessionActions", "PhoneNavigation",
+    "AccountSessionActions", "PhoneNavigation", "StreamProfiles",
     "GameDetailsTransitionAnchor", "GoofyScreensaver", "LockedAppearanceControls",
     "OnScreenControlsSettings", "PublishedBugs", "SelectionEffectColors", "SettingsDescription",
     "SpaceThemeMenu", "SpaceUiChrome", "SpaceUi", "SpaceUiPolish", "StreamFirstLaunchGuide",
@@ -117,7 +117,8 @@ def main():
             # requestedOrientation does not rotate a Robolectric display. Start
             # these methods at the requested size, keeping their own assertions.
             for test in ("portraitCatalogControlsKeepTheirTouchTargets", "portraitFavoriteDoesNotLaunch",
-                         "portraitSettingsKeepLargeTextAndCustomizationReachable"):
+                         "portraitSettingsKeepLargeTextAndCustomizationReachable",
+                         "portraitSaveAndChooseCurrentSettings", "portraitProfileAssignmentFollowsNewSessionsAndReset"):
                 source = source.replace(
                     f"@Test fun {test}(",
                     '@org.robolectric.annotation.Config(qualifiers = "w416dp-h900dp-port-xhdpi")\n'

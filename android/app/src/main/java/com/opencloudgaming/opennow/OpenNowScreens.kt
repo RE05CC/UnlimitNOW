@@ -1582,6 +1582,11 @@ internal fun MainShell(
                     val onAddToLibrary = if (state.boosteroid.active && !isGameInLibrary(game)) {
                         { viewModel.addBoosteroidLibraryGame(game) }
                     } else null
+                    val streamProfile: @Composable () -> Unit = {
+                        if (!tvProfile && !state.boosteroid.active) {
+                            StreamProfileButton(state.settings, viewModel::editSettings, game)
+                        }
+                    }
                     ControllerModalOverlay(onDismissRequest = viewModel::clearSelectedGame) {
                         // Keep details in the app's window so the activated artwork and destination
                         // banner share coordinates and the first visible frame follows the haptic.
@@ -1600,6 +1605,7 @@ internal fun MainShell(
                             removeEnabled = state.removingLibraryGameId == null,
                             onRemove = onRemove,
                             onAddToLibrary = onAddToLibrary,
+                            streamProfile = streamProfile,
                             onDismiss = viewModel::clearSelectedGame,
                         ) else GameDetailsSheet(
                             game = game,
@@ -1617,6 +1623,7 @@ internal fun MainShell(
                             removeEnabled = state.removingLibraryGameId == null,
                             onRemove = onRemove,
                             onAddToLibrary = onAddToLibrary,
+                            streamProfile = streamProfile,
                             onDismiss = viewModel::clearSelectedGame,
                         )
                     }

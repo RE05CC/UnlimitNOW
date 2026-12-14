@@ -3444,6 +3444,7 @@ internal fun GameDetailsSheet(
     removeEnabled: Boolean = true,
     onRemove: (() -> Unit)? = null,
     onAddToLibrary: (() -> Unit)? = null,
+    streamProfile: @Composable () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val requestLaunch = rememberGameDetailsLaunchActions(
@@ -3660,6 +3661,7 @@ internal fun GameDetailsSheet(
                         removeEnabled = removeEnabled,
                         onRemove = onRemove,
                         onAddToLibrary = onAddToLibrary,
+                        streamProfile = streamProfile,
                         onDismiss = onDismiss,
                         gameFocusRequester = gameFocusRequester,
                         playFocusRequester = playFocusRequester,
@@ -3679,6 +3681,7 @@ internal fun GameDetailsSheet(
                         removeEnabled = removeEnabled,
                         onRemove = onRemove,
                         onAddToLibrary = onAddToLibrary,
+                        streamProfile = streamProfile,
                         onDismiss = onDismiss,
                         gameFocusRequester = gameFocusRequester,
                         playFocusRequester = playFocusRequester,
@@ -3728,6 +3731,7 @@ private fun GameDetailsLandscapeContent(
     removeEnabled: Boolean,
     onRemove: (() -> Unit)?,
     onAddToLibrary: (() -> Unit)?,
+    streamProfile: @Composable () -> Unit,
     onDismiss: () -> Unit,
     gameFocusRequester: FocusRequester,
     playFocusRequester: FocusRequester,
@@ -3858,6 +3862,7 @@ private fun GameDetailsLandscapeContent(
                 ) {
                     GameDetailsCompactInfoContent(
                         game = game,
+                        streamProfile = streamProfile,
                         defaultVariantId = defaultVariantId,
                         description = description,
                     )
@@ -3872,6 +3877,7 @@ private fun GameDetailsLandscapeContent(
                 ) {
                     GameDetailsCompactInfoContent(
                         game = game,
+                        streamProfile = streamProfile,
                         defaultVariantId = defaultVariantId,
                         description = description,
                     )
@@ -3935,12 +3941,14 @@ private fun GameDetailsLandscapeContent(
 @Composable
 private fun GameDetailsCompactInfoContent(
     game: GameInfo,
+    streamProfile: @Composable () -> Unit,
     defaultVariantId: String?,
     description: String?,
 ) {
     GameAvailabilityBanner(game.availability(defaultVariantId), compact = true)
     OwnershipStatusRow(game = game, compact = true)
     MembershipUpgradeNotice(game)
+    streamProfile()
     GameGenreChips(game = game, compact = true)
     GameLastPlayed(game)
     GameScreenshotGallery(game = game, compact = true)
@@ -3970,6 +3978,7 @@ private fun GameDetailsScrollableContent(
     removeEnabled: Boolean,
     onRemove: (() -> Unit)?,
     onAddToLibrary: (() -> Unit)?,
+    streamProfile: @Composable () -> Unit,
     onDismiss: () -> Unit,
     gameFocusRequester: FocusRequester,
     playFocusRequester: FocusRequester,
@@ -4049,6 +4058,7 @@ private fun GameDetailsScrollableContent(
                     GameAvailabilityBanner(game.availability(defaultVariantId), compact = false)
                     OwnershipStatusRow(game = game, compact = false)
                     MembershipUpgradeNotice(game)
+                    streamProfile()
                     GameGenreChips(game = game, compact = false)
                     GameLastPlayed(game)
                     GameScreenshotGallery(game = game, compact = false)

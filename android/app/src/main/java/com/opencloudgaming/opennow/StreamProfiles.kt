@@ -104,6 +104,12 @@ data class StreamProfiles(
     internal fun canName(title: String, except: String? = null): Boolean =
         title.isNotBlank() && saved.none { it.id != except && it.name.equals(title, ignoreCase = true) }
 
+    internal fun rename(id: String, name: String): StreamProfiles {
+        val title = cleanStreamProfileName(name)
+        if (!canName(title, id) || saved.none { it.id == id }) return this
+        return copy(saved = saved.map { if (it.id == id) it.copy(name = title) else it })
+    }
+
     internal fun delete(id: String): StreamProfiles {
         if (saved.none { it.id == id }) return this
         return copy(saved = saved.filterNot { it.id == id }, games = games.filterValues { it != id })
@@ -126,8 +132,14 @@ data class StreamProfiles(
 
 private val profileId = Regex("user-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 
-private fun SavedStreamProfile.isValid(): Boolean {
-    if (!profileId.matches(id) || name.isBlank() || fps !in 30..360 || maxBitrateMbps !in 1..150) return false
+private fun SavedStreamProfile.isValid(): Boolean = profileId.matches(id) && name.isNotBlank() &&
+    validProfileVideo(resolution, aspectRatio, fps, maxBitrateMbps)
+
+internal fun StreamSettings.validForProfile(): Boolean =
+    validProfileVideo(resolution, aspectRatio, fps, maxBitrateMbps)
+
+private fun validProfileVideo(resolution: String, aspectRatio: String, fps: Int, maxBitrateMbps: Int): Boolean {
+    if (fps !in 30..360 || maxBitrateMbps !in 1..150) return false
     val (w, h) = parseResolutionPixelsOrNull(resolution) ?: return false
     return w in 1..8192 && h in 1..8192 && resolution == w.toString() + "x" + h &&
         aspectRatio in streamAspectRatioOptions() &&

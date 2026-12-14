@@ -55,6 +55,7 @@ internal fun SpaceGameHub(
     removeEnabled: Boolean,
     onRemove: (() -> Unit)?,
     onAddToLibrary: (() -> Unit)? = null,
+    streamProfile: @Composable () -> Unit = {},
     onDismiss: () -> Unit,
     tvProfile: Boolean = false,
 ) {
@@ -145,6 +146,7 @@ internal fun SpaceGameHub(
                                     }
                                 }
                                 GameAvailabilityBanner(game.availability(defaultVariantId), compact = compact)
+                                streamProfile()
                             }
                         } else {
                             Text(stringResource(R.string.space_ui_gallery), color = SpaceWhite, fontWeight = FontWeight.Light, fontSize = 32.sp)
