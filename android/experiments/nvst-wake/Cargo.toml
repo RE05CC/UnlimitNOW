@@ -1,0 +1,8 @@
+[package]
+name = "local-queue-measurement"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+libc = "=0.2.189"
