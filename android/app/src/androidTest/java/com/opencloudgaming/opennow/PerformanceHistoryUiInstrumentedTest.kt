@@ -1,6 +1,26 @@
 package com.opencloudgaming.opennow
 
+import android.app.Activity
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.core.app.ActivityOptionsCompat
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
@@ -16,6 +36,80 @@ import java.util.UUID
 
 class PerformanceHistoryUiInstrumentedTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun portraitSessionReportSurvivesCanceledExport() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "export-ui-${UUID.randomUUID()}.db"
+        val store = PerformanceHistoryStore(context, dbName)
+        val destination = AtomicReference<String>()
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?,
+                ) {
+                    check(contract is ActivityResultContracts.CreateDocument)
+                    destination.set(input as String)
+                    dispatchResult(requestCode, Activity.RESULT_CANCELED, null)
+                }
+            }
+        }
+        try {
+            val collector = SessionPerformanceCollector("Private title", StreamSettings(fps = 120), null, "3.2.0-dev", 1, 0)
+            val surface = SurfaceRenderWindow()
+            repeat(121) { surface.rendered(it * 8_333_333L) }
+            collector.record(1000, StreamRuntimeStats(
+                transport = PerformanceTransport.WebRTC, surfaceRender = surface.drain(1_000_000_000L),
+                decodedFramesDelta = 120, videoIntervalMs = 1000.0, processCpuPercent = 125.0,
+            ))
+            val session = collector.snapshotIfDue(1200, "stopped")!!
+            store.save(session)
+            compose.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                    MaterialTheme { PerformanceHistoryDialog(store = store, onClose = {}, initialId = session.id) }
+                }
+            }
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(hasTestTag("performance-report")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("performance-report").performScrollToNode(hasTestTag("surface-timing"))
+            compose.onNodeWithText("120 intervals", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("p95 8.4 ms", substring = true).assertIsDisplayed()
+            compose.onNodeWithContentDescription("Save measurements").assertIsEnabled().performClick()
+            compose.onNodeWithText("Choose destination").performClick()
+            compose.waitUntil(20_000) {
+                destination.get() != null &&
+                    compose.onAllNodes(hasContentDescription("Save measurements") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals("UnlimitNOW-measurements.json", destination.get())
+            compose.onNodeWithText("Session report").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Save measurements").performClick()
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithContentDescription("Save measurements").assertIsEnabled()
+        } finally {
+            store.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test fun writesOnlyPickerDocumentsAndClosesOnFailure() {
+        val file = Uri.parse("content://documents.example/fixture")
+        val sink = ByteArrayOutputStream()
+        writeMeasurementDocument(file, "{\"metric\":42}") { sink }
+        assertEquals("{\"metric\":42}", sink.toString("UTF-8"))
+        for (ref in listOf("file:///tmp/example", "content://", "content://10@${BuildConfig.APPLICATION_ID}.updates/user")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                writeMeasurementDocument(Uri.parse(ref), "{}") { error("Unexpected open") }
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) { writeMeasurementDocument(file, "{}") { null } }
+        val broken = object : OutputStream() {
+            var closed = false
+            override fun write(value: Int) { throw IOException("Provider write failed") }
+            override fun close() { closed = true }
+        }
+        assertThrows(IOException::class.java) { writeMeasurementDocument(file, "{}") { broken } }
+        assertTrue(broken.closed)
+    }
 
     @Test fun opensSavedReportAndComparesDifferentTransports() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -45,6 +139,8 @@ class PerformanceHistoryUiInstrumentedTest {
             }
             compose.onNodeWithText("Fixture WebRTC").assertIsDisplayed()
             compose.onNodeWithText("Fixture NVST").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Save measurements").assertIsEnabled().performClick()
+            compose.onNodeWithText("Choose destination").assertIsDisplayed()
         } finally {
             store.close()
             context.deleteDatabase(dbName)

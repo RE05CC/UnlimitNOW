@@ -112,6 +112,11 @@ internal fun PerformanceHistoryDialog(
         }
     }
     val ids = if (compareOpen) selected.toList() else listOfNotNull(detailId)
+    val reports by key(ids) {
+        produceState<Result<List<SessionPerformance>>?>(null, store, change) {
+            if (ids.isNotEmpty()) value = historyIo { ids.map { requireNotNull(store.read(it)) } }
+        }
+    }
     val title = when {
         compareOpen -> R.string.performance_compare
         detailId != null -> R.string.session_report_title
@@ -144,6 +149,7 @@ internal fun PerformanceHistoryDialog(
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
                         }
                         Text(stringResource(title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        MeasurementExportAction(reports?.getOrNull(), visible = ids.isNotEmpty())
                         if (openedFromReport && detailId != null) {
                             TextButton(onClick = {
                                 openedFromReport = false
@@ -155,9 +161,6 @@ internal fun PerformanceHistoryDialog(
                     }
                     if (ids.isNotEmpty()) {
                         key(ids) {
-                            val reports by produceState<Result<List<SessionPerformance>>?>(null, store, change) {
-                                value = historyIo { ids.map { requireNotNull(store.read(it)) } }
-                            }
                             when {
                                 reports == null -> HistoryLoading()
                                 reports?.isFailure == true -> HistoryStatus(R.string.performance_report_unavailable)
@@ -337,6 +340,7 @@ private val primarySeries = listOf(
     HistorySeries(R.string.performance_decode, PerformanceMetric.DecodeMs),
     HistorySeries(R.string.performance_frame_interval, PerformanceMetric.InterFrameMs),
     HistorySeries(R.string.performance_decoder_gap, PerformanceMetric.LongestDecodeIntervalMs),
+    HistorySeries(R.string.performance_process_cpu, PerformanceMetric.ProcessCpuPercent),
     HistorySeries(R.string.performance_temperature, PerformanceMetric.BatteryC),
     HistorySeries(R.string.performance_battery, PerformanceMetric.BatteryPercent),
 )
@@ -355,6 +359,38 @@ private fun PerformanceReports(sessions: List<SessionPerformance>) {
                 reports.forEachIndexed { index, report ->
                     PerformanceConfig(report.session, colors[index], Modifier.weight(1f))
                 }
+            }
+        }
+        if (reports.any { it.session.surfaceTiming != null }) item {
+            ReportCard(stringResource(R.string.performance_surface_session), Modifier.testTag("surface-timing")) {
+                reports.forEachIndexed { i, report ->
+                    val session = report.session
+                    if (reports.size > 1) {
+                        Text(session.game.ifBlank { stringResource(R.string.performance_cloud_session) },
+                            color = colors[i], style = MaterialTheme.typography.labelLarge)
+                    }
+                    val timing = session.surfaceTiming
+                    if (timing == null) {
+                        MetricReadout(stringResource(R.string.common_unavailable), colors[i])
+                    } else {
+                        MetricReadout(stringResource(
+                            R.string.performance_surface_coverage, historyNumber(timing.averageFps),
+                            timing.intervals, historySeconds(timing.observedNs / 1_000_000L),
+                        ), colors[i])
+                        MetricReadout(stringResource(
+                            R.string.performance_surface_ranks, surfaceRank(timing.medianMs),
+                            surfaceRank(timing.p95Ms), surfaceRank(timing.p99Ms),
+                        ), colors[i])
+                        val target = session.videoTiming?.targetFps
+                        if (target != null && timing.slowIntervals != null) {
+                            MetricReadout(stringResource(
+                                R.string.performance_surface_slow, timing.slowIntervals, target, timing.over250Ms,
+                            ), colors[i])
+                        }
+                    }
+                }
+                Text(stringResource(R.string.performance_surface_source), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(primarySeries.filter { series ->
@@ -490,12 +526,16 @@ private fun HistoryChartCard(reports: List<PerformanceHistorySummary>, colors: L
     ReportCard(title) {
         reports.forEachIndexed { index, report ->
             val value = report.range(series.metric)
-            val timing = report.session.videoTiming
-            val weightedFps = timing?.takeIf { decodedFps && it.observedFpsMs > 0 }
-                ?.let { it.decodedFrameCount * 1000.0 / it.observedFpsMs }
+            val weighted = when (series.metric) {
+                PerformanceMetric.StreamFps -> report.activeDecodedFps
+                PerformanceMetric.VideoKbps -> report.measuredVideoKbps
+                PerformanceMetric.SurfaceFps -> report.session.surfaceTiming?.averageFps
+                PerformanceMetric.SurfaceIntervalMs -> report.session.surfaceTiming?.meanMs
+                else -> null
+            }
             val summary = if (value == null) stringResource(R.string.common_unavailable) else stringResource(
                 R.string.performance_range,
-                historyNumber(weightedFps ?: value.average * series.multiplier),
+                historyNumber((weighted ?: value.average) * series.multiplier),
                 historyNumber(value.minimum * series.multiplier),
                 historyNumber(value.maximum * series.multiplier),
             )
@@ -551,6 +591,8 @@ private fun historyDate(epochMs: Long): String =
 private fun historyNumber(value: Double): String = NumberFormat.getNumberInstance().apply {
     maximumFractionDigits = 1
 }.format(value)
+
+private fun surfaceRank(ms: Double?): String = ms?.let(::historyNumber) ?: ">${historyNumber(250.0)}"
 
 private fun rttLabel(ms: Int): String =
     if (ms == SampledRttDistribution.OVERFLOW_MS) ">${historyNumber(ms - 1.0)}" else historyNumber(ms.toDouble())

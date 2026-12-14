@@ -117,7 +117,8 @@ def main():
                 )
             # requestedOrientation does not rotate a Robolectric display. Start
             # these methods at the requested size, keeping their own assertions.
-            for test in ("portraitCatalogControlsKeepTheirTouchTargets", "portraitFavoriteDoesNotLaunch",
+            for test in ("portraitSessionReportSurvivesCanceledExport",
+                         "portraitCatalogControlsKeepTheirTouchTargets", "portraitFavoriteDoesNotLaunch",
                          "portraitSettingsKeepLargeTextAndCustomizationReachable",
                          "portraitOutsideVideoAndTouchThrough", "portraitIndividualChoicesPersistAndDoNotEnableWifiIdentity",
                          "portraitSaveAndChooseCurrentSettings", "portraitProfileAssignmentFollowsNewSessionsAndReset"):

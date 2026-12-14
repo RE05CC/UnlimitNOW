@@ -846,6 +846,17 @@
     "boosteroid_library_failed": "Could not update the Library."
   },
   "androidSetup": {
+    "performance_surface_session": "Frame pacing at the decoder surface",
+    "performance_surface_coverage": "%1$s FPS · %2$d intervals over %3$s s of readings",
+    "performance_surface_ranks": "Median %1$s ms · p95 %2$s ms · p99 %3$s ms",
+    "performance_surface_slow": "%1$d intervals longer than 1.5 frames at %2$d FPS · %3$d over 250 ms",
+    "performance_surface_source": "Android output timestamps exclude missing samples. Percentiles round up to 0.1 ms. Display scanout is unknown.",
+    "performance_process_cpu": "App CPU usage (100% per logical core)",
+    "performance_export": "Save measurements",
+    "performance_export_detail": "Save the selected reports as one JSON file. It includes the app version, stream settings, timing, connection quality and device readings. Game titles, account details, server names and session IDs stay private.",
+    "performance_export_choose": "Choose destination",
+    "performance_export_saved": "Measurements saved.",
+    "performance_export_failed": "Could not save measurements. Try a different location.",
     "overlay_reading_count": "%1$d selected",
     "overlay_collapse": "Collapse",
     "overlay_customize": "Customize",
