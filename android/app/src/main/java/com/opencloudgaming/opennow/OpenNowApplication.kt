@@ -43,6 +43,7 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory, androidx
     internal val settingsStore by lazy { SettingsStore(this) }
     internal val authRepository by lazy { GfnAuthRepository(this, authStore, httpClient) }
     internal val localTvConnector by lazy { LocalTvConnector() }
+    internal val streamWakeLease = StreamWakeLease()
     internal val performanceHistory by lazy { PerformanceHistoryStore(this) }
     private val historyWriter = Dispatchers.IO.limitedParallelism(1)
 

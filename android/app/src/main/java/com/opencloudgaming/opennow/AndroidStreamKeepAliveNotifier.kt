@@ -13,6 +13,11 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 private const val STREAM_CHANNEL_ID = "opennow_active_stream"
 private const val STREAM_NOTIFICATION_ID = 4211
@@ -146,7 +151,7 @@ class AndroidStreamKeepAliveNotifier(context: Context) {
 }
 
 class AndroidStreamKeepAliveService : AndroidForegroundService() {
-    private var streamWakeLock: PowerManager.WakeLock? = null
+    private var wakeJob: Job? = null
     override val notificationId: Int get() = STREAM_NOTIFICATION_ID
     override fun prepareNotificationChannel() = ensureStreamNotificationChannel(this)
 
@@ -165,8 +170,30 @@ class AndroidStreamKeepAliveService : AndroidForegroundService() {
         )
     }
 
-    override fun onForegroundStarted() = acquireStreamWakeLock()
-    override fun onForegroundStopped() = releaseStreamWakeLock()
+    override fun onForegroundStarted() {
+        if (wakeJob?.isActive == true) return
+        val lease = (application as OpenNowApplication).streamWakeLease
+        wakeJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+            try {
+                val lock = getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OpenNOW:ActiveStream")
+                    .apply { setReferenceCounted(false) }
+                lease.holdWhileForeground(
+                    acquire = { timeoutMs -> lock.acquire(timeoutMs) },
+                    release = { if (lock.isHeld) lock.release() },
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: RuntimeException) {
+                Log.w(STREAM_SERVICE_TAG, "Stream wake lock unavailable", failure)
+            }
+        }
+    }
+
+    override fun onForegroundStopped() {
+        wakeJob?.cancel()
+        wakeJob = null
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Removing the task releases local resources; the cloud session remains resumable.
@@ -174,21 +201,6 @@ class AndroidStreamKeepAliveService : AndroidForegroundService() {
         stopForegroundService()
         stopSelf()
         super.onTaskRemoved(rootIntent)
-    }
-
-    private fun acquireStreamWakeLock() {
-        if (streamWakeLock?.isHeld == true) return
-        streamWakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OpenNOW:ActiveStream")
-            .apply {
-                setReferenceCounted(false)
-                acquire()
-            }
-    }
-
-    private fun releaseStreamWakeLock() {
-        streamWakeLock?.takeIf { it.isHeld }?.release()
-        streamWakeLock = null
     }
 }
 

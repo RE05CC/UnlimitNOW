@@ -250,6 +250,8 @@ class NativeStreamClient(
     private val onMicrophoneCaptureFailed: (String) -> Unit = {},
 ) : TouchOverlayInput {
     private val appContext = context.applicationContext
+    private val streamWakeToken = Any()
+    private val wakeLease get() = (appContext as OpenNowApplication).streamWakeLease
     private val wifiPerformance = StreamWifiPerformanceLock(appContext)
     private val routeMonitor = StreamRouteMonitor(appContext) { route ->
         if (route.useWifiLock) wifiPerformance.acquire() else wifiPerformance.release()
@@ -1053,11 +1055,13 @@ class NativeStreamClient(
                 "drc=${StreamNetworkAdaptation.dynamicResolutionControl(settings)} minimumKbps=${bitrate.minimumKbps} " +
                 "initialKbps=${bitrate.initialKbps} maximumKbps=${bitrate.maximumKbps}",
         )
+        wakeLease.start(streamWakeToken)
         startTransport(session, settings, transportGeneration)
         updateControllerMouseLoop()
     }
 
     fun stop() {
+        wakeLease.stop(streamWakeToken)
         stopStreamRecording()
         stopControllerMouseLoop()
         transportGeneration += 1
@@ -3629,6 +3633,7 @@ class NativeStreamClient(
     ) {
         if (sessionRecoveryRequested) return
         sessionRecoveryRequested = true
+        wakeLease.stop(streamWakeToken)
         transportGeneration += 1
         closeTransport(clearInputState = false)
         recordStreamDiagnostic("session recovery requested mode=$mode message=$message")
@@ -3639,6 +3644,7 @@ class NativeStreamClient(
     private fun failStream(message: String, generation: Int? = null) {
         if (generation != null && generation != transportGeneration) return
         transportGeneration += 1
+        wakeLease.stop(streamWakeToken)
         recordStreamDiagnostic("stream failed message=$message")
         closeTransport(clearInputState = true)
         emitError(message)

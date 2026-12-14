@@ -509,9 +509,8 @@ class MainActivity : ComponentActivity() {
         cancelExternalMousePointerCapture()
         if (isFinishing) {
             queueStatusNotifier.cancel()
-            // Keep the foreground service alive long enough for onTaskRemoved()
-            // to end the exact cloud session. Normal in-app exits already move
-            // stream state to idle and cancel the service through update().
+            // onTaskRemoved() releases local resources while the cloud session
+            // stays resumable. Normal in-app exits already call update().
             if (!startupDataReady || !shouldKeepAndroidStreamAlive(viewModel.state.value)) {
                 streamKeepAliveNotifier.cancel()
             }
