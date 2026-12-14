@@ -110,6 +110,7 @@ internal fun LoginScreen(state: OpenNowUiState, viewModel: OpenNowViewModel) {
     val scope = rememberCoroutineScope()
     var tokenDialogVisible by remember { mutableStateOf(false) }
     var tokenInput by remember { mutableStateOf("") }
+    val exportFailed = stringResource(R.string.login_logs_export_failed)
     var logExportInProgress by remember { mutableStateOf(false) }
     val logExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri == null) {
@@ -122,14 +123,14 @@ internal fun LoginScreen(state: OpenNowUiState, viewModel: OpenNowViewModel) {
                 onFailure = { error ->
                     Toast.makeText(
                         context,
-                        error.message ?: context.getString(R.string.login_logs_export_failed),
+                        error.message ?: exportFailed,
                         Toast.LENGTH_LONG,
                     ).show()
                 },
                 onFinished = { logExportInProgress = false },
             ) {
                 viewModel.saveReadableDebugLog(uri)
-                Toast.makeText(context, context.getString(R.string.login_logs_exported), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.login_logs_exported, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -284,7 +285,7 @@ internal fun LoginScreen(state: OpenNowUiState, viewModel: OpenNowViewModel) {
                                 runCatching { logExportLauncher.launch(viewModel.debugLogFileName()) }.onFailure { error ->
                                     Toast.makeText(
                                         context,
-                                        error.message ?: context.getString(R.string.login_logs_export_failed),
+                                        error.message ?: exportFailed,
                                         Toast.LENGTH_LONG,
                                     ).show()
                                     logExportInProgress = false

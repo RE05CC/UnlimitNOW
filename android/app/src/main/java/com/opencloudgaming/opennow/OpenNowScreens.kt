@@ -23,6 +23,7 @@ import android.view.PointerIcon
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -2253,7 +2254,7 @@ internal fun TopBarProfileMenu(
     onSpaceUiChange: (Boolean) -> Unit,
     nextFocusBelow: Boolean = false,
 ) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     val space = LocalSpaceUiPresentation.current
     var expanded by remember { mutableStateOf(false) }
     BackHandler(enabled = expanded) { expanded = false }

@@ -3,6 +3,7 @@ package com.opencloudgaming.opennow
 import android.content.res.Configuration
 import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -827,7 +828,7 @@ internal fun StreamControlsPanel(
     val compactHeight = config.screenHeightDp < 480
     var expandedPanel by rememberSaveable { mutableStateOf(false) }
     var advancedControlsVisible by rememberSaveable { mutableStateOf(false) }
-    val activity = LocalContext.current as? MainActivity
+    val activity = LocalActivity.current as? MainActivity
     DisposableEffect(activity, expandedPanel) {
         activity?.setStreamPanelExpanded(expandedPanel)
         onDispose { activity?.setStreamPanelExpanded(false) }

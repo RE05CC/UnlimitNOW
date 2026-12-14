@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ import kotlinx.coroutines.launch
 internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowViewModel) {
     val settings = state.settings
     val context = LocalContext.current
+    val resources = LocalResources.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var pendingDestructive by remember { mutableStateOf<DeveloperDestructiveAction?>(null) }
@@ -107,17 +109,17 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 actionLabel = stringResource(R.string.dev_action_replay),
                 onClick = {
                     pendingDestructive = DeveloperDestructiveAction(
-                        title = context.getString(R.string.dev_replay_first_launch),
+                        title = resources.getString(R.string.dev_replay_first_launch),
                         body = listOf(
                             R.string.dev_reset_setup,
                             R.string.dev_reset_stream_guide,
                             R.string.dev_reset_controller_prompt,
                             R.string.dev_reset_migrations,
                             R.string.dev_reset_browsing,
-                        ).joinToString("\n") { context.getString(it) },
-                        confirmLabel = context.getString(R.string.dev_action_replay),
+                        ).joinToString("\n") { resources.getString(it) },
+                        confirmLabel = resources.getString(R.string.dev_action_replay),
                     ) {
-                        update({ it.replayingFirstLaunch() }, context.getString(R.string.dev_toast_first_launch))
+                        update({ it.replayingFirstLaunch() }, resources.getString(R.string.dev_toast_first_launch))
                     }
                 },
             )
@@ -125,27 +127,27 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 label = stringResource(R.string.dev_reset_setup),
                 value = stringResource(R.string.dev_reset_setup_desc),
                 actionLabel = stringResource(R.string.dev_action_reset),
-                onClick = { update({ it.restartingSetupFlow() }, context.getString(R.string.dev_toast_setup)) },
+                onClick = { update({ it.restartingSetupFlow() }, resources.getString(R.string.dev_toast_setup)) },
             )
             ControlActionRow(
                 label = stringResource(R.string.dev_reset_stream_guide),
                 value = stringResource(R.string.dev_reset_stream_guide_desc),
                 actionLabel = stringResource(R.string.dev_action_reset),
-                onClick = { update({ it.resettingStreamGuide() }, context.getString(R.string.dev_toast_stream_guide)) },
+                onClick = { update({ it.resettingStreamGuide() }, resources.getString(R.string.dev_toast_stream_guide)) },
             )
             ControlActionRow(
                 label = stringResource(R.string.dev_reset_controller_prompt),
                 value = stringResource(R.string.dev_reset_controller_prompt_desc),
                 actionLabel = stringResource(R.string.dev_action_reset),
                 onClick = {
-                    update({ it.resettingControllerPrompt() }, context.getString(R.string.dev_toast_controller_prompt))
+                    update({ it.resettingControllerPrompt() }, resources.getString(R.string.dev_toast_controller_prompt))
                 },
             )
             ControlActionRow(
                 label = stringResource(R.string.dev_reset_migrations),
                 value = stringResource(R.string.dev_reset_migrations_desc),
                 actionLabel = stringResource(R.string.dev_action_reset),
-                onClick = { update({ it.resettingProfileMigrations() }, context.getString(R.string.dev_toast_migrations)) },
+                onClick = { update({ it.resettingProfileMigrations() }, resources.getString(R.string.dev_toast_migrations)) },
             )
         }
 
@@ -166,13 +168,13 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 label = stringResource(R.string.dev_reset_browsing),
                 value = stringResource(R.string.dev_reset_browsing_desc),
                 actionLabel = stringResource(R.string.dev_action_reset),
-                onClick = { update({ it.resettingCatalogBrowsing() }, context.getString(R.string.dev_toast_browsing)) },
+                onClick = { update({ it.resettingCatalogBrowsing() }, resources.getString(R.string.dev_toast_browsing)) },
             )
             ControlActionRow(
                 label = stringResource(R.string.dev_clear_store_preferences),
                 value = stringResource(R.string.dev_clear_store_preferences_desc),
                 actionLabel = stringResource(R.string.dev_action_clear),
-                onClick = { update({ it.clearingStorePreferences() }, context.getString(R.string.dev_toast_store_preferences)) },
+                onClick = { update({ it.clearingStorePreferences() }, resources.getString(R.string.dev_toast_store_preferences)) },
             )
             ControlActionRow(
                 label = stringResource(R.string.dev_clear_favorites),
@@ -180,11 +182,11 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 actionLabel = stringResource(R.string.dev_action_clear),
                 onClick = {
                     pendingDestructive = DeveloperDestructiveAction(
-                        title = context.getString(R.string.dev_clear_favorites),
-                        body = context.getString(R.string.dev_clear_favorites_confirm),
-                        confirmLabel = context.getString(R.string.dev_action_clear),
+                        title = resources.getString(R.string.dev_clear_favorites),
+                        body = resources.getString(R.string.dev_clear_favorites_confirm),
+                        confirmLabel = resources.getString(R.string.dev_action_clear),
                     ) {
-                        update({ it.clearingFavorites() }, context.getString(R.string.dev_toast_favorites))
+                        update({ it.clearingFavorites() }, resources.getString(R.string.dev_toast_favorites))
                     }
                 },
             )
@@ -193,7 +195,7 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                     label = stringResource(R.string.dev_clear_local_apps),
                     value = stringResource(R.string.dev_clear_local_apps_count, settings.localAppPackageNames.size),
                     actionLabel = stringResource(R.string.dev_action_clear),
-                    onClick = { update({ it.clearingLocalAppShelf() }, context.getString(R.string.dev_toast_local_apps)) },
+                    onClick = { update({ it.clearingLocalAppShelf() }, resources.getString(R.string.dev_toast_local_apps)) },
                 )
             }
         }
@@ -206,14 +208,14 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 actionLabel = stringResource(R.string.dev_action_apply),
                 onClick = {
                     viewModel.applyStreamPreset(StreamPreset.Recommended)
-                    Toast.makeText(context, context.getString(R.string.dev_toast_recommended), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.dev_toast_recommended, Toast.LENGTH_SHORT).show()
                 },
             )
             ControlActionRow(
                 label = stringResource(R.string.dev_reset_touch_layout),
                 value = stringResource(R.string.dev_reset_touch_layout_desc),
                 actionLabel = stringResource(R.string.dev_action_reset),
-                onClick = { update({ it.resettingTouchLayout() }, context.getString(R.string.dev_toast_touch_layout)) },
+                onClick = { update({ it.resettingTouchLayout() }, resources.getString(R.string.dev_toast_touch_layout)) },
             )
             ControlActionRow(
                 label = stringResource(R.string.dev_refresh_servers),
@@ -244,7 +246,7 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 onClick = {
                     scope.launch {
                         clipboard.copyPlainText(viewModel.sanitizedDebugLogText())
-                        Toast.makeText(context, context.getString(R.string.dev_toast_diagnostics_copied), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.dev_toast_diagnostics_copied, Toast.LENGTH_SHORT).show()
                     }
                 },
             )
@@ -255,7 +257,7 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 onClick = {
                     scope.launch {
                         clipboard.copyPlainText(developerEnvironmentSummary(context, state))
-                        Toast.makeText(context, context.getString(R.string.dev_toast_environment_copied), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.dev_toast_environment_copied, Toast.LENGTH_SHORT).show()
                     }
                 },
             )
@@ -274,9 +276,9 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 actionLabel = stringResource(R.string.dev_action_run),
                 onClick = {
                     pendingDestructive = DeveloperDestructiveAction(
-                        title = context.getString(R.string.dev_sign_out_all),
-                        body = context.getString(R.string.dev_sign_out_all_confirm),
-                        confirmLabel = context.getString(R.string.dev_action_run),
+                        title = resources.getString(R.string.dev_sign_out_all),
+                        body = resources.getString(R.string.dev_sign_out_all_confirm),
+                        confirmLabel = resources.getString(R.string.dev_action_run),
                         run = viewModel::logoutAll,
                     )
                 },
@@ -287,9 +289,9 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 actionLabel = stringResource(R.string.dev_action_run),
                 onClick = {
                     pendingDestructive = DeveloperDestructiveAction(
-                        title = context.getString(R.string.dev_wipe_app_data),
-                        body = context.getString(R.string.dev_wipe_app_data_confirm),
-                        confirmLabel = context.getString(R.string.dev_action_run),
+                        title = resources.getString(R.string.dev_wipe_app_data),
+                        body = resources.getString(R.string.dev_wipe_app_data_confirm),
+                        confirmLabel = resources.getString(R.string.dev_action_run),
                         run = viewModel::resetSettings,
                     )
                 },
@@ -298,7 +300,7 @@ internal fun DeveloperOptionsPanel(state: OpenNowUiState, viewModel: OpenNowView
                 label = stringResource(R.string.dev_lock),
                 value = stringResource(R.string.dev_lock_desc),
                 actionLabel = stringResource(R.string.dev_action_lock),
-                onClick = { update({ it.lockingDeveloperOptions() }, context.getString(R.string.dev_toast_locked)) },
+                onClick = { update({ it.lockingDeveloperOptions() }, resources.getString(R.string.dev_toast_locked)) },
             )
         }
     }

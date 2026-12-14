@@ -718,7 +718,7 @@ private fun SettingsContent(
         } else if (!granted) {
             Toast.makeText(
                 context,
-                context.getString(R.string.settings_microphone_permission_denied),
+                R.string.settings_microphone_permission_denied,
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -1030,7 +1030,7 @@ private fun SettingsContent(
                     if (downgradedTenBit) {
                         Toast.makeText(
                             context,
-                            context.getString(R.string.settings_av1_ten_bit_downgraded),
+                            R.string.settings_av1_ten_bit_downgraded,
                             Toast.LENGTH_LONG,
                         ).show()
                     }

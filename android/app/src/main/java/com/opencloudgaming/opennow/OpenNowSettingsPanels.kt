@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -509,6 +510,7 @@ internal fun LocalTvSettingsPanel(
 ) {
     val connector = state.localTvConnector
     val context = LocalContext.current
+    val scanFailed = stringResource(R.string.tv_pair_scan_failed)
     val scannerOptions = remember {
         GmsBarcodeScannerOptions.Builder()
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
@@ -528,14 +530,14 @@ internal fun LocalTvSettingsPanel(
                 .addOnFailureListener { error ->
                     Toast.makeText(
                         context,
-                        error.message ?: context.getString(R.string.tv_pair_scan_failed),
+                        error.message ?: scanFailed,
                         Toast.LENGTH_LONG,
                     ).show()
                 }
         }.onFailure { error ->
             Toast.makeText(
                 context,
-                error.message ?: context.getString(R.string.tv_pair_scan_failed),
+                error.message ?: scanFailed,
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -855,7 +857,7 @@ private fun AccountServicesSettingsPanel(state: OpenNowUiState, viewModel: OpenN
                 storageAddon = state.subscriptionInfo?.storageAddon,
                 openExternal = { url ->
                     if (!openExternalUrl(context, url)) {
-                        Toast.makeText(context, context.getString(R.string.error_no_browser), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
                     }
                 },
             )
@@ -867,7 +869,7 @@ private fun AccountServicesSettingsPanel(state: OpenNowUiState, viewModel: OpenN
                 onConnect = { connector ->
                     viewModel.connectAccountConnector(connector.store) { url ->
                         if (!openExternalUrl(context, url)) {
-                            Toast.makeText(context, context.getString(R.string.error_no_browser), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -876,7 +878,7 @@ private fun AccountServicesSettingsPanel(state: OpenNowUiState, viewModel: OpenN
                 },
                 openExternal = { url ->
                     if (!openExternalUrl(context, url)) {
-                        Toast.makeText(context, context.getString(R.string.error_no_browser), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
                     }
                 },
             )
@@ -1606,6 +1608,7 @@ internal fun StreamStatsPosition.next(): StreamStatsPosition =
 @Composable
 internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: SettingsEditor) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var tapCount by remember { mutableStateOf(0) }
     Row(
         Modifier
@@ -1618,7 +1621,7 @@ internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: SettingsEd
                     is DeveloperOptionsTapResult.Silent -> Unit
                     is DeveloperOptionsTapResult.Countdown -> Toast.makeText(
                         context,
-                        context.getString(R.string.dev_unlock_countdown, result.remaining),
+                        resources.getString(R.string.dev_unlock_countdown, result.remaining),
                         Toast.LENGTH_SHORT,
                     ).show()
                     is DeveloperOptionsTapResult.Unlocked -> {

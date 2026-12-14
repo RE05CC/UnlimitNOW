@@ -51,7 +51,7 @@ internal fun SettingsBackupPanel(viewModel: OpenNowViewModel) {
                 busy = false
                 Toast.makeText(
                     context,
-                    context.getString(if (success) R.string.settings_backup_saved else R.string.settings_backup_save_failed),
+                    if (success) R.string.settings_backup_saved else R.string.settings_backup_save_failed,
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -71,7 +71,7 @@ internal fun SettingsBackupPanel(viewModel: OpenNowViewModel) {
                 result.onSuccess { restoreCandidate = it }
                     .onFailure {
                         if (it is CancellationException) throw it
-                        Toast.makeText(context, context.getString(R.string.settings_backup_invalid), Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, R.string.settings_backup_invalid, Toast.LENGTH_LONG).show()
                     }
             }
         }
@@ -95,7 +95,7 @@ internal fun SettingsBackupPanel(viewModel: OpenNowViewModel) {
                         busy = false
                         Toast.makeText(
                             context,
-                            context.getString(if (success) R.string.settings_backup_restored else R.string.settings_backup_restore_failed),
+                            if (success) R.string.settings_backup_restored else R.string.settings_backup_restore_failed,
                             Toast.LENGTH_LONG,
                         ).show()
                     }

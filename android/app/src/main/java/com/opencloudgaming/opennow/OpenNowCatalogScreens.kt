@@ -2445,7 +2445,7 @@ private fun StoreRailSection(
         // cards scroll all the way under the screen edge instead of stopping short of it. The
         // header stays aligned to the content because the bleed is only on the row.
         val contentInset = if (alongside) 0.dp else OpenNowSpacing.ScreenEdge
-        BoxWithConstraints(Modifier.horizontalBleed(contentInset)) {
+        Box(Modifier.horizontalBleed(contentInset)) {
             val spacing = OpenNowSpacing.md
             // Use the persisted scale as an actual width multiplier. The old implementation used
             // it only to choose a whole-number card count, then stretched cards to fill the row;
@@ -5331,7 +5331,7 @@ internal fun StoreLaunchSelector(
                                     onSetDefaultStore(game.id, if (rememberDefaultStore) variant.id else null)
                                 }
                                 if (rememberDefaultStore) {
-                                    Toast.makeText(context, context.getString(R.string.store_selector_long_press_tip), Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, R.string.store_selector_long_press_tip, Toast.LENGTH_LONG).show()
                                 }
                                 onLaunch(game, variant)
                             },
@@ -5371,7 +5371,7 @@ internal fun StoreLaunchSelector(
                                     onSetDefaultStore(game.id, if (rememberDefaultStore) variant.id else null)
                                 }
                                 if (rememberDefaultStore) {
-                                    Toast.makeText(context, context.getString(R.string.store_selector_long_press_tip), Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, R.string.store_selector_long_press_tip, Toast.LENGTH_LONG).show()
                                 }
                                 onLaunch(game, variant)
                             },

@@ -1,6 +1,7 @@
 package com.opencloudgaming.opennow
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
@@ -262,13 +263,20 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    // This is the public Activity/Window.Callback override. Core 1.19 marks its
+    // intermediate superclass restricted, even for this framework entry point.
+    // Keep AndroidX's pre-hierarchy dispatch for volume and synthetic D-pad keys.
+    @SuppressLint("RestrictedApi")
+    private fun dispatchPlatformKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
+
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         mascotActivity.onKey(event)
         if (streamSystemUiActive && event.action == KeyEvent.ACTION_DOWN && event.shouldReapplyStreamSystemUi()) {
             enforceStreamSystemUiFromInput()
         }
         if (streamSystemUiActive && event.isAndroidVolumeKey()) {
-            return super.dispatchKeyEvent(event)
+            return dispatchPlatformKey(event)
         }
         if ((startupDataReady && viewModel.dispatchBoosteroidKey(event)) || NativeStreamInputRouter.dispatchKey(event)) {
             return true
@@ -295,7 +303,7 @@ class MainActivity : ComponentActivity() {
         if (normalizedAppUiKeyCode != null && normalizedAppUiKeyCode != event.keyCode) {
             return dispatchSyntheticStreamUiKey(normalizedAppUiKeyCode, event)
         }
-        return super.dispatchKeyEvent(event)
+        return dispatchPlatformKey(event)
     }
 
     override fun onUserLeaveHint() {
@@ -861,7 +869,7 @@ class MainActivity : ComponentActivity() {
             0,
             InputDevice.SOURCE_DPAD,
         )
-        return super.dispatchKeyEvent(event)
+        return dispatchPlatformKey(event)
     }
 
     private fun dispatchSyntheticStreamUiKey(keyCode: Int, sourceEvent: KeyEvent): Boolean {
@@ -877,7 +885,7 @@ class MainActivity : ComponentActivity() {
             sourceEvent.flags,
             InputDevice.SOURCE_DPAD,
         )
-        return super.dispatchKeyEvent(event)
+        return dispatchPlatformKey(event)
     }
 
     private fun MotionEvent.isMouseLikePointerEvent(): Boolean {

@@ -23,7 +23,7 @@ internal fun Modifier.gameDetailInteractions(row: GameDetailRow): Modifier {
         onClick = {
             row.actionUrl?.let { url ->
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                    .onFailure { Toast.makeText(context, context.getString(R.string.error_open_store_page), Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, R.string.error_open_store_page, Toast.LENGTH_SHORT).show() }
             }
         },
         onLongClick = {
