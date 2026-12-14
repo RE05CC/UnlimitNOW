@@ -1,7 +1,8 @@
 """Offline checks for translated Android format arguments."""
+from io import StringIO
 import unittest
 
-from check_translations import FORMAT
+from check_translations import FORMAT, read_resources
 
 
 class TranslationFormats(unittest.TestCase):
@@ -14,3 +15,11 @@ class TranslationFormats(unittest.TestCase):
             ["%1$d", "%%", "%2$02d", "%1$ d", "%.2f", "%s", "%d"],
             FORMAT.findall("%1$d%% · %2$02d · %1$ d · %.2f · %s · %d"),
         )
+
+    def test_resource_aliases_count_and_cannot_hide_duplicates(self):
+        alias = '<item name="clear" type="string">@string/clear_action</item>'
+        values = read_resources(StringIO(f'<resources>{alias}<item name="accent" type="color">#fff</item></resources>'))
+        self.assertEqual(["clear"], list(values))
+        self.assertEqual("string", values["clear"].tag)
+        with self.assertRaisesRegex(ValueError, "duplicate resource clear"):
+            read_resources(StringIO(f'<resources>{alias}<string name="clear">Clear</string></resources>'))

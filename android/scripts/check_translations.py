@@ -20,6 +20,9 @@ ANDROID_NAME = "{http://schemas.android.com/apk/res/android}name"
 def read_resources(path):
     strings = {}
     for entry in ET.parse(path).getroot():
+        # Android treats <item type="string"> aliases as string resources too.
+        if entry.tag == "item" and entry.get("type") == "string":
+            entry.tag = "string"
         if entry.tag not in {"string", "plurals"}:
             continue
         name = entry.attrib["name"]
@@ -62,9 +65,14 @@ def main():
             errors.append(f"{tag}: missing {path.relative_to(ANDROID)}")
             continue
         translated = read_resources(path)
+        for name in sorted(translated.keys() - source.keys() - plurals.keys()):
+            errors.append(f"{tag}: unexpected or non-translatable resource {name}")
         for name, english in source.items():
             if name not in translated:
                 errors.append(f"{tag}: missing {name}")
+                continue
+            if translated[name].tag != "string":
+                errors.append(f"{tag}: expected string {name}")
                 continue
             value = "".join(translated[name].itertext())
             if not value.strip():
