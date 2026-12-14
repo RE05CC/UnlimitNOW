@@ -55,6 +55,28 @@ class SigningChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 identity.inspect_signature(wrong)
 
+    def test_legacy_signer_must_be_explicit_and_cannot_replace_current_identity(self):
+        report = ("Number of signers: 1\nVerified using v2 scheme (test): true\n"
+                  "Verified using v3 scheme (test): true\n"
+                  f"Signer #1 certificate SHA-256 digest: {identity.LEGACY_CERT_SHA256}\n")
+        identity.inspect_signature(report, legacy=True)
+        with self.assertRaisesRegex(ValueError, "identity mismatch"):
+            identity.inspect_signature(report)
+        with self.assertRaisesRegex(ValueError, "identity mismatch"):
+            identity.inspect_signature(report.replace(identity.LEGACY_CERT_SHA256, identity.CERT_SHA256),
+                                       legacy=True)
+
+    def test_signing_refuses_shared_directory_and_existing_destination(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "release.apk"
+            output.touch()
+            with self.assertRaisesRegex(ValueError, "Destination must be new"):
+                identity.sign(Path("tools"), output)
+            output.unlink()
+            output.parent.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, "private output directory"):
+                identity.sign(Path("tools"), output)
+
     def test_private_material_must_be_outside_source_tree_and_owner_only(self):
         with tempfile.TemporaryDirectory() as folder:
             fixture = Path(folder) / "empty"

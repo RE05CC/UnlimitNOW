@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate an UnlimitNOW Android APK or sign the local build with the original key.
+"""Validate an UnlimitNOW Android APK or sign the local build with the Renaissance key.
 
 Default operation verifies a signed production APK. --unsigned inspects a
 candidate before signing. --sign-to only accepts the local ARM64 release output.
@@ -20,7 +20,9 @@ import zipfile
 REPO = Path(__file__).resolve().parents[2]
 CANDIDATE = REPO / "android/app/build/outputs/apk/release/app-release-unsigned.apk"
 APPLICATION_ID = "io.github.re05cc.unlimitnow"
-CERT_SHA256 = "ea80a6ae25d4cb50179b1b71a247239272c7d6b4710829c341dd4fa45d368bc5"
+LEGACY_CERT_SHA256 = "ea80a6ae25d4cb50179b1b71a247239272c7d6b4710829c341dd4fa45d368bc5"
+CERT_SHA256 = "009485595a380e8078b231df073e912341dc33afa1090d1de72d61a8590056c0"
+FIRST_RENAISSANCE_RELEASE = 222
 ALIAS = "unlimitnow"
 
 
@@ -52,17 +54,18 @@ def inspect_elf(data):
     require(loads > 0, "Missing load segments")
 
 
-def inspect_signature(report):
+def inspect_signature(report, *, legacy=False):
+    expected = LEGACY_CERT_SHA256 if legacy else CERT_SHA256
     digests = re.findall(r"certificate SHA-256 digest: ([\da-fA-F]+)", report)
     require("Number of signers: 1\n" in report and
-            {digest.lower() for digest in digests} == {CERT_SHA256},
+            {digest.lower() for digest in digests} == {expected},
             "Production signing identity mismatch")
     for version in ("v2", "v3"):
         require(re.search(rf"Verified using {version} scheme .*: true$", report, re.MULTILINE),
                 f"Missing {version} signature")
 
 
-def inspect_apk(path, tools, signed):
+def inspect_apk(path, tools, signed, *, legacy=False):
     execute(tools / "zipalign", "-c", "-P", "16", "4", path)
     metadata = execute(tools / "aapt2", "dump", "badging", path).decode()
     package = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", metadata)
@@ -81,22 +84,25 @@ def inspect_apk(path, tools, signed):
             inspect_elf(archive.read(lib))
     if signed:
         report = execute(tools / "apksigner", "verify", "--verbose", "--print-certs", path)
-        inspect_signature(report.decode().replace("\r\n", "\n"))
+        inspect_signature(report.decode().replace("\r\n", "\n"), legacy=legacy)
+        require(legacy or int(package[2]) >= FIRST_RENAISSANCE_RELEASE,
+                "Signed app predates the Renaissance release")
     else:
         require(b"APK Sig Block 42" not in path.read_bytes() and
                 not any(re.fullmatch(r"META-INF/[^/]+\.SF", n, re.I) for n in names),
                 "Expected an unsigned APK")
     print(f"{APPLICATION_ID} {package[3]} ({package[2]}) | {len(libs)} ARM64 libraries | 16 KiB checks passed")
     print(f"APK SHA-256 {hashlib.sha256(path.read_bytes()).hexdigest()}")
-    print(f"Verified v2/v3 certificate {CERT_SHA256}" if signed else "UNSIGNED – cannot be installed")
+    print(f"Verified v2/v3 certificate {LEGACY_CERT_SHA256 if legacy else CERT_SHA256}" if signed else "UNSIGNED – cannot be installed")
     return int(package[2])
 
 
 def private_file(name):
     location = os.getenv(name)
-    require(location, f"Mount the original private file and set {name}")
+    require(location, f"Mount the protected private file and set {name}")
     path = Path(location).resolve()
-    require(path.is_file() and not path.is_relative_to(REPO) and path.stat().st_mode & 0o077 == 0,
+    require(path.is_file() and not path.is_relative_to(REPO) and
+            path.stat().st_uid == os.getuid() and path.stat().st_mode & 0o077 == 0,
             f"{name} requires an owner-only file outside the repository")
     return path
 
@@ -104,6 +110,9 @@ def private_file(name):
 def sign(tools, output):
     require(not output.exists() and not output.is_symlink(), "Destination must be new")
     require(output.suffix == ".apk", "Use an .apk destination")
+    parent = output.parent.resolve(strict=True)
+    require(not parent.is_relative_to(REPO) and parent.stat().st_uid == os.getuid() and
+            parent.stat().st_mode & 0o077 == 0, "Use a private output directory outside the repository")
     store = private_file("UNLIMITNOW_KEYSTORE")
     password = private_file("UNLIMITNOW_KEYSTORE_PASSWORD_FILE")
     cert = execute("keytool", "-exportcert", "-alias", ALIAS, "-keystore", store,
@@ -112,7 +121,8 @@ def sign(tools, output):
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         source = Path(temp) / "candidate.apk"
         shutil.copyfile(CANDIDATE, source)
-        require(inspect_apk(source, tools, signed=False) > 218, "Version must advance beyond 2.8.0")
+        require(inspect_apk(source, tools, signed=False) >= FIRST_RENAISSANCE_RELEASE,
+                "Version must advance beyond 3.1.0-dev")
         dest = Path(temp) / "signed.apk"
         execute(tools / "apksigner", "sign", "--ks", store, "--ks-key-alias", ALIAS,
                 "--ks-pass", f"file:{password}", "--v4-signing-enabled", "false",
@@ -126,6 +136,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", nargs="?", type=Path)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--legacy", action="store_true", help="Verify the previous signer (read-only)")
     modes.add_argument("--unsigned", action="store_true")
     modes.add_argument("--sign-to", type=Path)
     args = parser.parse_args()
@@ -137,7 +148,7 @@ def main():
         sign(tools, args.sign_to)
     else:
         require(args.apk or args.unsigned, "Specify a signed APK to verify or use --unsigned")
-        inspect_apk(args.apk or CANDIDATE, tools, signed=not args.unsigned)
+        inspect_apk(args.apk or CANDIDATE, tools, signed=not args.unsigned, legacy=args.legacy)
 
 
 if __name__ == "__main__":

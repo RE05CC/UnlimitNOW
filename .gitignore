@@ -63,3 +63,12 @@ result
 /android/app/release
 
 __pycache__/
+# Android release identities and local signing credentials
+*.keystore
+*.p12
+*.pfx
+*.jks
+*.key
+**/keystore.properties
+**/signing.properties
+**/unlock.txt
