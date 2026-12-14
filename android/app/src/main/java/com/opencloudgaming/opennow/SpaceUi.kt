@@ -308,10 +308,8 @@ internal fun SpaceUiScreen(
                         focusRequester = searchRequester, gamepadImeMode = family != null,
                         modifier = Modifier.padding(top = SpaceChromeRowSpacing).fillMaxWidth(if (portrait) 1f else .6f))
                 }
-                state.error?.takeIf { it.isNotBlank() }?.let { error ->
-                    Text(error, color = Color(0xFFFFB5A9), fontSize = 12.sp, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                }
+                CatalogNotice(state.error, state.loadingGames || state.catalogQueryLoading, onRefresh,
+                    Modifier.padding(top = 8.dp))
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()
                     .expandSpaceCatalogOnSwipe(inputEnabled && games.isNotEmpty()) { discoverCatalog = true }) {
                     // Budget the full rail, its focus gutters and a touch-sized catalog action first.
@@ -506,7 +504,7 @@ private fun SpaceLibraryBody(
                 Spacer(Modifier.weight(1f))
                 catalogControls()
             }
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            CatalogNotice(state.error, state.loadingGames, onRefresh)
             if (games.isEmpty()) {
                 Text(stringResource(R.string.no_games_loaded), color = SpaceWhite, fontSize = 20.sp)
                 Text(stringResource(R.string.space_ui_empty), color = SpaceMuted, fontSize = 13.sp)

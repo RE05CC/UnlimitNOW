@@ -5,22 +5,31 @@ import org.junit.Test
 
 class InitialStreamConnectionStatusTest {
     @Test
+    fun failedOrUnknownStatesNeverSuggestVideoHasStarted() {
+        assertEquals(InitialStreamConnectionStatus.Disconnected, initialStreamConnectionStatus("ice_failed"))
+        assertEquals(InitialStreamConnectionStatus.RecoverFrame, initialStreamConnectionStatus("Recovering video"))
+        assertEquals(InitialStreamConnectionStatus.Restore, initialStreamConnectionStatus("Recovering cloud session"))
+        assertEquals(InitialStreamConnectionStatus.Starting, initialStreamConnectionStatus("ICE COMPLETED"))
+        assertEquals(InitialStreamConnectionStatus.Starting, initialStreamConnectionStatus("unknown"))
+    }
+
+    @Test
     fun translatesInitialNativeStatesIntoUserFacingCopy() {
-        assertEquals("Preparing your stream", initialStreamConnectionStatus("Preparing").title)
-        assertEquals("Connecting to your game", initialStreamConnectionStatus("Connecting signaling").title)
-        assertEquals("Starting the video stream", initialStreamConnectionStatus("Waiting for offer").title)
-        assertEquals("Almost ready", initialStreamConnectionStatus("ICE_CHECKING").title)
-        assertEquals("Connection established", initialStreamConnectionStatus("Streaming").title)
+        assertEquals(R.string.stream_connection_preparing_title, initialStreamConnectionStatus("Preparing").title)
+        assertEquals(R.string.stream_connection_signaling_title, initialStreamConnectionStatus("Connecting signaling").title)
+        assertEquals(R.string.stream_connection_offer_title, initialStreamConnectionStatus("Waiting for offer").title)
+        assertEquals(R.string.stream_connection_route_title, initialStreamConnectionStatus("ICE_CHECKING").title)
+        assertEquals(R.string.stream_connection_first_frame_title, initialStreamConnectionStatus("Streaming").title)
     }
 
     @Test
     fun explainsAnInitialRetryWithoutTechnicalErrorText() {
         val retry = initialStreamConnectionStatus("Reconnecting stream (1/3)")
 
-        assertEquals("Retrying connection", retry.phase)
-        assertEquals("Connecting again", retry.title)
+        assertEquals(R.string.stream_connection_reconnect_phase, retry.phase)
+        assertEquals(R.string.stream_connection_reconnect_title, retry.title)
         assertEquals(
-            "The initial connection did not finish, so UnlimitNOW is retrying it.",
+            R.string.stream_connection_reconnect_detail,
             retry.detail,
         )
     }
@@ -31,7 +40,7 @@ class InitialStreamConnectionStatusTest {
             "Video packets arrived but no frame rendered. Restarting with safe H264 profile.",
         )
 
-        assertEquals("Optimizing video", fallback.phase)
-        assertEquals("Trying a compatible video mode", fallback.title)
+        assertEquals(R.string.stream_connection_safe_video_phase, fallback.phase)
+        assertEquals(R.string.stream_connection_safe_video_title, fallback.title)
     }
 }

@@ -16,8 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
@@ -1032,10 +1030,11 @@ internal fun StreamScreen(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+            val animatePanels = !com.opencloudgaming.opennow.ui.theme.LocalReduceForegroundMotion.current
             AnimatedVisibility(
                 visible = !initialVideoFrameRendered,
-                enter = fadeIn(animationSpec = tween(180)) + scaleIn(initialScale = 0.96f),
-                exit = fadeOut(animationSpec = tween(180)) + scaleOut(targetScale = 0.98f),
+                enter = if (animatePanels) fadeIn(tween(120)) else androidx.compose.animation.EnterTransition.None,
+                exit = androidx.compose.animation.ExitTransition.None,
                 modifier = Modifier.align(Alignment.Center),
             ) {
                 InitialStreamConnectionOverlay(
@@ -1129,13 +1128,12 @@ internal fun StreamScreen(
             // Keep the decoded frame untouched when the Quick Menu is open. A full-screen
             // translucent wash over SurfaceViewRenderer looked like a stuck grey compositor
             // layer on physical devices; the panel has its own opaque fill and border.
-            val animateMenu = !com.opencloudgaming.opennow.ui.theme.LocalReduceForegroundMotion.current
             AnimatedVisibility(
                 visible = controlsOpen,
-                enter = if (animateMenu) {
+                enter = if (animatePanels) {
                     fadeIn(tween(120)) + slideInVertically(tween(170)) { it / 12 }
                 } else androidx.compose.animation.EnterTransition.None,
-                exit = if (animateMenu) {
+                exit = if (animatePanels) {
                     fadeOut(tween(110)) + slideOutVertically(tween(130)) { it / 12 }
                 } else androidx.compose.animation.ExitTransition.None,
                 modifier = Modifier.align(Alignment.BottomEnd),

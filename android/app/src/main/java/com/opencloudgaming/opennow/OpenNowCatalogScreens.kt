@@ -354,6 +354,7 @@ internal fun HomeScreen(
                                     state = state,
                                     onSortChange = viewModel::setCatalogSort,
                                     onFilterToggle = viewModel::toggleCatalogFilter,
+                                    onRefresh = viewModel::refreshGames,
                                     showToolbar = !controlsInTopBar,
                                 )
                             }
@@ -414,6 +415,7 @@ internal fun HomeScreen(
                                 onSearchDismissed()
                             },
                             onClearFilters = viewModel::clearCatalogFilters,
+                            onRefresh = viewModel::refreshGames,
                             gridState = gridState,
                             showToolbar = !controlsInTopBar,
                             topFocusRequester = topBarFocusRequester,
@@ -440,6 +442,7 @@ internal fun HomeScreen(
 @Composable
 private fun StoreScrollableControls(
     state: OpenNowUiState,
+    onRefresh: () -> Unit,
     onSortChange: (String) -> Unit,
     onFilterToggle: (String) -> Unit,
     showToolbar: Boolean = true,
@@ -462,7 +465,7 @@ private fun StoreScrollableControls(
             )
         }
         SelectedFilterChips(options = filterOptions, selectedIds = state.catalogFilterIds, onToggle = onFilterToggle)
-        InlineErrorNotice(error = state.error)
+        CatalogNotice(state.error, state.loadingGames || state.catalogQueryLoading, onRefresh)
     }
 }
 
@@ -496,48 +499,6 @@ internal fun StoreCatalogToolbar(
         }
     }
 }
-
-@Composable
-private fun InlineErrorNotice(error: String?) {
-    if (error.isNullOrBlank()) return
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = OpenNowPalette.ErrorContainer,
-        tonalElevation = 0.dp,
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                compactErrorTitle(error),
-                color = OpenNowPalette.OnErrorContainer,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                compactErrorBody(error),
-                color = OpenNowPalette.OnErrorContainer,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-private fun compactErrorTitle(error: String): String =
-    when {
-        error.contains("DNS lookup failed", ignoreCase = true) -> "Network lookup failed"
-        error.contains("Unable to resolve host", ignoreCase = true) -> "Network lookup failed"
-        else -> "Something went wrong"
-    }
-
-private fun compactErrorBody(error: String): String =
-    error
-        .replace('\n', ' ')
-        .replace(SEARCH_WHITESPACE_RUN, " ")
-        .let { if (it.length > 180) "${it.take(177)}..." else it }
 
 @Composable
 private fun StoreScrollActionButton(iconRes: Int, contentDescription: String, onClick: () -> Unit) {
@@ -1704,6 +1665,7 @@ private fun StoreGameGrid(
     onLandscapeNewGamesCollapsedChange: (Boolean) -> Unit,
     onClearSearch: () -> Unit,
     onClearFilters: () -> Unit,
+    onRefresh: () -> Unit,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     showToolbar: Boolean = true,
     topFocusRequester: FocusRequester? = null,
@@ -1711,8 +1673,8 @@ private fun StoreGameGrid(
     modifier: Modifier = Modifier,
 ) {
     if (games.isEmpty()) {
-        Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StoreScrollableControls(state, onSortChange, onFilterToggle, showToolbar)
+        Column(modifier.fillMaxSize().padding(horizontal = OpenNowSpacing.ScreenEdge), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StoreScrollableControls(state, onRefresh, onSortChange, onFilterToggle, showToolbar)
             if (resultsOnly) {
                 SectionHeader(
                     title = stringResource(R.string.store_results),
@@ -1786,7 +1748,7 @@ private fun StoreGameGrid(
                 ) {
                     if (showControlsHeader) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            StoreScrollableControls(state, onSortChange, onFilterToggle, showToolbar)
+                            StoreScrollableControls(state, onRefresh, onSortChange, onFilterToggle, showToolbar)
                         }
                     }
                     if (showDiscoverySections) {

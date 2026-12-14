@@ -54,6 +54,8 @@ abstract class PhoneScenes(private val orientation: String) {
     @Test fun account() = render("account", page = AppPage.Settings)
     @Test fun controls() = render("quick-menu")
     @Test fun firstFrame() = render("decoder")
+    @Test fun networkIssue() = render("network-error")
+    @Test fun emptyCatalog() = render("loading")
 
     private fun render(name: String, page: AppPage = AppPage.Home, space: Boolean = false,
                        details: Boolean = false, queue: Boolean = false) {
@@ -73,9 +75,11 @@ abstract class PhoneScenes(private val orientation: String) {
         val settings = AppSettings(experimentalSpaceUi = space, controllerBackgroundAnimations = false,
             controllerUiSounds = false, favoriteGameIds = listOf("1", "3"))
         val inQueue = name == "queue"
-        val state = OpenNowUiState(page = page, games = games, libraryGames = games,
-            newlyAddedGames = games.take(4), settings = settings,
-            catalogResult = CatalogBrowseResult(games),
+        val library = games.takeUnless { name == "loading" }.orEmpty()
+        val state = OpenNowUiState(page = page, games = library, libraryGames = library,
+            loadingGames = name == "loading",
+            newlyAddedGames = library.take(4), settings = settings,
+            catalogResult = CatalogBrowseResult(library),
             authSession = if (name == "account") AuthSession(
                 defaultProvider(), AuthTokens("", expiresAt = 0),
                 AuthUser("fixture", "Night Sky", membershipTier = "Ultimate"),
@@ -93,7 +97,11 @@ abstract class PhoneScenes(private val orientation: String) {
             selectedGame = games.first().takeIf { details },
             streamGame = games.first().takeIf { queue }, queuePosition = if (inQueue) 14 else null,
             launchPhase = if (queue && !inQueue) "Connecting stream" else "",
-            error = if (name == "connection-error") "Connection interrupted. Check your network." else null,
+            error = when (name) {
+                "connection-error" -> "Connection interrupted. Check your network."
+                "network-error" -> "Unable to resolve host fixture.invalid"
+                else -> null
+            },
             streamStatus = if (inQueue) "queued" else if (queue) "connecting" else "idle")
         compose.runOnUiThread { context.enableEdgeToEdge() }
         val pendingImages = java.util.concurrent.atomic.AtomicInteger()
@@ -120,6 +128,14 @@ abstract class PhoneScenes(private val orientation: String) {
         val root = compose.onRoot()
         root.assertIsDisplayed()
         when {
+            name == "decoder" -> {
+                compose.onNodeWithText(context.getString(R.string.stream_connection_starting_title)).assertIsDisplayed()
+            }
+            name == "network-error" -> {
+                compose.onNodeWithText(context.getString(R.string.catalog_dns_title)).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.catalog_refresh_games)).assertIsDisplayed().assertHasClickAction()
+                compose.onNodeWithText("fixture.invalid", substring = true).assertDoesNotExist()
+            }
             name == "quick-menu" -> {
                 compose.onNodeWithText(context.getString(R.string.stream_panel_title)).assertIsDisplayed()
                 compose.onNodeWithText(context.getString(R.string.stream_panel_exit)).assertHasClickAction()

@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,7 +93,8 @@ internal fun LaunchStatusPanel(
                     )
                 }
                 if (!error.isNullOrBlank()) {
-                    Text(error, color = colors.error, style = MaterialTheme.typography.bodyMedium)
+                    Text(remember(error) { safeErrorSummary(error) }, color = colors.error,
+                        style = MaterialTheme.typography.bodyMedium)
                 } else if (queuePosition != null && canMinimize) {
                     Text(stringResource(R.string.queue_minimize_hint), color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)

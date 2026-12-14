@@ -7,6 +7,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneLayoutTest {
+    @Test fun gameMenuLeavesSpaceForTheStreamAndLargerText() {
+        assertEquals(432, sessionPanelWidthDp(900, 1f))
+        assertEquals(388, sessionPanelWidthDp(660, 1f))
+        assertEquals(452, sessionPanelWidthDp(1360, 1f))
+        assertTrue(sessionPanelWidthDp(900, 1.5f) > sessionPanelWidthDp(900, 1f))
+    }
+
+    @Test fun distinguishCatalogTransportProblemsFromMembershipOrLaunchFailures() {
+        assertEquals(CatalogProblem.Lookup, catalogProblem("Unable to resolve host example.invalid"))
+        assertEquals(CatalogProblem.Lookup, catalogProblem("DNS LOOKUP FAILED"))
+        assertEquals(CatalogProblem.Timeout, catalogProblem("java.net.SocketTimeoutException"))
+        assertEquals(CatalogProblem.Timeout, catalogProblem("request TIMED OUT"))
+        assertEquals(CatalogProblem.Other, catalogProblem("Account needs a membership"))
+    }
+
+    @Test fun noticesContainNoBearerValueProxyLoginOrEmailAndStayBounded() {
+        val summary = safeErrorSummary(
+            "Request failed: Bearer fixtureCredential\nhttps://fake:canary@example.invalid " +
+                "test@example.invalid   " + "x".repeat(400),
+        )
+        assertTrue(summary.startsWith("Request failed"))
+        assertFalse("fixtureCredential" in summary)
+        assertFalse("canary" in summary)
+        assertFalse("test@example.invalid" in summary)
+        assertFalse('\n' in summary)
+        assertEquals(240, summary.length)
+    }
+
     @Test fun phoneSpotlightSharesOneRowOnlyWithEnoughSpace() {
         assertTrue(splitHomeSpotlight(788f, 416, 112f, 1f, 2, false))
         assertFalse(splitHomeSpotlight(390f, 900, 112f, 1f, 3, false))
