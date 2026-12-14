@@ -39,6 +39,55 @@ class LandscapePhonePreviewTest : PhoneScenes("landscape")
 abstract class PhoneScenes(private val orientation: String) {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun report() {
+        val context = compose.activity
+        val dbName = "preview-${java.util.UUID.randomUUID()}.db"
+        val store = PerformanceHistoryStore(context, dbName)
+        try {
+            val settings = AppSettings()
+            val collector = SessionPerformanceCollector(
+                "Simulated session", StreamSettings(fps = 120, maxBitrateMbps = 45,
+                    codec = VideoCodec.H265, resolution = "1920x1080"),
+                "TEST", "3.2.0-dev", 1_757_555_100_000, 0, startupToVideoMs = 1520,
+            )
+            val window = SurfaceRenderWindow()
+            var at = 0L
+            window.rendered(at)
+            repeat(60) { i ->
+                repeat(120) { index ->
+                    at += if (i % 15 == 0 && index == 0) 16_666_666L else 8_333_333L
+                    window.rendered(at)
+                }
+                collector.record((i + 1) * 1000L, StreamRuntimeStats(
+                    transport = PerformanceTransport.WebRTC, videoIntervalMs = 1000.0,
+                    surfaceRender = window.drain(at), receivedFps = 120, decodedFramesDelta = (119 + i % 2).toLong(),
+                    resolution = "1920x1080", codec = "H265", pingMs = 18 + i % 7,
+                ))
+            }
+            val session = collector.snapshotIfDue(60100, "stopped")!!
+            store.save(session)
+            compose.runOnUiThread { context.enableEdgeToEdge() }
+            compose.setContent {
+                OpenNowTheme(settings, physicalControllerConnected = false) {
+                    PerformanceHistoryDialog(store, {}, initialId = session.id)
+                }
+            }
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(hasTestTag("performance-report")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Simulated session").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Save measurements").assertIsDisplayed().assertIsEnabled()
+            val root = compose.onNode(isDialog())
+            val bitmap = root.captureToImage().asAndroidBitmap()
+            assertEquals(orientation == "portrait", bitmap.height > bitmap.width)
+            val file = File(System.getProperty("unlimitnow.previews"), "$orientation-report.png")
+            file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        } finally {
+            store.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
     @Test fun catalog() = render("home")
     @Test fun library() = render("library", page = AppPage.Library)
     @Test fun discover() = render("discover", space = true)

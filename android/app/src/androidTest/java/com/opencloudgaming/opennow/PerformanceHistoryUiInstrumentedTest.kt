@@ -74,6 +74,13 @@ class PerformanceHistoryUiInstrumentedTest {
             compose.onNodeWithTag("performance-report").performScrollToNode(hasTestTag("surface-timing"))
             compose.onNodeWithText("120 intervals", substring = true).assertIsDisplayed()
             compose.onNodeWithText("p95 8.4 ms", substring = true).assertIsDisplayed()
+            compose.onNodeWithTag("report-Device").performClick()
+            compose.onNodeWithText("App CPU usage", substring = true).assertIsDisplayed()
+            compose.onNodeWithTag("report-Events").performClick()
+            compose.onNodeWithText("Session measurements").assertIsDisplayed()
+            compose.onNodeWithTag("report-Video").performClick()
+            compose.onNodeWithTag("surface-timing").assertIsDisplayed()
+            compose.onNodeWithTag("report-Summary").performClick()
             compose.onNodeWithContentDescription("Save measurements").assertIsEnabled().performClick()
             compose.onNodeWithText("Choose destination").performClick()
             compose.waitUntil(20_000) {
@@ -137,8 +144,8 @@ class PerformanceHistoryUiInstrumentedTest {
             compose.waitUntil(30_000) {
                 compose.onAllNodes(hasTestTag("performance-report")).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("Fixture WebRTC").assertIsDisplayed()
-            compose.onNodeWithText("Fixture NVST").assertIsDisplayed()
+            compose.onNodeWithText("1 · Fixture WebRTC").assertIsDisplayed()
+            compose.onNodeWithText("2 · Fixture NVST").assertIsDisplayed()
             compose.onNodeWithContentDescription("Save measurements").assertIsEnabled().performClick()
             compose.onNodeWithText("Choose destination").assertIsDisplayed()
         } finally {
