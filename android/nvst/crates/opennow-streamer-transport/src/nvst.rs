@@ -3914,23 +3914,59 @@ struct InputQueuePermit(Arc<AtomicUsize>);
 
 impl InputQueuePermit {
     fn acquire(pending: &Arc<AtomicUsize>) -> Result<Self, TransportError> {
-        pending
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                (count < MAX_QUEUED_INPUT_PACKETS).then_some(count + 1)
-            })
-            .map_err(|_| TransportError::InputBackpressured)?;
+        // Only the permit count is shared here. The channel publishes the payload.
+        let mut count = pending.load(Ordering::Relaxed);
+        loop {
+            if count >= MAX_QUEUED_INPUT_PACKETS {
+                return Err(TransportError::InputBackpressured);
+            }
+            match pending.compare_exchange_weak(
+                count,
+                count + 1,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => break,
+                Err(current) => count = current,
+            }
+        }
         Ok(Self(Arc::clone(pending)))
     }
 }
 
 impl Drop for InputQueuePermit {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// Only the socket worker changes the generation. Odd values identify active
+/// handshakes. Closing and reopening between two queue drains must not revive
+/// an old key press, controller report or microphone frame.
+#[derive(Default)]
+struct InputEpoch(AtomicU64);
+
+impl InputEpoch {
+    fn open(&self) {
+        self.0.fetch_or(1, Ordering::Release);
+    }
+
+    fn close(&self) {
+        let current = self.0.load(Ordering::Relaxed);
+        if current & 1 != 0 {
+            self.0.store(current.wrapping_add(1), Ordering::Release);
+        }
+    }
+
+    fn active(&self) -> Option<u64> {
+        let current = self.0.load(Ordering::Acquire);
+        (current & 1 != 0).then_some(current)
     }
 }
 
 enum UdpReceiverCommand {
     Microphone {
+        epoch: u64,
         payload: Vec<u8>,
         timestamp: u32,
         marker: bool,
@@ -3942,6 +3978,7 @@ enum UdpReceiverCommand {
     Resume,
     Recover,
     SendInput {
+        epoch: u64,
         bytes: Vec<u8>,
         queued_at: Instant,
         _permit: Option<InputQueuePermit>,
@@ -3955,14 +3992,14 @@ enum UdpReceiverCommand {
 pub struct NvstUdpReceiverSession {
     commands: Sender<UdpReceiverCommand>,
     join: Option<JoinHandle<()>>,
-    input_ready: Arc<AtomicBool>,
+    input_ready: Arc<InputEpoch>,
     pending_input: Arc<AtomicUsize>,
 }
 
 #[derive(Clone)]
 pub struct NvstUdpReceiverControl {
     commands: Sender<UdpReceiverCommand>,
-    input_ready: Arc<AtomicBool>,
+    input_ready: Arc<InputEpoch>,
     pending_input: Arc<AtomicUsize>,
 }
 
@@ -4027,13 +4064,17 @@ impl NvstUdpReceiverControl {
         marker: bool,
         permit: Arc<AtomicBool>,
     ) -> bool {
-        if !self.input_ready.load(Ordering::Acquire) || payload.is_empty() || payload.len() > 4096 {
+        let Some(epoch) = self.input_ready.active() else {
+            return false;
+        };
+        if payload.is_empty() || payload.len() > 4096 {
             return false;
         }
         let (reply, result) = mpsc::sync_channel(1);
         if self
             .commands
             .send(UdpReceiverCommand::Microphone {
+                epoch,
                 payload,
                 timestamp,
                 marker,
@@ -4067,12 +4108,14 @@ impl NvstUdpReceiverControl {
         bytes: Vec<u8>,
         _partially_reliable: bool,
     ) -> Result<(), TransportError> {
-        if !self.input_ready.load(Ordering::Acquire) {
-            return Err(TransportError::InputNotReady);
-        }
+        let epoch = self
+            .input_ready
+            .active()
+            .ok_or(TransportError::InputNotReady)?;
         let (reply, result) = mpsc::sync_channel(1);
         self.commands
             .send(UdpReceiverCommand::SendInput {
+                epoch,
                 bytes,
                 queued_at: Instant::now(),
                 _permit: None,
@@ -4093,12 +4136,14 @@ impl NvstUdpReceiverControl {
         bytes: Vec<u8>,
         _partially_reliable: bool,
     ) -> Result<(), TransportError> {
-        if !self.input_ready.load(Ordering::Acquire) {
-            return Err(TransportError::InputNotReady);
-        }
+        let epoch = self
+            .input_ready
+            .active()
+            .ok_or(TransportError::InputNotReady)?;
         let permit = InputQueuePermit::acquire(&self.pending_input)?;
         self.commands
             .send(UdpReceiverCommand::SendInput {
+                epoch,
                 bytes,
                 queued_at: Instant::now(),
                 _permit: Some(permit),
@@ -4647,7 +4692,7 @@ struct NvstReceiverOutputs {
     media_consumer: MediaConsumer,
     audio_consumer: MediaConsumer,
     event_sender: Sender<NvstReceiveEvent>,
-    input_ready: Arc<AtomicBool>,
+    input_ready: Arc<InputEpoch>,
 }
 
 fn spawn_receiver_thread(
@@ -4662,7 +4707,7 @@ fn spawn_receiver_thread(
         .set_read_timeout(Some(UDP_RECEIVE_POLL_INTERVAL))
         .map_err(NvstUdpReceiverError::Configure)?;
     let (commands, receiver) = mpsc::channel();
-    let input_ready = Arc::new(AtomicBool::new(false));
+    let input_ready = Arc::new(InputEpoch::default());
     let worker_input_ready = input_ready.clone();
     let transport_origin = Instant::now();
     let join = thread::Builder::new()
@@ -4681,7 +4726,7 @@ fn spawn_receiver_thread(
                 transport_origin,
                 rtc,
             );
-            worker_input_ready.store(false, Ordering::Release);
+            worker_input_ready.close();
         })
         .map_err(NvstUdpReceiverError::Spawn)?;
     Ok(NvstUdpReceiverSession {
@@ -4859,7 +4904,7 @@ fn finish_nvst_input_handshake(
     channels: NvstInputChannels,
     rtc: &mut Rtc,
     transport_origin: Instant,
-    input_ready: &AtomicBool,
+    input_ready: &InputEpoch,
     event_sender: &Sender<NvstReceiveEvent>,
     version: u16,
 ) -> bool {
@@ -4889,7 +4934,7 @@ fn finish_nvst_input_handshake(
         );
         input_state.mark_activation_sent();
     }
-    input_ready.store(true, Ordering::Release);
+    input_ready.open();
     let _ = event_sender.send(NvstReceiveEvent::InputReady(version));
     true
 }
@@ -5002,6 +5047,7 @@ fn run_nvst_webrtc_bundle(
                     forward_optional(&event_sender, receiver.recover())
                 }
                 Ok(UdpReceiverCommand::Microphone {
+                    epoch,
                     payload,
                     timestamp,
                     marker,
@@ -5010,6 +5056,7 @@ fn run_nvst_webrtc_bundle(
                     reply,
                 }) => {
                     let sent = dtls_ready
+                        && input_ready.active() == Some(epoch)
                         && permit.load(Ordering::Acquire)
                         && captured_at.elapsed() < Duration::from_millis(100)
                         && input_state.is_ready();
@@ -5035,6 +5082,7 @@ fn run_nvst_webrtc_bundle(
                     }
                 }
                 Ok(UdpReceiverCommand::SendInput {
+                    epoch,
                     bytes,
                     queued_at,
                     _permit,
@@ -5044,7 +5092,8 @@ fn run_nvst_webrtc_bundle(
                     input_queue_max_us = Some(input_queue_max_us.unwrap_or_default().max(age_us));
                     input_packets += 1;
                     let mut sent = true;
-                    if input_state.is_ready()
+                    if input_ready.active() == Some(epoch)
+                        && input_state.is_ready()
                         && let Some(channels) = input_channels
                     {
                         let timestamp_us = transport_origin
@@ -5071,6 +5120,7 @@ fn run_nvst_webrtc_bundle(
                             }
                             Err(error) => {
                                 sent = false;
+                                input_codec = previous_input_codec;
                                 eprintln!("NVST input packet rejected: {error}");
                             }
                         }
@@ -5505,6 +5555,8 @@ fn run_nvst_webrtc_bundle(
                     Event::ChannelClose(id) => {
                         if let Some(channels) = input_channels {
                             if id == channels.control_reliable {
+                                // The next activation advertises an empty gamepad bitmap.
+                                input_codec = NvstInputCodec::default();
                                 server_cursor_confirmed = false;
                                 cursor_capture_retry_at = None;
                                 cursor_capture_attempts = 0;
@@ -5512,7 +5564,7 @@ fn run_nvst_webrtc_bundle(
                             let input_channel_closed = id == channels.input_partial;
                             if input_state.channel_closed(channels, id) || input_channel_closed {
                                 pending_input_version = None;
-                                input_ready.store(false, Ordering::Release);
+                                input_ready.close();
                                 let reason = if input_channel_closed {
                                     "partially reliable input data channel closed"
                                 } else {
@@ -6106,7 +6158,7 @@ mod tests {
         let pending = Arc::new(AtomicUsize::new(0));
         let control = NvstUdpReceiverControl {
             commands,
-            input_ready: Arc::new(AtomicBool::new(true)),
+            input_ready: Arc::new(InputEpoch(AtomicU64::new(1))),
             pending_input: pending.clone(),
         };
         // No receive worker is running: these calls must return without waiting for an ACK.
@@ -6139,12 +6191,41 @@ mod tests {
     }
 
     #[test]
+    fn fast_channel_reconnect_rejects_old_queue_entries_and_releases_permits() {
+        let (commands, receiver) = mpsc::channel();
+        let control = NvstUdpReceiverControl {
+            commands,
+            input_ready: Arc::default(),
+            pending_input: Arc::default(),
+        };
+        control.input_ready.open();
+        for _ in 0..96 {
+            control.queue_input(vec![1], true).unwrap();
+        }
+        control.input_ready.close();
+        control.input_ready.close();
+        assert!(control.queue_input(vec![2], true).is_err());
+        control.input_ready.open();
+        control.queue_input(vec![3], false).unwrap();
+        let mut current = Vec::new();
+        for command in receiver.try_iter() {
+            if let UdpReceiverCommand::SendInput { bytes, epoch, .. } = command
+                && control.input_ready.active() == Some(epoch)
+            {
+                current.push(bytes);
+            }
+        }
+        assert_eq!(current, [vec![3]]);
+        assert_eq!(control.pending_input.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
     fn queued_input_rejects_before_handshake_without_consuming_capacity() {
         let (commands, _receiver) = mpsc::channel();
         let pending = Arc::new(AtomicUsize::new(0));
         let control = NvstUdpReceiverControl {
             commands,
-            input_ready: Arc::new(AtomicBool::new(false)),
+            input_ready: Arc::new(InputEpoch::default()),
             pending_input: pending.clone(),
         };
         assert!(matches!(

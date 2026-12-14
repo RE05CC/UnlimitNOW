@@ -252,6 +252,9 @@ fn write_channel(rtc: &mut Rtc, id: ChannelId, bytes: &[u8]) -> bool {
 #[derive(Debug, Default)]
 pub(crate) struct NvstInputChannelState {
     control_open: bool,
+    // Older peers can negotiate without a partial-channel open notification.
+    // Only an explicit close should hold back reactivation.
+    partial_closed: bool,
     negotiated_version: Option<u16>,
     ready_reported: bool,
     activation_sent: bool,
@@ -265,6 +268,8 @@ impl NvstInputChannelState {
     ) -> Option<u16> {
         if id == channels.control_reliable {
             self.control_open = true;
+        } else if id == channels.input_partial {
+            self.partial_closed = false;
         }
         self.take_new_ready_version()
     }
@@ -308,6 +313,8 @@ impl NvstInputChannelState {
 
     pub(crate) fn channel_closed(&mut self, channels: NvstInputChannels, id: ChannelId) -> bool {
         if id == channels.input_partial {
+            self.partial_closed = true;
+            self.ready_reported = false;
             return self.is_ready();
         }
         if id != channels.control_reliable {
@@ -322,7 +329,7 @@ impl NvstInputChannelState {
     }
 
     fn take_new_ready_version(&mut self) -> Option<u16> {
-        if self.ready_reported || !self.is_ready() {
+        if self.ready_reported || self.partial_closed || !self.is_ready() {
             return None;
         }
         self.ready_reported = true;
@@ -1594,6 +1601,33 @@ mod tests {
             codec.encode(&text, 0),
             Err(NvstInputCodecError::UnsupportedText)
         );
+    }
+
+    #[test]
+    fn partial_reopen_reports_ready_once_without_replaying_control_activation() {
+        let mut rtc = Rtc::new(Instant::now());
+        let channels = NvstInputChannels::create(&mut rtc);
+        let mut state = NvstInputChannelState::default();
+        let version = [0x0e, 0x02, 0x03, 0];
+        let reliable = channels.control_reliable;
+        let partial = channels.input_partial;
+        state.channel_opened(channels, reliable);
+        assert_eq!(state.channel_data(channels, reliable, &version), Some(3));
+        state.mark_activation_sent();
+        for _ in 0..4 {
+            assert!(state.channel_closed(channels, partial));
+            assert_eq!(state.channel_opened(channels, channels.cursor), None);
+            assert_eq!(state.channel_data(channels, reliable, &version), None);
+            assert_eq!(state.channel_opened(channels, partial), Some(3));
+            assert_eq!(state.channel_opened(channels, partial), None);
+            assert!(state.activation_sent());
+        }
+        state.channel_closed(channels, partial);
+        state.channel_closed(channels, reliable);
+        assert_eq!(state.channel_opened(channels, partial), None);
+        assert_eq!(state.channel_opened(channels, reliable), None);
+        assert_eq!(state.channel_data(channels, reliable, &version), Some(3));
+        assert!(!state.activation_sent());
     }
 
     #[test]
