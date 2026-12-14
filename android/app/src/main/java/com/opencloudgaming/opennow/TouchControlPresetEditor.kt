@@ -36,7 +36,7 @@ internal fun TouchControlPresetEditor(
     val deleted = stringResource(R.string.touch_preset_deleted)
     ControlNavigationRow(stringResource(R.string.touch_presets_themes), onClick = { open = true })
     if (!open) return
-    AlertDialog(
+    PhoneFormDialog(
         onDismissRequest = { open = false },
         title = { Text(stringResource(R.string.touch_presets_themes)) },
         text = {
@@ -131,7 +131,7 @@ internal fun TouchControlPresetEditor(
         },
         confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.touch_editor_close)) } },
     )
-    if (sharing) AlertDialog(
+    if (sharing) PhoneFormDialog(
         onDismissRequest = { sharing = false },
         title = { Text(stringResource(R.string.touch_preset_code)) },
         text = {

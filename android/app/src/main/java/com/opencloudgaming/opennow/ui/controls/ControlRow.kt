@@ -300,7 +300,7 @@ data class ControlSectionStyle(
             titleStyle = MaterialTheme.typography.titleMedium,
             titleWeight = FontWeight.Bold,
             titleColor = MaterialTheme.colorScheme.onSurface,
-            itemSpacing = 10.dp,
+            itemSpacing = 6.dp,
         )
 
         @Composable

@@ -86,7 +86,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -3658,7 +3659,7 @@ internal fun GameDetailsSheet(
                 .clickable(onClick = {}),
             shape = surfaceShape,
             color = Panel,
-            tonalElevation = 8.dp,
+            tonalElevation = 0.dp,
         ) {
             Column(Modifier.fillMaxSize()) {
                 if (!fullScreen) {
@@ -3826,19 +3827,21 @@ private fun GameDetailsLandscapeContent(
                             .align(Alignment.TopStart)
                             .padding(10.dp),
                     )
-                    if (removeLabel != null && onRemove != null) {
-                        GameRemoveButton(
-                            label = removeLabel,
-                            confirmationText = removeConfirmationText,
-                            enabled = removeEnabled,
-                            onClick = onRemove,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(10.dp),
-                        )
+                    Row(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (removeLabel != null && onRemove != null) {
+                            GameRemoveButton(
+                                label = removeLabel,
+                                confirmationText = removeConfirmationText,
+                                enabled = removeEnabled,
+                                onClick = onRemove,
+                                size = 48.dp,
+                            )
+                        }
+                        FavoriteIconButton(favorite, onClick = { onFavorite(game.id) }, size = 48.dp)
                     }
-                }
-                if (imageActionsOverlay) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -4028,8 +4031,8 @@ private fun GameDetailsScrollableContent(
                         .fillMaxWidth()
                         // Scales with the screen instead of being pinned at 220dp, which was
                         // cramped on a tablet and oversized on a small phone.
-                        .aspectRatio(16f / 9f)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .aspectRatio(2f)
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
                         .focusRequester(gameFocusRequester)
                         .focusProperties { down = playFocusRequester }
                         .onFocusChanged { gameFocused = it.isFocused }
@@ -4079,7 +4082,7 @@ private fun GameDetailsScrollableContent(
                 }
             }
             item {
-                Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val description = gameDescriptionForDetails(game)
                     GameAvailabilityBanner(game.availability(defaultVariantId), compact = false)
                     OwnershipStatusRow(game = game, compact = false)
@@ -4100,7 +4103,7 @@ private fun GameDetailsScrollableContent(
                 }
             }
         }
-        Surface(color = Panel.copy(alpha = 0.98f), tonalElevation = 8.dp) {
+        Surface(color = Panel) {
             // Play is the point of the screen, so it takes the width. Dismiss and the secondary
             // actions become fixed-size icons rather than equal-weight buttons that squeezed Play
             // down to a third of the bar whenever a TV was connected.
@@ -4125,8 +4128,6 @@ private fun GameDetailsScrollableContent(
                         tint = if (dismissFocused) accent else TextMuted,
                     )
                 }
-                // favorite/onFavorite were already threaded into this composable but never used —
-                // on phones the only way to favourite a game was from the grid.
                 FavoriteIconButton(
                     favorite = favorite,
                     onClick = { onFavorite(game.id) },
@@ -4360,7 +4361,7 @@ private fun ImageCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier)
     val accent = MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .onFocusChanged { focused = it.isFocused }
             .border(
                 width = 2.dp,
@@ -4607,7 +4608,8 @@ private fun GameImageTitleOverlay(
                 shadow = textShadow,
             ),
             fontWeight = FontWeight.Bold,
-            maxLines = if (compact) 2 else 2,
+            modifier = Modifier.semantics { heading() },
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
@@ -4773,7 +4775,15 @@ private fun GameGenreChips(game: GameInfo, compact: Boolean) {
         contentPadding = PaddingValues(end = if (compact) 6.dp else 8.dp),
     ) {
         items(genres, key = { it }) { label ->
-            AssistChip(onClick = {}, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            Text(
+                label,
+                color = TextMuted,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.background(PanelAlt, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -5041,7 +5051,8 @@ private fun GameDescriptionDisclosure(
     description: String?,
     compact: Boolean,
 ) {
-    var expanded by remember(description) { mutableStateOf(true) }
+    var expanded by rememberSaveable(description) { mutableStateOf(true) }
+    val reduceMotion = LocalReduceMotion.current
     val text = description?.takeIf { it.isNotBlank() } ?: stringResource(R.string.catalog_no_description)
     var focused by remember { mutableStateOf(false) }
     val hoverInteraction = remember { MutableInteractionSource() }
@@ -5063,7 +5074,11 @@ private fun GameDescriptionDisclosure(
             },
             tonalElevation = 0.dp,
         ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.then(if (reduceMotion) Modifier else Modifier.animateContentSize(tween(180)))
+                    .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         stringResource(R.string.catalog_description),

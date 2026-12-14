@@ -846,6 +846,7 @@
     "boosteroid_library_failed": "Could not update the Library."
   },
   "androidSetup": {
+    "account_confirm_current": "This removes the selected account from this device. You will need to sign in again to use it.",
     "queue_minimize_hint": "Minimize to keep browsing while you wait.",
     "settings_input_short": "Controllers, keyboard, mouse and audio",
     "settings_controls_short": "Touch buttons, layouts and appearance",

@@ -93,7 +93,7 @@ internal fun GameTouchLayoutPicker(
                 TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
-        creating -> AlertDialog(
+        creating -> PhoneFormDialog(
             onDismissRequest = { creating = false },
             title = { Text(stringResource(R.string.game_touch_layout_new)) },
             text = {
@@ -210,7 +210,7 @@ internal fun GameTouchLayoutPicker(
 private fun ImportGameTouchLayoutDialog(onDismiss: () -> Unit, onImport: (TouchControlPreset) -> Unit) {
     var code by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
-    AlertDialog(
+    PhoneFormDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.game_touch_layout_import)) },
         text = {

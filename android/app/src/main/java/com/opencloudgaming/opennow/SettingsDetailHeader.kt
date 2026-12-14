@@ -13,6 +13,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +39,33 @@ internal fun SettingsDetailHeader(
     var backFocused by remember { mutableStateOf(false) }
     val rowStyle = controlRowStyle()
     val space = LocalSpaceUiPresentation.current
+    val window = LocalConfiguration.current
+    val inline = !space && !tvProfile && window.fontScale <= 1.35f &&
+        window.screenWidthDp >= if (showHardwareBackHint) 580 else 340
+    val label: @Composable (Modifier) -> Unit = { size ->
+        Column(size) {
+            if (title.isNotBlank()) Text(
+                title,
+                color = rowStyle.labelColor,
+                style = when {
+                    space -> MaterialTheme.typography.headlineLarge
+                    inline -> MaterialTheme.typography.titleLarge
+                    else -> MaterialTheme.typography.headlineSmall
+                },
+                fontWeight = if (space) FontWeight.Light else FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!summary.isNullOrBlank()) Text(
+                summary,
+                color = rowStyle.supportingColor,
+                style = if (inline) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                maxLines = if (window.fontScale > 1.35f) 3 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -126,7 +156,7 @@ internal fun SettingsDetailHeader(
                     Surface(
                         modifier = Modifier
                             .size(48.dp)
-                            .border(1.dp, rowStyle.supportingColor.copy(alpha = 0.5f), CircleShape)
+                            .border(1.dp, rowStyle.supportingColor.copy(alpha = 0.3f), CircleShape)
                             .clickable(onClick = onBack),
                         shape = CircleShape,
                         color = Color.Transparent,
@@ -142,26 +172,11 @@ internal fun SettingsDetailHeader(
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
+            if (inline) label(Modifier.weight(1f).padding(horizontal = 12.dp))
+            else Spacer(Modifier.weight(1f))
             actions()
         }
-        if (title.isNotBlank() || !summary.isNullOrBlank()) Column(Modifier.fillMaxWidth()) {
-            Text(
-                title,
-                color = rowStyle.labelColor,
-                style = if (space) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall,
-                fontWeight = if (space) FontWeight.Light else FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!summary.isNullOrBlank()) Text(
-                summary,
-                color = rowStyle.supportingColor,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        if (!inline && (title.isNotBlank() || !summary.isNullOrBlank())) label(Modifier.fillMaxWidth())
     }
 }
 

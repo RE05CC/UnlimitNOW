@@ -33,7 +33,7 @@ private fun SettingsButtonSurface(outlined: Boolean, onClick: () -> Unit, modifi
     val motion = if (space) rememberSpaceInteraction(focused, enabled = enabled) else null
     val presentation = if (motion != null) Modifier.heightIn(min = 52.dp).then(motion.modifier)
         .onFocusChanged { focused = it.isFocused }.hoverable(motion.source, enabled) else Modifier
-    val shape = if (space) RoundedCornerShape(4.dp) else ButtonDefaults.shape
+    val shape = RoundedCornerShape(if (space) 4.dp else 12.dp)
     if (outlined) {
         val surface = if (motion != null) Modifier.clip(shape).spaceAnimatedSurface(motion.emphasis, shape,
             SpaceWhite.copy(alpha = .035f), SpaceWhite.copy(alpha = .135f),

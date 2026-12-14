@@ -737,6 +737,7 @@ internal fun AccountSettingsPanel(
     searchMode: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AccountServicesSettingsPanel(state = state, viewModel = viewModel)
         if (!searchMode && !state.boosteroid.active) {
             ControlNavigationRow(
                 label = stringResource(R.string.tv_pair_settings_title),
@@ -746,7 +747,6 @@ internal fun AccountSettingsPanel(
                 onClick = onOpenTvPairing,
             )
         }
-        AccountServicesSettingsPanel(state = state, viewModel = viewModel)
     }
 }
 
@@ -773,9 +773,10 @@ private fun AccountServicesSettingsPanel(state: OpenNowUiState, viewModel: OpenN
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        state.savedAccounts.ifEmpty {
-            listOfNotNull(currentAccount)
-        }.forEach { account ->
+        val accounts = remember(currentAccount, state.savedAccounts) {
+            (listOfNotNull(currentAccount) + state.savedAccounts).distinctBy { it.providerCode to it.userId }
+        }
+        accounts.forEach { account ->
             val selected = account.userId == currentAccount?.userId && account.providerCode == currentAccount.providerCode
             val membershipTier = if (selected) {
                 state.subscriptionInfo?.membershipTier?.takeIf { it.isNotBlank() }
@@ -795,9 +796,9 @@ private fun AccountServicesSettingsPanel(state: OpenNowUiState, viewModel: OpenN
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(account.displayName.ifBlank { "NVIDIA Account" }, color = SettingsText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(account.displayName.ifBlank { stringResource(R.string.account_nvidia_fallback) }, color = SettingsText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            listOfNotNull(account.email?.takeIf { it.isNotBlank() }, account.providerCode, membershipTier).joinToString(" - "),
+                            listOfNotNull(account.providerCode, membershipTier, account.email?.takeIf { it.isNotBlank() }).joinToString(" · "),
                             color = SettingsTextMuted,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
@@ -829,11 +830,14 @@ private fun AccountServicesSettingsPanel(state: OpenNowUiState, viewModel: OpenN
                 qrMaxSize = 240.dp,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SettingsButton(onClick = { addAccountPromptOpen = true }, enabled = accountActionsEnabled, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.account_add)) }
-            OutlinedButton(onClick = viewModel::signOutCloudAccount, enabled = accountActionsEnabled, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.account_sign_out)) }
-        }
-        OutlinedButton(onClick = viewModel::signOutAllCloudAccounts, enabled = accountActionsEnabled, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.account_sign_out_all)) }
+        AccountSessionActions(
+            account = currentAccount,
+            savedAccounts = accounts,
+            enabled = accountActionsEnabled,
+            onAdd = { addAccountPromptOpen = true },
+            onSignOut = viewModel::signOutCloudAccount,
+            onSignOutAll = viewModel::signOutAllCloudAccounts,
+        )
         if (state.boosteroid.active) {
             listOf("steam" to "Steam", "epic" to "Epic Games", "battle-net" to "Battle.net").forEach { (platform, label) ->
                 ControlActionRow(
