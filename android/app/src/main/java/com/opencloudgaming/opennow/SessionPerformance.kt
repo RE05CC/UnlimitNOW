@@ -14,6 +14,7 @@ internal enum class PerformanceMetric {
     RenderedFps,
     NvstProbeRttMs, NvstInputQueueMs, NvstAssemblyMs, NvstSubmissionMs, NvstIntervalLossPercent, LongestDecodeIntervalMs,
     SurfaceFps, SurfaceIntervalMs, SurfaceP95Ms, SurfaceP99Ms, SurfaceLongestMs,
+    ProcessCpuPercent,
 }
 
 /** Across observation intervals, with independent coverage for each metric. */
@@ -65,6 +66,8 @@ internal data class SessionVideoTiming(
     val completedRecoveryMs: Long,
     val longestRecoveryMs: Long?,
     val unfinishedRecoveryMs: Long?,
+    val observedBitrateMs: Long? = null,
+    val receivedVideoBytes: Long? = null,
 )
 
 @Serializable
@@ -156,6 +159,8 @@ internal class SessionPerformanceCollector(
     private var longestRecoveryMs: Long? = null
     private var observedFpsMs = 0.0
     private var decodedFrameCount = 0L
+    private var observedBitrateMs = 0.0
+    private var receivedVideoBytes = 0L
     private var belowTargetMs = 0.0
     private var observedIceOutageMs: Double? = null
     private val surfaceHistogram = SessionSurfaceHistogram(targetFps)
@@ -195,6 +200,15 @@ internal class SessionPerformanceCollector(
             observedIceOutageMs = (observedIceOutageMs ?: 0.0) + videoIntervalMs
         }
         if (decoded != null && decoded > 0) videoResumed(now)
+        val videoBytes = stats.receivedVideoBytesDelta
+        if (videoIntervalMs != null && videoBytes != null && videoBytes >= 0 &&
+            now - videoIntervalMs >= elapsedStart && videoBytes <= Long.MAX_VALUE - receivedVideoBytes
+        ) {
+            // Keep measured zero throughput during an outage. A counter gap
+            // or a partial pre-session window contributes neither bytes nor time.
+            observedBitrateMs += videoIntervalMs
+            receivedVideoBytes += videoBytes
+        }
         val activeVideoWindow = !confirmedIceOutage && recoveringSinceMs == null &&
             videoIntervalMs != null && now - videoIntervalMs >= activeSinceMs
         with(bucket(now)) {
@@ -235,6 +249,7 @@ internal class SessionPerformanceCollector(
                 observe(PerformanceMetric.SurfaceP99Ms, surface.p99Ms)
                 observe(PerformanceMetric.SurfaceLongestMs, surface.longestMs)
             }
+            observe(PerformanceMetric.ProcessCpuPercent, stats.processCpuPercent)
             observe(PerformanceMetric.VideoKbps, stats.bitrateKbps)
             observe(PerformanceMetric.DecodeMs, stats.decodeMs)
             observe(PerformanceMetric.JitterMs, stats.jitterMs)
@@ -299,6 +314,8 @@ internal class SessionPerformanceCollector(
                 startupToVideoMs, targetFps, observedFpsMs.roundToLong(), decodedFrameCount, belowTargetMs.roundToLong(),
                 observedIceOutageMs?.roundToLong(), completedRecoveries, completedRecoveryMs, longestRecoveryMs,
                 recoveringSinceMs?.let { (now - it).coerceAtLeast(0) },
+                observedBitrateMs.roundToLong().takeIf { it > 0 },
+                receivedVideoBytes.takeIf { observedBitrateMs >= 0.5 },
             ), rttHistogram.snapshot(), nvstHistogram?.snapshot(), surfaceHistogram.snapshot(),
         )
     }

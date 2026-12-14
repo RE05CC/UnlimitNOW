@@ -202,6 +202,7 @@ internal class NvstTransport(
     private val firstDecoded = java.util.concurrent.atomic.AtomicBoolean()
     private val lastDecodedAt = AtomicLong(SystemClock.elapsedRealtime())
     private val decodeWindow = NvstDecodeWindow()
+    private val processCpuSampler = ProcessCpuSampler()
     // Only the JNI media loop handles video and network events. Opus has
     // a separate worker, and codec callbacks have their own window above.
     private var receivedFrames = 0
@@ -290,6 +291,8 @@ internal class NvstTransport(
             }
             val attachmentRttMs = network.pingMs.takeUnless { attachmentRttReported }
             if (attachmentRttMs != null) attachmentRttReported = true
+            val cpuSample = processCpuSampler.sample()
+            cpuSample?.let(ProcessCpuDiagnostics::record)
             val decoded = decodeWindow.drain()
             val decodedCount = decoded.frames
             val videoBytes = receivedBytes
@@ -299,6 +302,9 @@ internal class NvstTransport(
             val decodedFps = (decodedCount / seconds).roundToInt()
             stats(StreamRuntimeStats(
                 transport = PerformanceTransport.NVST,
+                processCpuPercent = cpuSample?.processCpuPercent,
+                deviceCpuCapacityPercent = cpuSample?.deviceCpuCapacityPercent,
+                cpuLogicalCoreCount = cpuSample?.logicalCoreCount,
                 codec = codecName,
                 fps = decodedFps,
                 decodeMs = decoded.meanDecodeMs,

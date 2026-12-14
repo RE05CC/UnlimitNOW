@@ -27,6 +27,27 @@ class SessionPerformanceTest {
         assertNull(next.copy(atMs = base.atMs).interval(base).bitrateKbps)
     }
 
+    @Test fun videoBitrateWeightsValidIntervalsAndKeepsConfirmedOutageZeros() {
+        val session = SessionPerformanceCollector("fixture", StreamSettings(), null, "test", 0, 1000)
+        val normal = StreamRuntimeStats(transport = PerformanceTransport.WebRTC, receivedVideoBytesDelta = 125_000L,
+            videoIntervalMs = 500.0, processCpuPercent = 145.0, decodedFramesDelta = 45)
+        session.record(1_001, normal) // pre-session time
+        session.record(1_500, normal)
+        session.record(3_000, normal.copy(videoIntervalMs = 1_500.0, decodedFramesDelta = 90))
+        session.record(4_000, normal.copy(videoIntervalMs = 1_000.0, decodedFramesDelta = 0,
+            receivedVideoBytesDelta = 0L, icePathDownForVideoInterval = true))
+        session.record(5_000, normal.copy(receivedVideoBytesDelta = null, decodedFramesDelta = null))
+        session.record(9_000, normal.copy(videoIntervalMs = 4_000.0))
+        val report = PerformanceHistorySummary(session.snapshotIfDue(9_001, "stopped")!!)
+        assertEquals(67.5, report.activeDecodedFps!!, 0.001)
+        assertEquals(3_000L, report.session.videoTiming!!.observedBitrateMs)
+        assertEquals(250_000L, report.session.videoTiming!!.receivedVideoBytes)
+        assertEquals(2000.0 / 3, report.measuredVideoKbps!!, 0.001)
+        assertEquals(145.0, report.range(PerformanceMetric.ProcessCpuPercent)!!.average, 0.001)
+        val old = report.session.copy(videoTiming = null)
+        assertNull(PerformanceHistorySummary(old).measuredVideoKbps)
+    }
+
     @Test fun longSessionsRetainExtremaCountsAndMissingDataInBoundedSpace() {
         val collector = SessionPerformanceCollector("fixture", StreamSettings(), "zone", "test", 900L, 100L)
         val normal = StreamRuntimeStats(transport = PerformanceTransport.WebRTC, decodedFramesDelta = 60, videoIntervalMs = 1_000.0)
