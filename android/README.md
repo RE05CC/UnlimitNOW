@@ -1,4 +1,8 @@
-# OpenNOW Native Android
+# UnlimitNOW Native Android
+
+**Project Renaissance** · [Resume development](docs/renaissance-handoff.md) · [Next Codex prompt](docs/next-codex.md) · [Galaxy S26 Ultra qualification](docs/renaissance-phone-qualification.md)
+
+Use the handoff for the active local build, test and signing procedure. The following sections describe upstream OpenNOW defaults.
 
 This folder is a standalone Android Studio project for the native Kotlin / Jetpack Compose OpenNOW target.
 
@@ -23,7 +27,7 @@ For custom bundle tasks, pass `-Pdistribution=play-store`.
 
 ## UnlimitNOW Android distribution
 
-UnlimitNOW 2.7 builds use the existing independent application ID and release certificate. Appearance customization is available immediately. NVIDIA supplies any required sponsor media during its queue. The preceding distribution descriptions refer to upstream build profiles. See [the active engineering handoff](docs/2.7-handoff.md) for current build commands and verification.
+UnlimitNOW retains the independent application ID `io.github.re05cc.unlimitnow` and requires the original release certificate for updates. Appearance customization is available immediately. NVIDIA supplies any required sponsor media during its queue. See the [historical 2.7 handoff](docs/2.7-handoff.md) for earlier build details.
 
 ## Release Notes and First-Install Defaults
 

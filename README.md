@@ -1,4 +1,6 @@
-> This repository contains the private UnlimitNOW Android baseline. See the [source audit and Galaxy S26 Ultra test guide](android/docs/unlimitnow-baseline.md).
+> **UnlimitNOW · Project Renaissance** — Android development for the Galaxy S26 Ultra, currently 3.1.0-dev (221). Start with the [engineering handoff](android/docs/renaissance-handoff.md) or [next Codex prompt](android/docs/next-codex.md). [ARM64 builds and previews](https://github.com/RE05CC/UnlimitNOW/tree/artifacts/renaissance-a26c47f) are for review only. The APKs are unsigned.
+>
+> The [original source audit](android/docs/unlimitnow-baseline.md) and upstream OpenNOW overview below provide background. The store link below belongs to upstream OpenNOW.
 
 <h1 align="center">OpenNOW for Android</h1>
 
