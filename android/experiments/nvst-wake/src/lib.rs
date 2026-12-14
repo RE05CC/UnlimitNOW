@@ -58,3 +58,6 @@ mod checks {
         }
     }
 }
+
+#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
+mod benchmark;
