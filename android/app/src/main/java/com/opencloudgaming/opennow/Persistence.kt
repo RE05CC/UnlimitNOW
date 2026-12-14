@@ -310,6 +310,7 @@ internal fun AppSettings.normalizedForAndroid(): AppSettings {
         gameBordersDefaultVersion = GAME_BORDERS_DEFAULT_VERSION,
         streamMenuShortcut = androidKeyboardShortcutDisplay(streamMenuShortcut),
         streamKeyboardButtonPosition = streamKeyboardButtonPosition.normalized(),
+        streamStatsTextSizeSp = streamStatsTextSizeSp.takeIf { it in MIN_OVERLAY_SP..MAX_OVERLAY_SP } ?: 0,
         streamStatsBackgroundOpacity = streamStatsBackgroundOpacity.finiteIn(
             0f, 1f, DEFAULT_STREAM_STATS_BACKGROUND_OPACITY,
         ),

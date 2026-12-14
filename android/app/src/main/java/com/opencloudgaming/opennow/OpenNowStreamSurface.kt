@@ -928,6 +928,7 @@ internal fun StreamScreen(
                 settings = streamSettings,
                 viewportSettings = requestedStreamSettings,
                 surfaceFps = if (state.shouldRequestStreamRefresh()) state.streamCadenceFps() else 0,
+                sampleRendering = state.settings.needsSurfaceTiming(statsVisible),
                 decodedResolution = decodedResolution,
                 serverNegotiatedResolution = session.monitorSnapshot?.returnedResolution
                     ?: session.negotiatedStreamProfile?.resolution,
@@ -1651,6 +1652,7 @@ private fun StreamVideoSurface(
     settings: StreamSettings,
     viewportSettings: StreamSettings,
     surfaceFps: Int,
+    sampleRendering: Boolean,
     decodedResolution: String?,
     serverNegotiatedResolution: String?,
     serverFinalSelectedResolution: String?,
@@ -1806,6 +1808,7 @@ private fun StreamVideoSurface(
                     // Pointer visibility is owned by DisposableEffect above. Walking the
                     // decor hierarchy on every mouse or joystick event delays input delivery.
                     renderer.updateStreamFrameRate(surfaceFps)
+                    renderer.updateRenderSampling(sampleRendering)
                     renderer.updateStretchToFit(stretchToFit)
                 },
                 onRelease = client::releaseRenderer,

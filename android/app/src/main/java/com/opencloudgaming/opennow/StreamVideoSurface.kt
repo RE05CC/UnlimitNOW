@@ -35,7 +35,7 @@ class StreamVideoSurface(
     context: Context,
     private val hdr: Boolean,
     preferDirectSdr: Boolean = false,
-    private val measureRendering: Boolean = false,
+    private var measureRendering: Boolean = false,
 ) : FrameLayout(context), VideoSink {
     private val sdr = if (hdr) null else SurfaceViewRenderer(context)
     private val direct = if (hdr || preferDirectSdr) SurfaceView(context) else null
@@ -49,6 +49,12 @@ class StreamVideoSurface(
     val holder: SurfaceHolder get() = surfaceView.holder
     @Volatile internal var decoderTarget: DecoderSurfaceTarget? = null
         private set
+    internal fun updateRenderSampling(enabled: Boolean) {
+        if (enabled == measureRendering) return
+        measureRendering = enabled
+        decoderTarget?.measureRendering = enabled
+    }
+
     private var events: RendererCommon.RendererEvents? = null
     @Volatile private var frameWidth = 0
     @Volatile private var frameHeight = 0

@@ -670,7 +670,7 @@ class NativeStreamClient(
         StreamVideoSurface(
             context, settings.hdrEnabled, shouldPreferDirectSdrSurface(settings),
             measureRendering = (appContext as OpenNowApplication).settingsStore.settings.value.let {
-                it.recordPerformanceHistory || it.showStatsOnLaunch
+                it.needsSurfaceTiming(it.showStatsOnLaunch)
             },
         ).also { rendererView ->
             renderer?.let { oldRenderer ->
@@ -3641,7 +3641,7 @@ class NativeStreamClient(
     }
 
     private fun surfaceRenderSample() =
-        renderer?.decoderTarget?.renderWindow?.get()?.drain(System.nanoTime())
+        renderer?.decoderTarget?.takeIf { it.measureRendering }?.renderWindow?.get()?.drain(System.nanoTime())
 
     private fun ensureInputDataChannels(pc: PeerConnection, offerSdp: String) {
         if (reliableInput == null) {

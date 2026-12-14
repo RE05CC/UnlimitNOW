@@ -126,8 +126,46 @@ data class StreamStatsMetrics(
     val packetLoss: Boolean = false,
     val clock: Boolean = false,
     val wifiSsid: Boolean = false,
+    // Legacy "latency" enabled decode time, jitter and the detailed interval together.
+    val receivedFps: Boolean = false,
+    val decodedFps: Boolean = false,
+    val surfaceFps: Boolean = false,
+    val targetFps: Boolean = false,
+    val frameInterval: Boolean = latency,
+    val surfaceP95: Boolean = false,
+    val jitter: Boolean = latency,
+    val batteryTemperature: Boolean = false,
+    val remoteGpu: Boolean = false,
 ) {
-    fun enabledCount(): Int = listOf(fps, ping, bitrate, battery, sessionBattery, playtime, connection, resolution, codec, location, latency, packetLoss, clock, wifiSsid).count { it }
+    fun enabledCount(): Int {
+        var count = 0
+        if (fps) count++
+        if (ping) count++
+        if (bitrate) count++
+        if (battery) count++
+        if (sessionBattery) count++
+        if (playtime) count++
+        if (connection) count++
+        if (resolution) count++
+        if (codec) count++
+        if (location) count++
+        if (latency) count++
+        if (packetLoss) count++
+        if (clock) count++
+        if (wifiSsid) count++
+        if (receivedFps) count++
+        if (decodedFps) count++
+        if (surfaceFps) count++
+        if (targetFps) count++
+        if (frameInterval) count++
+        if (surfaceP95) count++
+        if (jitter) count++
+        if (batteryTemperature) count++
+        if (remoteGpu) count++
+        return count
+    }
+
+    internal fun needsSurfaceSamples(): Boolean = surfaceFps || surfaceP95
 }
 
 @Serializable
@@ -705,6 +743,9 @@ data class AppSettings(
     val streamStatsCustomY: Float? = null,
     val streamStatsPositionUsesFullBounds: Boolean = false,
     val streamStatsMetrics: StreamStatsMetrics = StreamStatsMetrics(),
+    val streamStatsDock: StreamStatsDock = StreamStatsDock.Floating,
+    /** Zero keeps the original style's type scale. */
+    val streamStatsTextSizeSp: Int = 0,
     val streamStatsBackgroundEnabled: Boolean = true,
     val streamStatsBackgroundOpacity: Float = DEFAULT_STREAM_STATS_BACKGROUND_OPACITY,
     /** Controller rumble when available, with device haptics as the fallback output. */

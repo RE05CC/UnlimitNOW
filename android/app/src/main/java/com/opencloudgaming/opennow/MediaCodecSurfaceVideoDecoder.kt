@@ -45,7 +45,7 @@ internal class MediaCodecSurfaceBuffer(
     }
 }
 
-internal class DecoderSurfaceTarget(val surface: Surface, val measureRendering: Boolean = false) {
+internal class DecoderSurfaceTarget(val surface: Surface, @Volatile var measureRendering: Boolean = false) {
     val renderWindow = java.util.concurrent.atomic.AtomicReference<SurfaceRenderWindow?>()
 }
 
@@ -83,6 +83,7 @@ internal class MediaCodecSurfaceVideoDecoder(
     private var codec: MediaCodec? = null
     private var outputSurface: DecoderSurfaceTarget? = null
     private var renderWindow: SurfaceRenderWindow? = null
+    private var renderSamplingRequested = false
     private var callback: VideoDecoder.Callback? = null
     private var width = 0
     private var height = 0
@@ -149,23 +150,12 @@ internal class MediaCodecSurfaceVideoDecoder(
                 outputSurface = target
                 decoder.start()
                 selected.onStarted(decoder)
-                // Android 14+ guarantees one notification per rendered frame
-                // while executing. A failed optional listener must not break playback.
-                if (target.measureRendering && android.os.Build.VERSION.SDK_INT >= 34) {
-                    val window = SurfaceRenderWindow()
-                    runCatching {
-                        decoder.setOnFrameRenderedListener({ _, _, atNs -> window.rendered(atNs) }, handler)
-                    }.onSuccess {
-                        renderWindow = window
-                        target.renderWindow.set(window)
-                    }.onFailure {
-                        NativeInputDiagnostics.add("MediaCodec surface timing unavailable: ${it.javaClass.simpleName}")
-                    }
-                }
                 failureReason = null
                 NativeInputDiagnostics.addRetained("surface-decoder",
                     "MediaCodec direct surface decoder=${selected.name} size=${width}x$height fps=$fps hdr=$hdr async=true presentation=$presentationMode")
             }
+            val sample = target.measureRendering
+            if (sample != renderSamplingRequested) updateRenderSamplingLocked(target, sample)
             val nowMs = SystemClock.elapsedRealtime()
             val oldestMs = minOf((if (frames.size() > 0) frames.valueAt(0).queuedAtMs else nowMs),
                 pendingFrames.peekFirst()?.info?.queuedAtMs ?: nowMs)
@@ -340,12 +330,37 @@ internal class MediaCodecSurfaceVideoDecoder(
         if (format.containsKey(start) && format.containsKey(end)) format.getInteger(end) - format.getInteger(start) + 1
         else if (format.containsKey(size)) format.getInteger(size) else fallback
 
+    // Keep MediaCodec calls on the decoder path under the same lifetime lock.
+    // A mid-session metric toggle never replaces the decoder or its surface.
+    private fun updateRenderSamplingLocked(target: DecoderSurfaceTarget, enabled: Boolean) {
+        renderSamplingRequested = enabled
+        if (android.os.Build.VERSION.SDK_INT < 34) return
+        val decoder = codec ?: return
+        renderWindow?.let { target.renderWindow.compareAndSet(it, null) }
+        renderWindow = null
+        runCatching {
+            if (enabled) {
+                val window = SurfaceRenderWindow()
+                val handler = Handler(checkNotNull(callbackThread).looper)
+                decoder.setOnFrameRenderedListener({ _, _, atNs -> window.rendered(atNs) }, handler)
+                renderWindow = window
+                target.renderWindow.set(window)
+            } else {
+                decoder.setOnFrameRenderedListener(null, null)
+            }
+        }.onFailure {
+            // Do not retry a failed optional listener on every frame.
+            NativeInputDiagnostics.add("MediaCodec surface timing unavailable: ${it.javaClass.simpleName}")
+        }
+    }
+
     private fun stopCodecLocked() {
         generation++
         val previous = codec
         codec = null
         renderWindow?.let { outputSurface?.renderWindow?.compareAndSet(it, null) }
         renderWindow = null
+        renderSamplingRequested = false
         outputSurface = null
         frames.clear()
         inputSlots.clear()

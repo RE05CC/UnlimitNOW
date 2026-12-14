@@ -35,8 +35,17 @@ internal enum class StreamStatusItem(
     Resolution(R.string.stream_statusbar_metric_resolution, R.string.setup_play_metric_resolution_preview),
     Codec(R.string.stream_statusbar_metric_codec, R.string.setup_play_metric_codec_preview),
     Server(R.string.stream_statusbar_metric_server, R.string.setup_play_metric_server_preview),
-    Latency(R.string.stream_statusbar_metric_latency, R.string.setup_play_metric_latency_preview),
+    Latency(R.string.overlay_decode_time, R.string.setup_play_metric_latency_preview),
     PacketLoss(R.string.stream_statusbar_metric_loss, R.string.setup_play_metric_loss_preview),
+    ReceivedFps(R.string.overlay_received_fps, R.string.overlay_short_received_fps),
+    DecodedFps(R.string.overlay_decoded_fps, R.string.overlay_short_decoded_fps),
+    SurfaceFps(R.string.overlay_surface_fps, R.string.overlay_short_surface_fps),
+    TargetFps(R.string.overlay_target_fps, R.string.overlay_short_target_fps),
+    FrameInterval(R.string.overlay_frame_interval, R.string.overlay_short_frame_interval),
+    SurfaceP95(R.string.overlay_surface_p95, R.string.overlay_short_surface_p95),
+    Jitter(R.string.overlay_jitter, R.string.overlay_short_jitter),
+    BatteryTemperature(R.string.overlay_battery_temperature, R.string.overlay_short_battery_temperature),
+    RemoteGpu(R.string.overlay_remote_gpu, R.string.overlay_short_remote_gpu),
     ;
 
     fun enabledIn(settings: AppSettings): Boolean = when (this) {
@@ -56,6 +65,15 @@ internal enum class StreamStatusItem(
         Server -> settings.streamStatsMetrics.location
         Latency -> settings.streamStatsMetrics.latency
         PacketLoss -> settings.streamStatsMetrics.packetLoss
+        ReceivedFps -> settings.streamStatsMetrics.receivedFps
+        DecodedFps -> settings.streamStatsMetrics.decodedFps
+        SurfaceFps -> settings.streamStatsMetrics.surfaceFps
+        TargetFps -> settings.streamStatsMetrics.targetFps
+        FrameInterval -> settings.streamStatsMetrics.frameInterval
+        SurfaceP95 -> settings.streamStatsMetrics.surfaceP95
+        Jitter -> settings.streamStatsMetrics.jitter
+        BatteryTemperature -> settings.streamStatsMetrics.batteryTemperature
+        RemoteGpu -> settings.streamStatsMetrics.remoteGpu
     }
 
     fun setEnabled(settings: AppSettings, enabled: Boolean): AppSettings {
@@ -78,6 +96,15 @@ internal enum class StreamStatusItem(
             Server -> metrics.copy(location = enabled)
             Latency -> metrics.copy(latency = enabled)
             PacketLoss -> metrics.copy(packetLoss = enabled)
+            ReceivedFps -> metrics.copy(receivedFps = enabled)
+            DecodedFps -> metrics.copy(decodedFps = enabled)
+            SurfaceFps -> metrics.copy(surfaceFps = enabled)
+            TargetFps -> metrics.copy(targetFps = enabled)
+            FrameInterval -> metrics.copy(frameInterval = enabled)
+            SurfaceP95 -> metrics.copy(surfaceP95 = enabled)
+            Jitter -> metrics.copy(jitter = enabled)
+            BatteryTemperature -> metrics.copy(batteryTemperature = enabled)
+            RemoteGpu -> metrics.copy(remoteGpu = enabled)
         }
         return settings.copy(streamStatsMetrics = updatedMetrics)
     }
