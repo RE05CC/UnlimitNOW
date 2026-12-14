@@ -1,16 +1,15 @@
 package com.opencloudgaming.opennow
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -110,7 +109,7 @@ internal fun StreamScreen(
     onMicrophoneCaptureActiveChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = LocalActivity.current
     val openNowHaptics = LocalOpenNowHaptics.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -118,6 +117,8 @@ internal fun StreamScreen(
     val audioController = remember(context) { AndroidNerdAudioController(context.applicationContext) }
     val gyroscopeAvailable = remember(context) { hasMobileGyroscope(context) }
     val session = state.streamSession
+    // Read one stable key per composition for every session-scoped effect.
+    val streamSessionId = session?.sessionId
     val game = state.streamGame
     val gameLayoutKey = game?.touchLayoutKey()
     val gameLayouts = state.settings.gameTouchLayouts[gameLayoutKey]
@@ -125,36 +126,36 @@ internal fun StreamScreen(
     val touchSettings = remember(state.settings.androidTouch, activeTouchLayout) {
         state.settings.touchSettingsFor(activeTouchLayout)
     }
-    val sessionStartBatteryPercent = rememberSessionStartBatteryPercent(session?.sessionId)
+    val sessionStartBatteryPercent = rememberSessionStartBatteryPercent(streamSessionId)
     var streamState by remember { mutableStateOf("Preparing") }
-    var initialVideoFrameRendered by remember(session?.sessionId) { mutableStateOf(false) }
+    var initialVideoFrameRendered by remember(streamSessionId) { mutableStateOf(false) }
     val markInitialVideoFrameRendered by rememberUpdatedState<() -> Unit> {
         initialVideoFrameRendered = true
     }
     var controlsOpen by remember { mutableStateOf(false) }
     var exitConfirmOpen by remember { mutableStateOf(false) }
     var keyboardOpen by remember { mutableStateOf(false) }
-    var keyboardValue by remember(session?.sessionId) { mutableStateOf(TextFieldValue()) }
-    var keyboardSyncedText by remember(session?.sessionId) { mutableStateOf<String?>(null) }
+    var keyboardValue by remember(streamSessionId) { mutableStateOf(TextFieldValue()) }
+    var keyboardSyncedText by remember(streamSessionId) { mutableStateOf<String?>(null) }
     var audioMuted by remember { mutableStateOf(false) }
     var touchLayoutEditing by remember(gameLayoutKey, activeTouchLayout?.id) { mutableStateOf(false) }
-    var statusBarDragging by remember(session?.sessionId) { mutableStateOf(false) }
-    var streamGuideOpen by remember(session?.sessionId) { mutableStateOf(false) }
-    var streamGuideStep by remember(session?.sessionId) { mutableStateOf(StreamGuideStep.OpenControls) }
+    var statusBarDragging by remember(streamSessionId) { mutableStateOf(false) }
+    var streamGuideOpen by remember(streamSessionId) { mutableStateOf(false) }
+    var streamGuideStep by remember(streamSessionId) { mutableStateOf(StreamGuideStep.OpenControls) }
     var statsVisible by remember(state.settings.showStatsOnLaunch) { mutableStateOf(state.settings.showStatsOnLaunch) }
     val touchControlsShortcutEnabled = StreamStatusItem.TouchControls.enabledIn(state.settings)
-    var touchControlsHidden by remember(session?.sessionId) { mutableStateOf(false) }
-    val liveStats = remember(session?.sessionId) { mutableStateOf(StreamRuntimeStats()) }
+    var touchControlsHidden by remember(streamSessionId) { mutableStateOf(false) }
+    val liveStats = remember(streamSessionId) { mutableStateOf(StreamRuntimeStats()) }
     val streamStats by liveStats
-    var networkNotice by remember(session?.sessionId) { mutableStateOf<StreamNetworkWarning?>(null) }
-    var networkNoticeSequence by remember(session?.sessionId) { mutableIntStateOf(0) }
-    val networkWarningGate = remember(session?.sessionId) { StreamNetworkWarningGate() }
+    var networkNotice by remember(streamSessionId) { mutableStateOf<StreamNetworkWarning?>(null) }
+    var networkNoticeSequence by remember(streamSessionId) { mutableIntStateOf(0) }
+    val networkWarningGate = remember(streamSessionId) { StreamNetworkWarningGate() }
     val videoTransportFallbackReason = state.streamVideoRecoveryReason
-    var controllerMouseAssistEnabled by remember(session?.sessionId) { mutableStateOf(false) }
-    var controllerMouseEmulationEnabled by remember(session?.sessionId) { mutableStateOf(state.settings.controllerMouseEmulation) }
+    var controllerMouseAssistEnabled by remember(streamSessionId) { mutableStateOf(false) }
+    var controllerMouseEmulationEnabled by remember(streamSessionId) { mutableStateOf(state.settings.controllerMouseEmulation) }
     val streamReady = state.isNativeStreamReady()
     val crashDiagnostics = (context.applicationContext as OpenNowApplication).javaCrashDiagnostics
-    DisposableEffect(session?.sessionId, streamReady, streamState, streamGuideOpen, controlsOpen) {
+    DisposableEffect(streamSessionId, streamReady, streamState, streamGuideOpen, controlsOpen) {
         crashDiagnostics.streamContext = "streamReady=$streamReady state=$streamState guide=$streamGuideOpen controls=$controlsOpen"
         onDispose { crashDiagnostics.streamContext = "Stream UI transition or disposal" }
     }
@@ -163,12 +164,12 @@ internal fun StreamScreen(
     val physicalKeyboardMouse = rememberPhysicalKeyboardMouseConnection(enabled = streamReady)
     val physicalMouseConnected = physicalKeyboardMouse.mouseConnected
     val physicalKeyboardMouseConnected = physicalKeyboardMouse.connected
-    var showTouchControlsWithPhysicalController by remember(session?.sessionId) { mutableStateOf(false) }
-    var showTouchControlsWithPhysicalMouse by remember(session?.sessionId) { mutableStateOf(false) }
-    var preferVirtualController by remember(session?.sessionId) { mutableStateOf(false) }
-    var physicalControllerPromptOpen by remember(session?.sessionId) { mutableStateOf(false) }
-    var physicalControllerPromptHandled by remember(session?.sessionId) { mutableStateOf(false) }
-    var physicalControllerPromptDoNotShowAgain by remember(session?.sessionId) { mutableStateOf(false) }
+    var showTouchControlsWithPhysicalController by remember(streamSessionId) { mutableStateOf(false) }
+    var showTouchControlsWithPhysicalMouse by remember(streamSessionId) { mutableStateOf(false) }
+    var preferVirtualController by remember(streamSessionId) { mutableStateOf(false) }
+    var physicalControllerPromptOpen by remember(streamSessionId) { mutableStateOf(false) }
+    var physicalControllerPromptHandled by remember(streamSessionId) { mutableStateOf(false) }
+    var physicalControllerPromptDoNotShowAgain by remember(streamSessionId) { mutableStateOf(false) }
     val touchInputEnabled = !state.androidPictureInPictureActive
     val builtInGameTouchSupported = !tvProfile && game?.let(::catalogClaimsTouchSupport) == true
     val nativeTouchAvailable = !tvProfile && shouldUseNativeTouch(
@@ -180,7 +181,7 @@ internal fun StreamScreen(
         nativeTouchAvailable = nativeTouchAvailable,
         keyboardMouseConnected = physicalKeyboardMouseConnected,
     )
-    var streamInputMode by remember(session?.sessionId, launchInputMode) { mutableStateOf(launchInputMode) }
+    var streamInputMode by remember(streamSessionId, launchInputMode) { mutableStateOf(launchInputMode) }
     val nativeTouchProvisionedForSession = launchInputMode == StreamInputMode.NativeTouch
     val keyboardModeEnabled = keyboardOverlayEnabledForStream(
         state.settings.androidTouch.keyboardModeEnabled,
@@ -191,17 +192,17 @@ internal fun StreamScreen(
             state.settings.androidTouch.enabled &&
             !showTouchControlsWithPhysicalController &&
             !keyboardModeEnabled
-    var keyboardMouseBaselineCaptured by remember(session?.sessionId) { mutableStateOf(false) }
-    var previousKeyboardMouseConnected by remember(session?.sessionId) {
+    var keyboardMouseBaselineCaptured by remember(streamSessionId) { mutableStateOf(false) }
+    var previousKeyboardMouseConnected by remember(streamSessionId) {
         mutableStateOf(physicalKeyboardMouseConnected)
     }
-    var pendingInputModePrompt by remember(session?.sessionId) {
+    var pendingInputModePrompt by remember(streamSessionId) {
         mutableStateOf<StreamInputModePrompt?>(null)
     }
-    var inputModePromptOpen by remember(session?.sessionId) {
+    var inputModePromptOpen by remember(streamSessionId) {
         mutableStateOf<StreamInputModePrompt?>(null)
     }
-    val inputModePromptGate = remember(session?.sessionId) { StreamInputModePromptGate() }
+    val inputModePromptGate = remember(streamSessionId) { StreamInputModePromptGate() }
     // Native game touch and the virtual controller need exclusive ownership of the same fingers.
     // Catalog touch remains the default, while a player's in-session controller choice wins.
     val nativeTouchActive = !tvProfile && shouldUseNativeTouchForStream(
@@ -231,9 +232,9 @@ internal fun StreamScreen(
         nativeTouchActive = nativeTouchActive,
         virtualGamepadVisible = virtualGamepadVisible,
     )
-    val fallbackSessionStartedAtMs = remember(session?.sessionId) { System.currentTimeMillis() }
+    val fallbackSessionStartedAtMs = remember(streamSessionId) { System.currentTimeMillis() }
     val sessionStartedAtMs = session?.timerStartedAtMs ?: fallbackSessionStartedAtMs
-    var timerNowMs by remember(session?.sessionId) { mutableStateOf(System.currentTimeMillis()) }
+    var timerNowMs by remember(streamSessionId) { mutableStateOf(System.currentTimeMillis()) }
     val smartSessionLimit = smartSessionLimitFor(state.subscriptionInfo, state.authSession?.user?.membershipTier)
     val buttonToneEnabled = state.settings.controllerUiSounds
     val stretchToFit = state.settings.stretchStreamToFit
@@ -243,23 +244,23 @@ internal fun StreamScreen(
     val launchStreamSettings = state.activeStreamSettings ?: state.settings.stream
     // Queue only for this connection. A fallback or a new session starts with
     // its own bitrate ceiling. Changing this state cannot restart the transport.
-    var sessionBitrate by remember(session?.sessionId, launchStreamSettings.maxBitrateMbps) {
+    var sessionBitrate by remember(streamSessionId, launchStreamSettings.maxBitrateMbps) {
         mutableIntStateOf(launchStreamSettings.maxBitrateMbps)
     }
     val requestedStreamSettings = viewModel.requestedStreamSettingsForActiveSession(launchStreamSettings)
     val microphoneRequested = launchStreamSettings.microphoneMode != MicrophoneMode.Disabled
-    val initialMicrophonePermissionGranted = remember(session?.sessionId, microphoneRequested) {
+    val initialMicrophonePermissionGranted = remember(streamSessionId, microphoneRequested) {
         !microphoneRequested ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
     }
-    var microphonePermissionGranted by remember(session?.sessionId, microphoneRequested) {
+    var microphonePermissionGranted by remember(streamSessionId, microphoneRequested) {
         mutableStateOf(initialMicrophonePermissionGranted)
     }
-    var microphonePermissionResolved by remember(session?.sessionId, microphoneRequested) {
+    var microphonePermissionResolved by remember(streamSessionId, microphoneRequested) {
         mutableStateOf(!microphoneRequested || initialMicrophonePermissionGranted)
     }
-    var microphoneEnabled by remember(session?.sessionId) { mutableStateOf(false) }
+    var microphoneEnabled by remember(streamSessionId) { mutableStateOf(false) }
     val microphonePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -268,7 +269,7 @@ internal fun StreamScreen(
         if (!granted) {
             Toast.makeText(
                 context,
-                context.getString(R.string.settings_microphone_permission_denied),
+                R.string.settings_microphone_permission_denied,
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -285,7 +286,7 @@ internal fun StreamScreen(
     val streamTransportIdentity = session?.nativeStreamTransportIdentity()
     var streamViewportSize by remember { mutableStateOf(IntSize.Zero) }
     var statusPillSize by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(streamReady, session?.sessionId) {
+    LaunchedEffect(streamReady, streamSessionId) {
         if (!streamReady) statusBarDragging = false
     }
     val openStreamKeyboard = {
@@ -419,7 +420,7 @@ internal fun StreamScreen(
 
     val screenshotAction = rememberStreamScreenshotAction(
         client = client,
-        sessionId = session?.sessionId,
+        sessionId = streamSessionId,
         streamReady = streamReady,
         gameTitle = game?.title,
         folder = state.settings.recordingDirectoryUri,
@@ -436,12 +437,12 @@ internal fun StreamScreen(
         recordingLifecycleOwner.lifecycle.addObserver(observer)
         onDispose { recordingLifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val currentRecordingSessionId by rememberUpdatedState(session?.sessionId)
+    val currentRecordingSessionId by rememberUpdatedState(streamSessionId)
     val currentRecordingStreamReady by rememberUpdatedState(streamReady)
-    var pendingRecordingSessionId by remember(session?.sessionId) { mutableStateOf<String?>(null) }
-    var pendingRecordingFileName by remember(session?.sessionId) { mutableStateOf<String?>(null) }
-    var pendingRecordingSettings by remember(session?.sessionId) { mutableStateOf<StreamSettings?>(null) }
-    var recordingOutputPending by remember(session?.sessionId) { mutableStateOf(false) }
+    var pendingRecordingSessionId by remember(streamSessionId) { mutableStateOf<String?>(null) }
+    var pendingRecordingFileName by remember(streamSessionId) { mutableStateOf<String?>(null) }
+    var pendingRecordingSettings by remember(streamSessionId) { mutableStateOf<StreamSettings?>(null) }
+    var recordingOutputPending by remember(streamSessionId) { mutableStateOf(false) }
     val recordingScope = rememberCoroutineScope()
     fun startRecordingInFolder(folder: String, requestedSessionId: String, fileName: String, options: StreamSettings) {
         if (recordingOutputPending) return
@@ -479,7 +480,7 @@ internal fun StreamScreen(
                 val message = if (client.recordingPhase.value == StreamRecorderPhase.Interrupted) {
                     R.string.stream_record_inputs_interrupted
                 } else R.string.stream_record_failed
-                Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -598,12 +599,12 @@ internal fun StreamScreen(
     // StreamScreen owns the effective controller/mouse modes even when TouchOverlay is absent.
     // Re-sync on every session so closeTransport(clearInputState=false) cannot carry stale virtual
     // controller presence into a Finger Mouse-only session.
-    LaunchedEffect(client, session?.sessionId, touchOverlayVisible, virtualGamepadVisible) {
+    LaunchedEffect(client, streamSessionId, touchOverlayVisible, virtualGamepadVisible) {
         client.setVirtualControllerVisible(virtualGamepadVisible)
         NativeStreamInputRouter.setTouchControllerVisible(touchOverlayVisible)
     }
 
-    LaunchedEffect(streamReady, state.settings.androidStreamGuideDismissed, session?.sessionId) {
+    LaunchedEffect(streamReady, state.settings.androidStreamGuideDismissed, streamSessionId) {
         val shouldOpenGuide = streamReady && !state.settings.androidStreamGuideDismissed
         streamGuideOpen = shouldOpenGuide
         if (shouldOpenGuide) {
@@ -649,7 +650,7 @@ internal fun StreamScreen(
         }
     }
 
-    LaunchedEffect(streamReady, physicalKeyboardMouseConnected, session?.sessionId, keyboardModeEnabled) {
+    LaunchedEffect(streamReady, physicalKeyboardMouseConnected, streamSessionId, keyboardModeEnabled) {
         if (!streamReady) return@LaunchedEffect
         if (keyboardModeEnabled) {
             keyboardMouseBaselineCaptured = true
@@ -710,7 +711,7 @@ internal fun StreamScreen(
         }
     }
 
-    LaunchedEffect(streamReady, state.settings.sessionCounterEnabled, state.settings.streamStatsMetrics.playtime, statsVisible, session?.sessionId, sessionStartedAtMs, smartSessionLimit) {
+    LaunchedEffect(streamReady, state.settings.sessionCounterEnabled, state.settings.streamStatsMetrics.playtime, statsVisible, streamSessionId, sessionStartedAtMs, smartSessionLimit) {
         var previousRemainingSeconds: Int? = null
         val sentSessionWarnings = mutableSetOf<Int>()
         while (streamReady && (state.settings.sessionCounterEnabled || (statsVisible && state.settings.streamStatsMetrics.playtime))) {
@@ -757,7 +758,7 @@ internal fun StreamScreen(
     }
     val nativeTouchRoutingEnabled = streamReady && touchInputEnabled && nativeTouchActive
     LaunchedEffect(
-        session?.sessionId,
+        streamSessionId,
         streamReady,
         launchInputMode,
         streamInputMode,
@@ -807,7 +808,7 @@ internal fun StreamScreen(
         }
     }
 
-    LaunchedEffect(streamReady, microphoneRequested, microphonePermissionResolved, session?.sessionId) {
+    LaunchedEffect(streamReady, microphoneRequested, microphonePermissionResolved, streamSessionId) {
         if (streamReady && microphoneRequested && !microphonePermissionResolved) {
             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -889,7 +890,7 @@ internal fun StreamScreen(
             recoveryReason = videoTransportFallbackReason,
         )
     }
-    LaunchedEffect(session?.sessionId, state.streamStatus, decodedResolution, activeStreamMode, videoTransportFallbackReason) {
+    LaunchedEffect(streamSessionId, state.streamStatus, decodedResolution, activeStreamMode, videoTransportFallbackReason) {
         if (state.streamStatus == "streaming" && decodedResolution != null && activeStreamMode != null) {
             viewModel.recordActiveStreamMode(activeStreamMode, videoTransportFallbackReason)
         }
@@ -1269,7 +1270,7 @@ internal fun StreamScreen(
                                 if (screenshotAction.busy || recordingOutputPending || pendingRecordingSessionId != null) {
                                     Unit
                                 } else if (client.canStartStreamRecording()) {
-                                    session?.sessionId?.let { activeSessionId ->
+                                    streamSessionId?.let { activeSessionId ->
                                         val fileName = streamCaptureFileName(game?.title, "mp4")
                                         val options = state.settings.stream
                                         if (options.recordingCameraEnabled && !context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
@@ -1287,7 +1288,7 @@ internal fun StreamScreen(
                                         }
                                     }
                                 } else {
-                                    Toast.makeText(context, context.getString(R.string.stream_record_unavailable), Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, R.string.stream_record_unavailable, Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
@@ -1918,27 +1919,20 @@ private fun clampStreamZoomOffset(offset: Offset, zoomScale: Float, viewportSize
 }
 
 private fun androidNullPointerIcon(view: android.view.View): PointerIcon? =
-    if (Build.VERSION.SDK_INT >= 24) {
-        runCatching { PointerIcon.getSystemIcon(view.context, PointerIcon.TYPE_NULL) }
-            .onFailure { error -> NativeInputDiagnostics.add("pointer icon unavailable error=${error.javaClass.simpleName}") }
-            .getOrNull()
-    } else {
-        null
-    }
+    runCatching { PointerIcon.getSystemIcon(view.context, PointerIcon.TYPE_NULL) }
+        .onFailure { error -> NativeInputDiagnostics.add("pointer icon unavailable error=${error.javaClass.simpleName}") }
+        .getOrNull()
 
 private fun android.view.View.hideAndroidPointerTree() {
-    if (Build.VERSION.SDK_INT < 24) return
     val icon = androidNullPointerIcon(this)
     applyAndroidPointerIconTree(icon)
 }
 
 private fun android.view.View.showAndroidPointerTree() {
-    if (Build.VERSION.SDK_INT < 24) return
     applyAndroidPointerIconTree(null)
 }
 
 private fun android.view.View.applyAndroidPointerIconTree(icon: PointerIcon?) {
-    if (Build.VERSION.SDK_INT < 24) return
     runCatching { pointerIcon = icon }
         .onFailure { error -> NativeInputDiagnostics.add("pointer icon apply failed error=${error.javaClass.simpleName}") }
     if (this is ViewGroup) {
