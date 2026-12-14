@@ -1,0 +1,42 @@
+{
+  "application_commit": "a26c47fe8894fda20a1b0058c1c53afa0f8db083",
+  "automated_passes": 2059,
+  "checks": {
+    "app_jvm": {
+      "passed": 1658,
+      "skipped": 0
+    },
+    "gradle_build_logic": {
+      "passed": 32,
+      "skipped": 0
+    },
+    "host_android": {
+      "passed": 139,
+      "skipped": 2
+    },
+    "cargo_workspace": {
+      "passed": 202,
+      "ignored": 2
+    },
+    "python": {
+      "passed": 28
+    }
+  },
+  "host_exclusions": [
+    "animated GIF requires Android graphics support",
+    "connected Wi-Fi requires real permission and network state"
+  ],
+  "separate_host_preview_checks": 42,
+  "preview_revision": "5c9b7d11bc276eabbd02ad8e62fd06a4e7fb43af",
+  "shared_locale_keys_checked": 388,
+  "android_translation_audit": {
+    "status": "incomplete",
+    "missing_at_2_8": 2716,
+    "missing_at_handoff": 5208,
+    "languages": 14
+  },
+  "physical_phone": "unverified",
+  "live_streaming": "unverified",
+  "installed_upgrade": "unverified",
+  "production_signing": "blocked"
+}

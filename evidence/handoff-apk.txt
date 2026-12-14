@@ -1,0 +1,7 @@
+io.github.re05cc.unlimitnow 3.1.0-dev (221) | 5 ARM64 libraries | 16 KiB checks passed
+APK SHA-256 6478187a7c989be779d0a4a71e21c2b602df17eb56f34396098124349b3379c0
+UNSIGNED – cannot be installed
+Advertising audit passed for Android source, resolved release runtime, manifest and 1 DEX files.
+Maven  214 versions  snapshot sha256 1788e86db3bd567c8c0bf7498d5ea5018653732ac62cecfbe09bc9bdfc9586bd
+crates.io  143 versions  snapshot sha256 d4f0b8b84bc87b9370a546ff3545217a7019dca597660ebec3f5d52a23a677ea
+0 advisory records require review
