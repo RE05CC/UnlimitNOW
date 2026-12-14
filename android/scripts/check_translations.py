@@ -11,7 +11,9 @@ import xml.etree.ElementTree as ET
 
 ANDROID = Path(__file__).resolve().parents[1]
 RES = ANDROID / "app/src/main/res"
-FORMAT = re.compile(r"%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z%]")
+# Literal percentages such as "100% per core" and "95% of samples" are
+# prose. A space flag is unambiguous after an indexed argument like %1$ d.
+FORMAT = re.compile(r"%%|%(?:\d+\$[-#+ 0,(]*|[-#+0,(]*)\d*(?:\.\d+)?[a-zA-Z]")
 ANDROID_NAME = "{http://schemas.android.com/apk/res/android}name"
 
 
