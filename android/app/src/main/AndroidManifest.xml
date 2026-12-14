@@ -126,6 +126,20 @@
                 <data android:scheme="http" android:host="127.0.0.1" android:port="9096" />
             </intent-filter>
         </activity>
+        <!-- Initialize these on demand on the existing startup workers.
+             Lifecycle, emoji, profile installation and other initializers stay enabled. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="okhttp3.internal.platform.PlatformInitializer"
+                tools:node="remove" />
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                tools:node="remove" />
+        </provider>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

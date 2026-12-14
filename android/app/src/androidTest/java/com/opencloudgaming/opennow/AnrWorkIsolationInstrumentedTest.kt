@@ -30,6 +30,16 @@ import org.webrtc.DataChannel
 @RunWith(AndroidJUnit4::class)
 class AnrWorkIsolationInstrumentedTest {
     @Test
+    fun startupProvidesOneSharedClientAndOnDemandWorkManager() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as OpenNowApplication
+        withContext(Dispatchers.Main) { app.awaitStartupData() }
+        val client = app.httpClient
+        assertSame(client, withContext(Dispatchers.Main) { app.httpClient })
+        val work = androidx.work.WorkManager.getInstance(app)
+        assertSame(work, androidx.work.WorkManager.getInstance(app))
+    }
+
+    @Test
     fun bundledInterWeightsLoadFromMainThroughTheWorkerBoundary() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         for (font in (Inter as FontListFontFamily).fonts) {

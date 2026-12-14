@@ -13,6 +13,7 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import okhttp3.OkHttp
 import okio.Path.Companion.toOkioPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
@@ -22,11 +23,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class OpenNowApplication : Application(), SingletonImageLoader.Factory {
+class OpenNowApplication : Application(), SingletonImageLoader.Factory, androidx.work.Configuration.Provider {
+    // WorkManager.getInstance(context) performs on-demand initialization with
+    // the same defaults, including cold starts by Android's job scheduler.
+    override val workManagerConfiguration: androidx.work.Configuration
+        get() = androidx.work.Configuration.Builder().build()
+
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startupDataReady = CompletableDeferred<Unit>()
     @Volatile private var artworkImageLoader: ImageLoader? = null
-    internal val httpClient by lazy(::defaultHttpClient)
+    internal val httpClient by lazy {
+        // OkHttp's supported explicit initialization path. Set the application
+        // context before the first client, including a background-only launch.
+        OkHttp.initialize(this)
+        defaultHttpClient()
+    }
     internal val serverInfoRepository by lazy { GfnServerInfoRepository(httpClient) }
     internal val authStore by lazy { AuthStore(this) }
     internal val settingsStore by lazy { SettingsStore(this) }
@@ -50,7 +61,6 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        javaCrashDiagnostics.loadPrevious()
         val androidCrashHandler = Thread.getDefaultUncaughtExceptionHandler()
             ?: Thread.UncaughtExceptionHandler { _, _ ->
                 android.os.Process.killProcess(android.os.Process.myPid())
@@ -59,16 +69,19 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory {
         Thread.setDefaultUncaughtExceptionHandler(
             javaCrashDiagnostics.handler(androidCrashHandler, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
         )
-        runCatching { diagnosticHistoryStore.beginAppRun() }
-            .onFailure { error ->
-                Log.w(OPENNOW_DEBUG_LOG_TAG, "Could not rotate diagnostic history", error)
-            }
-        runCatching { streamDiagnosticCheckpointStore.beginAppRun() }
-            .onFailure { error ->
-                Log.w(OPENNOW_DEBUG_LOG_TAG, "Could not rotate stream checkpoint", error)
-            }
-
         startupScope.launch {
+            // Rotate before the ViewModel can save this run's first snapshot.
+            // This can read and decompress the entire previous diagnostic log.
+            javaCrashDiagnostics.loadPrevious()
+            runCatching { diagnosticHistoryStore.beginAppRun() }
+                .onFailure { error ->
+                    Log.w(OPENNOW_DEBUG_LOG_TAG, "Could not rotate diagnostic history", error)
+                }
+            runCatching { streamDiagnosticCheckpointStore.beginAppRun() }
+                .onFailure { error ->
+                    Log.w(OPENNOW_DEBUG_LOG_TAG, "Could not rotate stream checkpoint", error)
+                }
+
             runCatching {
                 settingsStore.settings.value.also {
                     // Warm secure auth and run its one-time migration on the same background path.
@@ -79,9 +92,7 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory {
             if (isTelevisionDevice()) {
                 delay(TV_BACKGROUND_SERVICE_START_DELAY_MS)
             }
-            withContext(Dispatchers.Main) {
-                initializeBackgroundServices()
-            }
+            AndroidAuthRefreshScheduler.schedule(this@OpenNowApplication)
         }
     }
 
@@ -131,17 +142,16 @@ class OpenNowApplication : Application(), SingletonImageLoader.Factory {
         artworkImageLoader?.memoryCache?.clear()
     }
 
-    internal suspend fun awaitStartupData() {
+    internal suspend fun awaitStartupData() = withContext(Dispatchers.IO) {
+        // MainActivity can display its launch content while the shared HTTP
+        // stack warms alongside settings. The ViewModel then gets a ready client.
+        httpClient
         startupDataReady.await()
     }
 
     override fun onTerminate() {
         localTvConnector.close()
         super.onTerminate()
-    }
-
-    private fun initializeBackgroundServices() {
-        AndroidAuthRefreshScheduler.schedule(this)
     }
 
     private fun isTelevisionDevice(): Boolean =
