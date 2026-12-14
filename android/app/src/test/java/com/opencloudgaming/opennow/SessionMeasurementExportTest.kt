@@ -14,6 +14,33 @@ class SessionMeasurementExportTest {
         exportSessionMeasurements(sessions.map(::PerformanceHistorySummary)),
     ).jsonObject
 
+    @Test fun syntheticExportMatchesTheOfflineComparisonFixture() {
+        val collector = SessionPerformanceCollector(
+            "synthetic", StreamSettings(resolution = "1920x1080", fps = 120, maxBitrateMbps = 45,
+                codec = VideoCodec.H265), null, "3.2.0-dev", 0, 0, startupToVideoMs = 1500,
+        )
+        val window = SurfaceRenderWindow()
+        var at = 0L
+        window.rendered(at)
+        repeat(60) { i ->
+            repeat(120) {
+                at += 8_333_333
+                window.rendered(at)
+            }
+            collector.record(1000L * (i + 1), StreamRuntimeStats(
+                transport = PerformanceTransport.WebRTC, codec = "HEVC", resolution = "1920x1080",
+                receivedFps = 120, videoIntervalMs = 1000.0, decodedFramesDelta = 120L,
+                receivedVideoBytesDelta = 4_000_000, pingMs = 10 + i % 5, jitterMs = 1.5,
+                packetsReceivedDelta = 9_999, packetsLostDelta = 1, surfaceRender = window.drain(at),
+                droppedFramesDelta = 0, freezeCountDelta = 0,
+            ))
+        }
+        val exported = json(collector.snapshotIfDue(60_000, "stopped")!!)
+        val reference = checkNotNull(javaClass.getResourceAsStream("/measurements/synthetic-v1.json"))
+            .bufferedReader().use { it.readText() }
+        assertEquals(Json.parseToJsonElement(reference), exported)
+    }
+
     @Test fun exportedFieldsAreAllowlistedEvenForUnexpectedMetadata() {
         val data = session().snapshotIfDue(3000, "Unknown PRIVATE reason")!!.copy(
             appVersion = "3.2.0-private.42",
