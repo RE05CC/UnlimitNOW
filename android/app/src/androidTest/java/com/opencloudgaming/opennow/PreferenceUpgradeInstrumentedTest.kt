@@ -51,6 +51,12 @@ class PreferenceUpgradeInstrumentedTest {
         assertEquals(120, initial.stream.fps)
         assertTrue(initial.stream.experimentalNvst)
         assertTrue(initial.physicalInput.swapAB)
+        val game = GameInfo("game-A", title = "Test")
+        assertEquals(StreamProfiles(), initial.streamProfiles)
+        store.update { settings ->
+            val profiles = settings.streamProfiles.save("Travel", StreamGoal.Unstable.target(settings.stream))
+            settings.copy(streamProfiles = profiles.assign(game, profiles.saved.single().id))
+        }
         store.update { it.copy(streamStatsCustomY = .97f) }
         store.update { it.copy(physicalInput = it.physicalInput.copy(swapXY = true)) }
         assertTrue(store.flush())
@@ -62,6 +68,9 @@ class PreferenceUpgradeInstrumentedTest {
         val reopened = ExternalPrefs(context, "opennow_native")
         val loaded = loadAndroidSettings(reopened.getString("settings", null), false)
         assertEquals(store.settings.value, loaded)
+        assertEquals(10, loaded.selectedStreamFor(game).maxBitrateMbps)
+        assertEquals(120, loaded.stream.fps)
+        assertTrue(loaded.selectedStreamFor(game).experimentalNvst)
         assertTrue(loaded.streamStatsPositionUsesFullBounds)
         assertEquals(.97f, loaded.streamStatsCustomY)
         assertTrue(loaded.physicalInput.swapAB && loaded.physicalInput.swapXY)

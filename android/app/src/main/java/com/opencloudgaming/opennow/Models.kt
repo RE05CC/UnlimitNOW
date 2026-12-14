@@ -627,6 +627,7 @@ data class AppSettings(
     /** Persisted SAF tree URI used for subsequent stream recordings. */
     val recordingDirectoryUri: String? = null,
     val streamPreset: StreamPreset = StreamPreset.Recommended,
+    val streamProfiles: StreamProfiles = StreamProfiles(),
     val posterSizeScale: Float = 1f,
     val compactGameCards: Boolean = false,
     val handheldLandscapeFourColumnGrid: Boolean = false,

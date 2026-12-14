@@ -102,7 +102,7 @@ internal class SettingsPersistence(
     suspend fun restore(next: AppSettings): Boolean {
         val expected = synchronized(lock) { revision }
         val normalized = next.withCurrentStreamPresentationDefaults().normalizedForAndroid()
-            .normalizingGameTouchLayouts()
+            .normalizingGamePreferences()
         return withContext(serial + NonCancellable) {
             // A later explicit edit wins, including an edit while the backup was being written.
             if (synchronized(lock) { revision != expected } || !persist(normalized)) return@withContext false

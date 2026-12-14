@@ -379,7 +379,7 @@ internal fun loadAndroidSettings(
     return loadSettingsWithNvstDefault(raw, persistInitialOrMigration)
         .withCurrentStreamPresentationDefaults()
         .normalizedForAndroid()
-        .normalizingGameTouchLayouts()
+        .normalizingGamePreferences()
 }
 
 class SettingsStore(context: Context) {

@@ -52,5 +52,5 @@ internal fun decodeSettingsBackup(input: InputStream, local: AppSettings? = null
     ))
     return settings.withCurrentStreamPresentationDefaults()
         .normalizedForAndroid()
-        .normalizingGameTouchLayouts()
+        .normalizingGamePreferences()
 }
