@@ -1,6 +1,7 @@
 package com.opencloudgaming.opennow
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -13,7 +14,30 @@ data class SurfaceRenderSample(
     val p95Ms: Double,
     val p99Ms: Double,
     val longestMs: Double,
-)
+) {
+    // One already-sorted batch, handed off with the reading. Exclude it from
+    // serialization, data-class copy/equality and the diagnostics ring.
+    @Transient
+    private var observedNs: LongArray? = null
+
+    internal constructor(sortedNs: LongArray, elapsedNs: Double) : this(
+        fps = (sortedNs.size * 1_000_000_000.0 / elapsedNs).roundToInt(),
+        intervals = sortedNs.size,
+        meanMs = elapsedNs / sortedNs.size / 1_000_000.0,
+        p95Ms = sortedNs.nearestRankMs(0.95),
+        p99Ms = sortedNs.nearestRankMs(0.99),
+        longestMs = sortedNs.last() / 1_000_000.0,
+    ) {
+        observedNs = sortedNs
+    }
+
+    internal fun contributeTo(timing: SessionSurfaceHistogram) {
+        observedNs?.let(timing::observe)
+    }
+}
+
+private fun LongArray.nearestRankMs(fraction: Double): Double =
+    this[ceil(fraction * size).toInt() - 1] / 1_000_000.0
 
 /** One owner per codec instance. A delayed callback from an old surface cannot reach the new one. */
 internal class SurfaceRenderWindow {
@@ -49,14 +73,6 @@ internal class SurfaceRenderWindow {
         // Avoid extrapolating a short burst into a one-second reading.
         if (elapsedNs < 100_000_000.0) return null
         intervals.sort()
-        fun rank(fraction: Double) = intervals[ceil(fraction * intervals.size).toInt() - 1] / 1_000_000.0
-        return SurfaceRenderSample(
-            fps = (intervals.size * 1_000_000_000.0 / elapsedNs).roundToInt(),
-            intervals = intervals.size,
-            meanMs = elapsedNs / intervals.size / 1_000_000.0,
-            p95Ms = rank(0.95),
-            p99Ms = rank(0.99),
-            longestMs = intervals.last() / 1_000_000.0,
-        )
+        return SurfaceRenderSample(intervals, elapsedNs)
     }
 }

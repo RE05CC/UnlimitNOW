@@ -42,7 +42,7 @@ internal fun StreamRuntimeStats.finiteDiagnosticValues(): StreamRuntimeStats = c
     longestDecodeIntervalMs = longestDecodeIntervalMs?.takeIf(Double::isFinite),
     surfaceRender = surfaceRender?.takeIf {
         it.meanMs.isFinite() && it.p95Ms.isFinite() && it.p99Ms.isFinite() && it.longestMs.isFinite()
-    },
+    }?.copy(), // Do not retain the transient per-frame interval array.
     nvstReceiver = nvstReceiver?.copy(
         peakInputQueueMs = nvstReceiver.peakInputQueueMs?.takeIf(Double::isFinite),
         peakAssemblyMs = nvstReceiver.peakAssemblyMs?.takeIf(Double::isFinite),

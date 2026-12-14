@@ -121,6 +121,7 @@ internal data class SessionPerformance(
     val videoTiming: SessionVideoTiming? = null,
     val rttDistribution: SampledRttDistribution? = null,
     val nvstRttDistribution: SampledRttDistribution? = null,
+    val surfaceTiming: SessionSurfaceTiming? = null,
 )
 
 /** Main-thread session owner. No frame callbacks, polling, network or disk operations. */
@@ -157,6 +158,7 @@ internal class SessionPerformanceCollector(
     private var decodedFrameCount = 0L
     private var belowTargetMs = 0.0
     private var observedIceOutageMs: Double? = null
+    private val surfaceHistogram = SessionSurfaceHistogram(targetFps)
     private val rttHistogram = RttHistogram()
     private var nvstHistogram: RttHistogram? = null
 
@@ -226,6 +228,7 @@ internal class SessionPerformanceCollector(
             }
             observe(PerformanceMetric.LongestDecodeIntervalMs, stats.longestDecodeIntervalMs)
             stats.surfaceRender?.let { surface ->
+                surface.contributeTo(surfaceHistogram)
                 observe(PerformanceMetric.SurfaceFps, surface.fps)
                 observe(PerformanceMetric.SurfaceIntervalMs, surface.meanMs)
                 observe(PerformanceMetric.SurfaceP95Ms, surface.p95Ms)
@@ -296,7 +299,7 @@ internal class SessionPerformanceCollector(
                 startupToVideoMs, targetFps, observedFpsMs.roundToLong(), decodedFrameCount, belowTargetMs.roundToLong(),
                 observedIceOutageMs?.roundToLong(), completedRecoveries, completedRecoveryMs, longestRecoveryMs,
                 recoveringSinceMs?.let { (now - it).coerceAtLeast(0) },
-            ), rttHistogram.snapshot(), nvstHistogram?.snapshot(),
+            ), rttHistogram.snapshot(), nvstHistogram?.snapshot(), surfaceHistogram.snapshot(),
         )
     }
 
