@@ -1129,10 +1129,15 @@ internal fun StreamScreen(
             // Keep the decoded frame untouched when the Quick Menu is open. A full-screen
             // translucent wash over SurfaceViewRenderer looked like a stuck grey compositor
             // layer on physical devices; the panel has its own opaque fill and border.
+            val animateMenu = !com.opencloudgaming.opennow.ui.theme.LocalReduceForegroundMotion.current
             AnimatedVisibility(
                 visible = controlsOpen,
-                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 4 }) + scaleIn(initialScale = 0.96f),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 4 }) + scaleOut(targetScale = 0.96f),
+                enter = if (animateMenu) {
+                    fadeIn(tween(120)) + slideInVertically(tween(170)) { it / 12 }
+                } else androidx.compose.animation.EnterTransition.None,
+                exit = if (animateMenu) {
+                    fadeOut(tween(110)) + slideOutVertically(tween(130)) { it / 12 }
+                } else androidx.compose.animation.ExitTransition.None,
                 modifier = Modifier.align(Alignment.BottomEnd),
             ) {
                 StreamControlsPanel(

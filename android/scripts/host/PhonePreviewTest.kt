@@ -52,6 +52,8 @@ abstract class PhoneScenes(private val orientation: String) {
     @Test fun libraryInSpace() = render("space-library", page = AppPage.Library, space = true)
     @Test fun streamSettings() = render("stream-settings", page = AppPage.Settings)
     @Test fun account() = render("account", page = AppPage.Settings)
+    @Test fun controls() = render("quick-menu")
+    @Test fun firstFrame() = render("decoder")
 
     private fun render(name: String, page: AppPage = AppPage.Home, space: Boolean = false,
                        details: Boolean = false, queue: Boolean = false) {
@@ -99,18 +101,34 @@ abstract class PhoneScenes(private val orientation: String) {
             OpenNowTheme(settings, physicalControllerConnected = false) {
                 CompositionLocalProvider(LocalImageLoadingTracker provides { pendingImages.addAndGet(it) }) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        if (queue) QueueLoadingScreen(state, vm)
+                        if (name == "quick-menu") PreviewSessionPanel(settings, games.first())
+                        else if (name == "decoder") InitialStreamConnectionOverlay(games.first().title,
+                            initialStreamConnectionStatus("connecting"))
+                        else if (queue) QueueLoadingScreen(state, vm)
                         else MainShell(state, vm, TopBarMusicControl(false, false, false) {}) {}
                     }
                 }
             }
         }
         compose.mainClock.advanceTimeBy(600)
-        compose.waitUntil(5_000) { pendingImages.get() == 0 }
+        compose.waitUntil(5_000) {
+            // Pump the host looper as well as Compose's frame clock for Coil completions.
+            compose.waitForIdle()
+            pendingImages.get() == 0
+        }
         compose.waitForIdle()
         val root = compose.onRoot()
         root.assertIsDisplayed()
         when {
+            name == "quick-menu" -> {
+                compose.onNodeWithText(context.getString(R.string.stream_panel_title)).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.stream_panel_exit)).assertHasClickAction()
+                    .assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+                if (orientation == "landscape") {
+                    val width = compose.onNodeWithTag("session-panel").fetchSemanticsNode().size.width
+                    assertTrue(width <= compose.onRoot().fetchSemanticsNode().size.width * .55f)
+                }
+            }
             queue -> {
                 val status = if (inQueue) context.getString(R.string.queue_position, 14)
                     else context.getString(R.string.queue_connecting_stream)
@@ -136,5 +154,11 @@ abstract class PhoneScenes(private val orientation: String) {
         assertEquals(orientation == "portrait", bitmap.height > bitmap.width)
         val file = File(System.getProperty("unlimitnow.previews"), "$orientation-$name.png")
         file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        if (name == "quick-menu") {
+            compose.onNodeWithContentDescription(context.getString(R.string.stream_panel_expand)).performClick()
+            compose.onNodeWithContentDescription(context.getString(R.string.stream_panel_collapse)).assertIsDisplayed()
+            assertEquals(root.fetchSemanticsNode().size.width,
+                compose.onNodeWithTag("session-panel").fetchSemanticsNode().size.width)
+        }
     }
 }

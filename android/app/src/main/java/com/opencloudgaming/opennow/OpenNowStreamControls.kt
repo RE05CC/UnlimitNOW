@@ -95,6 +95,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -817,8 +818,9 @@ internal fun StreamControlsPanel(
 ) {
     val doneFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var page by remember { mutableStateOf(StreamControlsPage.Main) }
-    val compactHeight = LocalConfiguration.current.screenHeightDp < 480
+    var page by rememberSaveable { mutableStateOf(StreamControlsPage.Main) }
+    val config = LocalConfiguration.current
+    val compactHeight = config.screenHeightDp < 480
     var expandedPanel by rememberSaveable { mutableStateOf(false) }
     var advancedControlsVisible by rememberSaveable { mutableStateOf(false) }
     val activity = LocalContext.current as? MainActivity
@@ -834,15 +836,23 @@ internal fun StreamControlsPanel(
         delay(120)
         runCatching { doneFocusRequester.requestFocus() }
     }
+    val panelBounds = when {
+        expandedPanel -> Modifier.fillMaxSize()
+        tvProfile -> Modifier.padding(14.dp).fillMaxWidth(.96f).fillMaxHeight(.88f)
+        else -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(if (compactHeight) 8.dp else 12.dp)
+            .widthIn(max = sessionPanelWidthDp(config.screenWidthDp, config.fontScale).dp)
+            .fillMaxWidth()
+            .fillMaxHeight(if (compactHeight) 1f else .88f)
+    }
     Surface(
-        modifier = Modifier
-            .then(if (expandedPanel) Modifier.fillMaxSize() else Modifier.padding(if (compactHeight) 6.dp else 14.dp).fillMaxWidth(0.96f).fillMaxHeight(if (compactHeight) 0.96f else 0.88f))
+        modifier = panelBounds.testTag("session-panel")
             .streamTouchPassthrough(PASSTHROUGH_ID_PANEL),
         shape = RoundedCornerShape(if (expandedPanel) 0.dp else OpenNowRadius.lg + 2.dp),
         color = if (expandedPanel) MaterialTheme.colorScheme.background else OpenNowPalette.PanelOverVideo,
         contentColor = if (expandedPanel) MaterialTheme.colorScheme.onBackground else TextPrimary,
         border = if (expandedPanel) null else BorderStroke(1.dp, OpenNowPalette.PanelHairline),
-        tonalElevation = if (expandedPanel) 0.dp else 6.dp,
+        tonalElevation = 0.dp,
     ) {
         // The expanded panel is a full app screen. Keep controller focus available in both styles.
         CompositionLocalProvider(
@@ -969,52 +979,16 @@ internal fun StreamControlsPanel(
                     }
                 }
                 StreamControlsPage.Main -> {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm)) {
-                        val recordingBusy = recordingPhase == StreamRecorderPhase.Starting || recordingPhase == StreamRecorderPhase.Finalizing
-                        val recordingLabel = when (recordingPhase) {
-                            StreamRecorderPhase.Starting -> R.string.stream_record_starting
-                            StreamRecorderPhase.Finalizing -> R.string.stream_record_saving
-                            StreamRecorderPhase.Recording -> R.string.stream_record_stop
-                            else -> R.string.stream_record_start
-                        }
-                        OutlinedButton(
-                            onClick = { onButtonTone(); onRecordingToggle() },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
-                            enabled = !recordingBusy,
-                            modifier = Modifier.weight(1f),
-                        ) { Text(stringResource(recordingLabel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        OutlinedButton(
-                            onClick = { onButtonTone(); onScreenshot() },
-                            enabled = screenshotEnabled,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                stringResource(if (screenshotBusy) R.string.stream_screenshot_saving else R.string.stream_screenshot),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OpenNowSpacing.sm)) {
-                        OutlinedButton(
-                            onClick = { onButtonTone(); onKeyboardOpen() },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
-                            modifier = Modifier.weight(1f),
-                        ) { Text(stringResource(R.string.stream_panel_keyboard), maxLines = 1) }
-                        OutlinedButton(
-                            onClick = { onButtonTone(); onExit() },
-                            modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, OpenNowPalette.AccentSwitchRed),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = OpenNowPalette.AccentSwitchRed.copy(alpha = 0.10f),
-                                contentColor = OpenNowPalette.AccentSwitchRed,
-                            ),
-                        ) { Text(stringResource(R.string.stream_panel_exit), maxLines = 1) }
-                    }
-                }
+            item(key = "session-actions") {
+                SessionActions(
+                    recordingPhase = recordingPhase,
+                    screenshotEnabled = screenshotEnabled,
+                    screenshotBusy = screenshotBusy,
+                    onRecord = { onButtonTone(); onRecordingToggle() },
+                    onScreenshot = { onButtonTone(); onScreenshot() },
+                    onKeyboard = { onButtonTone(); onKeyboardOpen() },
+                    onExit = { onButtonTone(); onExit() },
+                )
             }
             if (!tvProfile) item {
                 ControlNavigationRow(
@@ -1672,7 +1646,8 @@ private fun StreamPanelHeaderButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.onFocusChanged { focused = it.isFocused },
+        modifier = modifier.heightIn(min = 48.dp).onFocusChanged { focused = it.isFocused },
+        shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current),
         border = BorderStroke(
             width = if (focused) 2.dp else 1.dp,
