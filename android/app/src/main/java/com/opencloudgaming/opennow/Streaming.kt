@@ -247,6 +247,7 @@ class NativeStreamClient(
     private val onVideoRecoveryStarted: () -> Unit = {},
     private val onStats: (StreamRuntimeStats) -> Unit = {},
     private val onControllerMouseAssistChanged: (Boolean) -> Unit = {},
+    private val onMicrophoneCaptureFailed: (String) -> Unit = {},
 ) : TouchOverlayInput {
     private val appContext = context.applicationContext
     private val wifiPerformance = StreamWifiPerformanceLock(appContext)
@@ -278,7 +279,7 @@ class NativeStreamClient(
             .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
             .setUseStereoInput(false)
             .setSamplesReadyCallback { samples ->
-                if (samples.audioFormat == android.media.AudioFormat.ENCODING_PCM_16BIT) {
+                if (!microphoneMuted && samples.audioFormat == android.media.AudioFormat.ENCODING_PCM_16BIT) {
                     streamRecorder?.takeIf { it.usesSharedMicrophone }?.queueMicrophoneAudio(
                         ByteBuffer.wrap(samples.data), samples.sampleRate, samples.channelCount,
                     )
@@ -446,7 +447,7 @@ class NativeStreamClient(
     private var lastIceState: PeerConnection.IceConnectionState? = null
     private var iceUnreachableSinceMs: Long? = null
     private var audioMuted = false
-    private var microphoneMuted = false
+    @Volatile private var microphoneMuted = true
     private var virtualButtons = 0
     private val virtualButtonPressSources = mutableMapOf<Int, MutableSet<String>>()
     private var virtualLeftTrigger = 0
@@ -1008,7 +1009,12 @@ class NativeStreamClient(
         physicalInputSettings = settings.normalized()
     }
 
-    fun start(session: SessionInfo, settings: StreamSettings, physicalInput: PhysicalInputSettings = PhysicalInputSettings()) {
+    fun start(
+        session: SessionInfo,
+        settings: StreamSettings,
+        physicalInput: PhysicalInputSettings = PhysicalInputSettings(),
+        microphoneEnabled: Boolean,
+    ) {
         if (released) return
         physicalInputSettings = physicalInput.normalized()
         this.session = session
@@ -1031,11 +1037,12 @@ class NativeStreamClient(
         livenessWatchdog.reset()
         firstVideoFrameWatchdog.reset()
         onStats(StreamRuntimeStats())
-        audioDeviceModule.setSpeakerMute(audioMuted)
-        audioDeviceModule.setMicrophoneMute(
-            settings.microphoneMode == MicrophoneMode.Disabled || microphoneMuted,
-        )
+        // Revoke the old transport first. The new transport applies the
+        // session's mute decision before starting either input pipeline.
+        microphoneMuted = true
+        audioDeviceModule.setMicrophoneMute(true)
         closeTransport(clearInputState = false)
+        microphoneMuted = !microphoneEnabled || settings.microphoneMode == MicrophoneMode.Disabled
         armControllerMouseAssistForSession()
         recordStreamDiagnostic(
             "start session=${streamDiagnosticId(session.sessionId)} status=${session.status} server=${session.serverIp.take(96)} signaling=${signalingUrlForDiagnostics(session.signalingUrl, session.sessionId)} settings=${settings.resolution}/${settings.fps}/${settings.codec} bitrate=${settings.maxBitrateMbps} microphone=${settings.microphoneMode.name}",
@@ -2658,7 +2665,13 @@ class NativeStreamClient(
                         )
                     },
                     recordingMicrophone = { samples ->
-                        streamRecorder?.takeIf { it.usesSharedMicrophone }?.queueMicrophoneAudio(samples)
+                        streamRecorder?.takeIf { it.usesSharedMicrophone && !microphoneMuted }?.let { recorder ->
+                            try {
+                                recorder.queueMicrophoneAudio(samples)
+                            } catch (failure: Exception) {
+                                recorder.onSharedMicrophoneError("Recording input failed (${failure.javaClass.simpleName})")
+                            }
+                        }
                     },
                     event = { kind, detail -> scope.launch {
                         if (generation == transportGeneration) when (kind) {
@@ -2684,6 +2697,8 @@ class NativeStreamClient(
                             "input-unavailable" -> inputHandshakeReady = false
                             "microphone-error" -> {
                                 recordStreamDiagnostic("NVST microphone failed: $detail")
+                                setMicrophoneEnabled(false)
+                                onMicrophoneCaptureFailed(session.sessionId)
                                 streamRecorder?.onSharedMicrophoneError(detail)
                             }
                             "error" -> {
@@ -5406,7 +5421,6 @@ class NativeStreamClient(
         )
     }
 
-    private fun MotionEvent.isFromSource(source: Int): Boolean = (this.source and source) == source
     private fun MotionEvent.isMouseLikePointer(): Boolean {
         val controllerSource = isFromSource(InputDevice.SOURCE_JOYSTICK) || isFromSource(InputDevice.SOURCE_GAMEPAD)
         return isFromSource(InputDevice.SOURCE_MOUSE) ||

@@ -10,6 +10,18 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NvstAudioOutputInstrumentedTest {
+    @Test fun idleTicksApplyMuteAndUnmuteWithoutAnotherPacket() {
+        val output = NvstAudioOutput(lowLatencyGameAudio = false) {}
+        try {
+            assertEquals(false, output.appliedMute)
+            output.drain(muted = true)
+            output.drain()
+            assertEquals(true, output.appliedMute)
+            output.drain(muted = false)
+            assertEquals(false, output.appliedMute)
+        } finally { output.close() }
+    }
+
     @Test fun finalOpusPacketDrainsWithoutAnotherNetworkPacketAcrossRestart() {
         repeat(3) {
             var decodedBytes = 0

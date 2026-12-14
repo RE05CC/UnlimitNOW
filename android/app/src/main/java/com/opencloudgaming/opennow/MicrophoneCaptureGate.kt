@@ -37,6 +37,10 @@ internal class MicrophoneCaptureGate(private val publish: (Long) -> Unit) {
 
     fun isActive(generation: Long): Boolean = generation != 0L && active == generation
 
+    fun awaitData(generation: Long, delayMs: Long) = synchronized(change) {
+        if (isActive(generation)) change.wait(delayMs)
+    }
+
     fun disableIfCurrent(generation: Long): Boolean = synchronized(change) {
         if (!isActive(generation)) return false
         requested = false
@@ -60,6 +64,6 @@ internal class MicrophoneCaptureGate(private val publish: (Long) -> Unit) {
             active = 0
             publish(0)
         }
-        if (active != 0L || closed) change.notifyAll()
+        change.notifyAll()
     }
 }

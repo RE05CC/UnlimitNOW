@@ -101,4 +101,27 @@ class MicrophoneCaptureGateTest {
         assertFalse(gate.isActive(generation))
         assertEquals(listOf(1L, 0L), calls)
     }
+
+    @Test fun muteDisconnectAndCloseWakeAnActiveReadWait() {
+        for (action in listOf<MicrophoneCaptureGate.() -> Unit>({ setEnabled(false) }, { setReady(false) }, { close() })) {
+            val gate = MicrophoneCaptureGate {}
+            gate.setReady(true)
+            gate.setEnabled(true)
+            val current = gate.awaitCapture()!!
+            val pending = FutureTask(Callable { gate.awaitData(current, 60_000); gate.isActive(current) })
+            val worker = Thread(pending).apply { isDaemon = true; start() }
+            try {
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                while (worker.state != Thread.State.TIMED_WAITING && System.nanoTime() < deadline) Thread.yield()
+                assertEquals(Thread.State.TIMED_WAITING, worker.state)
+                gate.action()
+                assertFalse(pending.get(5, TimeUnit.SECONDS))
+                gate.awaitData(current, 60_000) // a stale token cannot park again
+            } finally {
+                gate.close()
+                worker.join(5000)
+            }
+            assertFalse(worker.isAlive)
+        }
+    }
 }

@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -260,7 +261,14 @@ internal fun StreamScreen(
     var microphonePermissionResolved by remember(streamSessionId, microphoneRequested) {
         mutableStateOf(!microphoneRequested || initialMicrophonePermissionGranted)
     }
-    var microphoneEnabled by remember(streamSessionId) { mutableStateOf(false) }
+    // User intent belongs to the cloud session, even if its transport is replaced.
+    var microphoneMuted by rememberSaveable(streamSessionId) { mutableStateOf(false) }
+    val microphoneEnabled = shouldCaptureMicrophone(
+        launchStreamSettings.microphoneMode, microphonePermissionGranted, microphoneMuted,
+    )
+    val muteFailedMicrophone by rememberUpdatedState<(String) -> Unit> { failedSession ->
+        if (streamSessionId == failedSession) microphoneMuted = true
+    }
     val microphonePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -403,6 +411,7 @@ internal fun StreamScreen(
                 markInitialVideoFrameRendered()
             },
             onTransportRestarted = viewModel::recordLocalTransportRestart,
+            onMicrophoneCaptureFailed = { muteFailedMicrophone(it) },
             onVideoRecoveryStarted = viewModel::recordVideoRecoveryStarted,
             onStats = { handleStats(it) },
             onControllerMouseAssistChanged = {
@@ -827,8 +836,6 @@ internal fun StreamScreen(
             // Promote the already-running stream service while the activity is visible and before
             // WebRTC opens AudioRecord. Android 14+ rejects that promotion from the background.
             onMicrophoneCaptureActiveChange(captureMicrophone)
-            microphoneEnabled = captureMicrophone
-            client.setMicrophoneEnabled(captureMicrophone)
             client.setVirtualControllerVisible(virtualGamepadVisible)
             client.setTouchMouseEnabled(touchMouseActive)
             viewModel.prepareStreamMediaMemory()
@@ -842,6 +849,7 @@ internal fun StreamScreen(
                     },
                 ),
                 state.settings.physicalInput,
+                microphoneEnabled = microphoneEnabled,
             )
         }
     }
@@ -1217,8 +1225,8 @@ internal fun StreamScreen(
                         if (!microphonePermissionGranted) {
                             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         } else {
-                            microphoneEnabled = !microphoneEnabled
-                            client.setMicrophoneEnabled(microphoneEnabled)
+                            microphoneMuted = !microphoneMuted
+                            client.setMicrophoneEnabled(!microphoneMuted)
                         }
                     },
                     onStatsToggle = {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise three context-free Android tests on an x86-64 emulator without installing or signing.
+"""Exercise four context-free Android tests on an x86-64 emulator without installing or signing.
 
 Run with the SDK and JDK activated and a running AVD. This uses the public
 adb shell and ART. Activity tests need an actual installed application context.

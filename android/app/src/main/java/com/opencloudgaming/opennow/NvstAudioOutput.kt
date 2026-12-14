@@ -26,7 +26,8 @@ internal class NvstAudioOutput(
     private var muted = false
     private var droppedOpusPackets = 0L
     private var lastPressureLoggedAtMs = -NVST_AUDIO_DIAGNOSTIC_INTERVAL_MS
-    private var appliedMute: Boolean? = null
+    var appliedMute: Boolean? = null
+        private set
 
     init {
         try {
@@ -82,13 +83,7 @@ internal class NvstAudioOutput(
     }
 
     fun feed(bytes: ByteBuffer, ptsUs: Long, muted: Boolean) {
-        this.muted = muted
-        if (appliedMute != muted) {
-            val result = track.setVolume(if (muted) 0f else 1f)
-            if (result == AudioTrack.ERROR_DEAD_OBJECT) reopenTrack()
-            else if (result == AudioTrack.SUCCESS) appliedMute = muted
-        }
-        drain()
+        drain(muted)
         // This dedicated audio worker can wait briefly without holding up video or input.
         val index = codec.dequeueInputBuffer(5_000)
         if (index >= 0) {
@@ -102,7 +97,15 @@ internal class NvstAudioOutput(
         drain()
     }
 
-    fun drain() {
+    // A mute toggle can arrive after the last packet. Apply it before
+    // draining either pending PCM or late decoder output on the audio worker.
+    fun drain(muted: Boolean = this.muted) {
+        this.muted = muted
+        if (appliedMute != muted) {
+            val result = track.setVolume(if (muted) 0f else 1f)
+            if (result == AudioTrack.ERROR_DEAD_OBJECT) reopenTrack()
+            else if (result == AudioTrack.SUCCESS) appliedMute = muted
+        }
         if (pending.size != 0) pending.drain(pendingWriter)
         repeat(8) {
             val output = codec.dequeueOutputBuffer(info, 0)

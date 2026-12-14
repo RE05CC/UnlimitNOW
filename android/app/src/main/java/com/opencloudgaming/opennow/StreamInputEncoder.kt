@@ -650,7 +650,8 @@ internal fun shouldRunControllerMouseLoop(
 internal fun shouldCaptureMicrophone(
     mode: MicrophoneMode,
     permissionGranted: Boolean,
-): Boolean = mode != MicrophoneMode.Disabled && permissionGranted
+    muted: Boolean = false,
+): Boolean = mode != MicrophoneMode.Disabled && permissionGranted && !muted
 
 internal fun isDisposedRtpSenderFailure(error: IllegalStateException): Boolean =
     error.message == "RtpSender has been disposed."

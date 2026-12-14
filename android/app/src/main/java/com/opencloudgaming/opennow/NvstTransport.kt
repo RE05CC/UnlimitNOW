@@ -216,8 +216,9 @@ internal class NvstTransport(
     private fun sendMicrophoneFrame(
         generation: Long, samples: ShortArray, timestamp: Long, restart: Boolean,
     ): Boolean {
-        recordingMicrophone(samples)
-        return NvstBridge.microphoneFrame(handle, generation, samples, timestamp, restart)
+        if (!NvstBridge.microphoneFrame(handle, generation, samples, timestamp, restart)) return false
+        if (microphone.isActive(generation)) recordingMicrophone(samples)
+        return true
     }
 
     fun setMicrophoneEnabled(enabled: Boolean) {
@@ -413,7 +414,7 @@ internal class NvstTransport(
     @Keep fun onNativeAudioTick(): Boolean {
         if (stopped) return false
         val output = audio ?: return false
-        audioOperation { output.drain() }
+        audioOperation { output.drain(muted) }
         return output.hasPendingPcm
     }
 

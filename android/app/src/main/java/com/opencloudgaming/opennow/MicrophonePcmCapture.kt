@@ -11,9 +11,6 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import androidx.core.content.ContextCompat
 
-private const val MICROPHONE_SAMPLE_RATE = 48_000
-private const val MICROPHONE_FRAME_SAMPLES = MICROPHONE_SAMPLE_RATE / 100
-
 /** Capture owns AudioRecord and effects on one worker. Never opens a recorder while muted. */
 internal class MicrophonePcmCapture(
     private val context: Context,
@@ -25,13 +22,16 @@ internal class MicrophonePcmCapture(
     private val worker = Thread(::capture, "OpenNOW-microphone")
 
     fun start() = worker.start()
+    fun isActive(generation: Long) = gate.isActive(generation)
     fun setEnabled(enabled: Boolean) = gate.setEnabled(enabled)
     fun setReady(ready: Boolean) = gate.setReady(ready)
     fun stop() = gate.close()
     fun awaitStopped() = worker.join()
 
     private fun capture() {
-        var timestamp = 0L
+        fun permissionGranted() = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
         while (true) {
             val captureGeneration = gate.awaitCapture() ?: return
             fun active() = gate.isActive(captureGeneration)
@@ -39,7 +39,7 @@ internal class MicrophonePcmCapture(
             var echo: AcousticEchoCanceler? = null
             var noise: NoiseSuppressor? = null
             try {
-                check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                check(permissionGranted()) {
                     "Microphone permission is unavailable"
                 }
                 if (!active()) continue
@@ -51,34 +51,29 @@ internal class MicrophonePcmCapture(
                         .setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
                     .setBufferSizeInBytes(maxOf(minimum, MICROPHONE_FRAME_SAMPLES * 2 * 8)).build()
                 check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Microphone initialization failed" }
-                if (deviceId.isNotBlank()) {
+                val selectedDeviceId = if (deviceId.isNotBlank()) {
                     val selected = context.getSystemService(AudioManager::class.java)
                         .getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.id.toString() == deviceId }
                     check(selected != null && recorder.setPreferredDevice(selected)) { "Selected microphone is unavailable" }
-                }
+                    selected.id
+                } else null
                 if (AcousticEchoCanceler.isAvailable()) echo = AcousticEchoCanceler.create(recorder.audioSessionId)?.also { it.enabled = true }
                 if (NoiseSuppressor.isAvailable()) noise = NoiseSuppressor.create(recorder.audioSessionId)?.also { it.enabled = true }
                 if (!active()) continue
                 recorder.startRecording()
                 check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone did not start" }
-                val samples = ShortArray(MICROPHONE_FRAME_SAMPLES)
-                var filled = 0
-                var restart = true
-                while (active()) {
-                    val count = recorder.read(samples, filled, samples.size - filled, AudioRecord.READ_NON_BLOCKING)
-                    check(count >= 0) { "Microphone read failed ($count)" }
-                    if (count == 0) { Thread.sleep(2); continue }
-                    filled += count
-                    if (filled == samples.size) {
-                        // Recheck after read so muting cannot enqueue newly captured speech.
-                        if (!active()) break
-                        if (restart) timestamp = android.os.SystemClock.elapsedRealtime() * (MICROPHONE_SAMPLE_RATE / 1000)
-                        check(send(captureGeneration, samples, timestamp, restart)) { "Microphone transport is unavailable" }
-                        timestamp += samples.size
-                        restart = false
-                        filled = 0
-                    }
-                }
+                readMicrophoneFrames(
+                    selectedDeviceId = selectedDeviceId,
+                    active = { active() },
+                    nowMs = { android.os.SystemClock.elapsedRealtime() },
+                    permissionGranted = { permissionGranted() },
+                    routedDeviceId = { recorder.routedDevice?.id },
+                    read = { samples, offset, size ->
+                        recorder.read(samples, offset, size, AudioRecord.READ_NON_BLOCKING)
+                    },
+                    awaitData = { gate.awaitData(captureGeneration, it) },
+                    send = { samples, timestamp, restart -> send(captureGeneration, samples, timestamp, restart) },
+                )
             } catch (failure: Exception) {
                 if (gate.disableIfCurrent(captureGeneration)) {
                     error(failure.message ?: "Microphone capture failed")

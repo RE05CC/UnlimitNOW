@@ -28,6 +28,7 @@ public final class EmulatorSmoke {
         test(loader, "BaselineDeviceSmokeTest", "bundledNvstLibraryCreatesAndStopsAnIdleHandle");
         if (Build.VERSION.SDK_INT >= 36)
             test(loader, "NativeCodecProbeInstrumentedTest", "android16MetadataProbeSupportsRepeatedQueriesWithoutAllocatingCodecs");
+        test(loader, "NvstAudioOutputInstrumentedTest", "idleTicksApplyMuteAndUnmuteWithoutAnotherPacket");
         test(loader, "NvstAudioOutputInstrumentedTest", "finalOpusPacketDrainsWithoutAnotherNetworkPacketAcrossRestart");
         System.exit(failures == 0 ? 0 : 1);
     }

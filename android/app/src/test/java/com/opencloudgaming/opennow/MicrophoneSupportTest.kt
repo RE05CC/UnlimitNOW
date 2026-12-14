@@ -33,6 +33,14 @@ class MicrophoneSupportTest {
         )
     }
 
+    @Test fun userMuteSurvivesTransportReplacementEvenWhenPermissionRemainsGranted() {
+        for (mode in MicrophoneMode.entries) {
+            assertFalse(shouldCaptureMicrophone(mode, permissionGranted = true, muted = true))
+            assertFalse(shouldCaptureMicrophone(mode, permissionGranted = false, muted = false))
+            assertTrue(shouldCaptureMicrophone(mode, true, false) == (mode != MicrophoneMode.Disabled))
+        }
+    }
+
     @Test
     fun videoPresetChangesPreserveMicrophonePreferences() {
         val source = StreamSettings(
