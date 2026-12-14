@@ -295,11 +295,18 @@ internal fun StreamStatsPill(
     keyboardButtonInteractive: Boolean = true,
     targetFps: Int = streamSettings.fps,
     recentStatus: () -> AndroidRuntimeDiagnosticsSnapshot? = { null },
+    remoteGpu: String? = null,
+    textSizeSp: Int = if (style == StreamStatsStyle.Small) 10 else 11,
+    dock: StreamBarGrid? = null,
 ) {
     if (metrics.enabledCount() == 0 && !keyboardButtonEnabled && onTouchControlsToggle == null) return
     val compact = style != StreamStatsStyle.Detailed
     val small = style == StreamStatsStyle.Small
     val deviceStatus = rememberCompactStreamDeviceStatus(metrics, recentStatus)
+    val values = StreamOverlayValues(streamStats, targetFps, deviceStatus, sessionStartBatteryPercent,
+        sessionStartedAtMs, sessionNowMs, serverLocation, remoteGpu)
+    val size = textSizeSp.coerceIn(MIN_OVERLAY_SP, MAX_OVERLAY_SP)
+    val label = MaterialTheme.typography.labelSmall.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp)
     val touchControlsButton: @Composable () -> Unit = {
         if (onTouchControlsToggle != null) {
             StreamStatusButton(
@@ -323,27 +330,34 @@ internal fun StreamStatsPill(
             )
         }
     }
+    if (dock != null) {
+        ProvideTextStyle(label) {
+            StreamBarOverlay(dock, metrics, values, Panel.copy(alpha = backgroundAlpha),
+                modifier, touchControlsButton, keyboardButton)
+        }
+        return
+    }
     // A passive Material Surface adds a pointer input handler across its whole area.
     // Here only the shortcuts and the explicit drag editor should own touches.
     Box(
         modifier = modifier.widthIn(max = if (compact) 720.dp else 300.dp).background(
             Panel.copy(alpha = backgroundAlpha),
-            RoundedCornerShape(if (compact) OpenNowRadius.full else OpenNowRadius.lg),
+            RoundedCornerShape(if (compact) 18.dp else OpenNowRadius.lg),
         ),
     ) {
-        val label = MaterialTheme.typography.labelSmall
-        ProvideTextStyle(if (small) label.copy(fontSize = 10.sp, lineHeight = 12.sp) else label) {
+        ProvideTextStyle(label) {
             if (compact) {
                 val spacing = if (small) OpenNowSpacing.sm else OpenNowSpacing.md
-                Row(
+                FlowRow(
                     Modifier.padding(horizontal = spacing, vertical = if (small) 2.dp else 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(spacing),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     touchControlsButton()
                     StreamStatsMetricItems(
                         streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent,
-                        sessionStartedAtMs, sessionNowMs, serverLocation, targetFps, small = small,
+                        sessionStartedAtMs, sessionNowMs, serverLocation, targetFps, values, small = small,
                     )
                     keyboardButton()
                 }
@@ -361,13 +375,13 @@ internal fun StreamStatsPill(
                     ) {
                         StreamStatsMetricItems(
                             streamStats, streamSettings, metrics, deviceStatus, sessionStartBatteryPercent,
-                            sessionStartedAtMs, sessionNowMs, serverLocation, targetFps,
+                            sessionStartedAtMs, sessionNowMs, serverLocation, targetFps, values,
                             detailed = true, itemModifier = Modifier.weight(1f),
                         )
                         touchControlsButton()
                         keyboardButton()
                     }
-                    if (metrics.latency && streamStats.interFrameMs != null) {
+                    if (metrics.frameInterval && streamStats.interFrameMs != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 stringResource(R.string.performance_frame_interval),
@@ -477,6 +491,7 @@ private fun StreamStatsMetricItems(
     sessionNowMs: Long,
     serverLocation: String?,
     targetFps: Int,
+    values: StreamOverlayValues,
     detailed: Boolean = false,
     /** Applied to every item; the expanded layout passes a weight so its two columns line up. */
     itemModifier: Modifier = Modifier,
@@ -509,6 +524,8 @@ private fun StreamStatsMetricItems(
                 contentDescription = stringResource(R.string.stream_stats_cd_decode, "%.1f".format(Locale.US, decode)),
             )
         }
+    }
+    if (metrics.jitter) {
         streamStats.jitterMs?.let { jitter ->
             StreamStatsText(
                 value = stringResource(R.string.stream_stats_jitter, "%.1f".format(Locale.US, jitter)),
@@ -532,10 +549,8 @@ private fun StreamStatsMetricItems(
     }
     if (metrics.bitrate) {
         StreamStatsText(
-            formatRuntimeBitrateStatus(
-                actualBitrateKbps = streamStats.bitrateKbps,
-                requestedMaxBitrateMbps = streamSettings.maxBitrateMbps,
-            ),
+            value = formatRuntimeBitrate(streamStats.bitrateKbps),
+            contentDescription = formatRuntimeBitrateStatus(streamStats.bitrateKbps, streamSettings.maxBitrateMbps),
             modifier = itemModifier,
         )
     }
@@ -569,25 +584,42 @@ private fun StreamStatsMetricItems(
     }
     if (metrics.resolution) {
         StreamStatsText(
-            streamStats.resolution?.let(::formatRuntimeResolution)
-                ?: formatRuntimeResolution(normalizeStreamResolutionForAspect(streamSettings.resolution, streamSettings.aspectRatio)),
+            measuredVideoResolution(streamStats.resolution) ?: NO_STAT_VALUE,
             modifier = itemModifier,
         )
     }
     if (metrics.codec) {
-        StreamStatsText(streamStats.codec?.takeIf { it.isNotBlank() } ?: streamSettings.codec.name, modifier = itemModifier)
+        StreamStatsText(measuredVideoCodec(streamStats.codec) ?: NO_STAT_VALUE, modifier = itemModifier)
     }
     if (metrics.location && !serverLocation.isNullOrBlank()) {
-        val displayName = serverLocation.removePrefix("NPA-").removePrefix("NP-").uppercase()
-        StreamStatsText(displayName, modifier = itemModifier)
+        StreamStatsText(values.reading(StreamStatusItem.Server) ?: NO_STAT_VALUE, modifier = itemModifier)
     }
+    if (metrics.receivedFps) OverlayReading(StreamStatusItem.ReceivedFps, values, itemModifier)
+    if (metrics.decodedFps) OverlayReading(StreamStatusItem.DecodedFps, values, itemModifier)
+    if (metrics.surfaceFps) OverlayReading(StreamStatusItem.SurfaceFps, values, itemModifier)
+    if (metrics.targetFps) OverlayReading(StreamStatusItem.TargetFps, values, itemModifier)
+    if (metrics.frameInterval && !detailed) OverlayReading(StreamStatusItem.FrameInterval, values, itemModifier)
+    if (metrics.surfaceP95) OverlayReading(StreamStatusItem.SurfaceP95, values, itemModifier)
+    if (metrics.batteryTemperature) OverlayReading(StreamStatusItem.BatteryTemperature, values, itemModifier)
+    if (metrics.remoteGpu) OverlayReading(StreamStatusItem.RemoteGpu, values, itemModifier)
+}
+
+@Composable
+private fun OverlayReading(item: StreamStatusItem, values: StreamOverlayValues, modifier: Modifier) {
+    val value = values.reading(item)
+    StreamStatsText(
+        value = stringResource(R.string.overlay_short_format, stringResource(item.shortLabelRes), value ?: NO_STAT_VALUE),
+        contentDescription = stringResource(R.string.overlay_short_format, stringResource(item.labelRes),
+            value ?: stringResource(R.string.overlay_unavailable)),
+        modifier = modifier,
+    )
 }
 
 /** Shown in place of a metric that has not been measured yet. */
 private const val NO_STAT_VALUE = "--"
 
 @Composable
-private fun StreamClockIndicator(modifier: Modifier = Modifier) {
+internal fun rememberOverlayClock(): String {
     val context = LocalContext.current
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -597,7 +629,12 @@ private fun StreamClockIndicator(modifier: Modifier = Modifier) {
             delay(60_000L - nowMs % 60_000L)
         }
     }
-    val time = DateFormat.getTimeFormat(context).format(Date(nowMs))
+    return remember(context, nowMs) { DateFormat.getTimeFormat(context).format(Date(nowMs)) }
+}
+
+@Composable
+private fun StreamClockIndicator(modifier: Modifier = Modifier) {
+    val time = rememberOverlayClock()
     StreamStatsText(
         value = time,
         modifier = modifier,
@@ -649,6 +686,7 @@ internal data class CompactStreamDeviceStatus(
     val networkBars: Int? = null,
     val cellularGeneration: String? = null,
     val wifiName: String? = null,
+    val batteryTemperatureC: Float? = null,
 )
 
 @Composable
@@ -671,16 +709,18 @@ private fun rememberCompactStreamDeviceStatus(
     metrics: StreamStatsMetrics,
     recentStatus: () -> AndroidRuntimeDiagnosticsSnapshot?,
 ): CompactStreamDeviceStatus {
-    val battery = metrics.battery || metrics.sessionBattery
+    val battery = metrics.battery || metrics.sessionBattery || metrics.batteryTemperature
     val network = metrics.connection || metrics.wifiSsid
     if (!battery && !network) return EmptyDeviceStatus
     val appContext = LocalContext.current.applicationContext
     val latestStatus by rememberUpdatedState(recentStatus)
+    val temperature = metrics.batteryTemperature
+    val level = metrics.battery || metrics.sessionBattery
     var status by remember(appContext, battery, network, metrics.wifiSsid) { mutableStateOf(EmptyDeviceStatus) }
-    LaunchedEffect(appContext, battery, network, metrics.wifiSsid) {
+    LaunchedEffect(appContext, level, temperature, network, metrics.wifiSsid) {
         while (true) {
             val sample = latestStatus()
-            val needsService = (battery && sample?.batteryPercent == null) ||
+            val needsService = (battery && sample?.hasBatterySampleFor(metrics) != true) ||
                 (network && sample == null) || (metrics.wifiSsid && sample?.networkKind == AndroidNetworkKind.Wifi)
             fun readStatus() = readStreamStatus(
                 metrics, sample,
@@ -697,6 +737,10 @@ private fun rememberCompactStreamDeviceStatus(
 
 private val EmptyDeviceStatus = CompactStreamDeviceStatus()
 
+private fun AndroidRuntimeDiagnosticsSnapshot.hasBatterySampleFor(metrics: StreamStatsMetrics): Boolean =
+    (!(metrics.battery || metrics.sessionBattery) || batteryPercent != null) &&
+        (!metrics.batteryTemperature || batteryTemperatureC?.isFinite() == true)
+
 // SSID stays in the overlay and never enters diagnostics or persisted reports.
 internal fun readStreamStatus(
     metrics: StreamStatsMetrics,
@@ -705,8 +749,8 @@ internal fun readStreamStatus(
     readNetwork: () -> AndroidRuntimeDiagnosticsSnapshot,
     readWifiName: () -> String?,
 ): CompactStreamDeviceStatus {
-    val battery = if (metrics.battery || metrics.sessionBattery) {
-        sample?.takeIf { it.batteryPercent != null } ?: runCatching(readBattery).getOrNull()
+    val battery = if (metrics.battery || metrics.sessionBattery || metrics.batteryTemperature) {
+        sample?.takeIf { it.hasBatterySampleFor(metrics) } ?: runCatching(readBattery).getOrNull() ?: sample
     } else null
     val network = if (metrics.connection || metrics.wifiSsid) {
         sample ?: runCatching(readNetwork).getOrNull()
@@ -714,6 +758,7 @@ internal fun readStreamStatus(
     return CompactStreamDeviceStatus(
         batteryPercent = battery?.batteryPercent,
         batteryCharging = battery?.batteryCharging == true,
+        batteryTemperatureC = battery?.batteryTemperatureC?.takeIf { metrics.batteryTemperature && it.isFinite() },
         networkKind = network?.networkKind ?: AndroidNetworkKind.Unknown,
         networkBars = network?.networkSignalBars,
         cellularGeneration = network?.cellularGeneration,

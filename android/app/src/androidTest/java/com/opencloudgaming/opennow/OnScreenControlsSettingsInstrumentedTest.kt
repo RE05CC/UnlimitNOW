@@ -367,7 +367,9 @@ class OnScreenControlsSettingsInstrumentedTest {
                         onStatsStyleCycle = { },
                         onStatsPositionCycle = { },
                         onStatsPositionReset = { },
-                        onStatusBarItemChange = { _, _ -> },
+                        onStatusBarItemChange = { item, enabled -> settings = item.setEnabled(settings, enabled) },
+                        onOverlayDockChange = { settings = settings.copy(streamStatsDock = it) },
+                        onOverlaySizeChange = { settings = settings.copy(streamStatsTextSizeSp = it) },
                         onStatsBackgroundEnabledChange = { _ -> },
                         onStatsBackgroundOpacityChange = { _ -> },
                         onVibrationToggle = { },
@@ -416,6 +418,17 @@ class OnScreenControlsSettingsInstrumentedTest {
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label))
             return compose.onNodeWithText(label)
         }
+        compose.onNodeWithText("Status bar").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("in-game-dock"))
+        compose.onNodeWithTag("in-game-dock").performClick()
+        compose.runOnIdle { assertEquals(StreamStatsDock.Automatic, settings.streamStatsDock) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("toggle-Jitter"))
+        compose.onNodeWithTag("toggle-Jitter").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(settings.streamStatsMetrics.jitter)
+            assertFalse(settings.streamStatsMetrics.latency)
+        }
+        compose.onNodeWithText("Back").performClick()
         scrollToRow("Full gamepad mouse mode").assertIsDisplayed().performClick()
         compose.onNodeWithText("Enable Mouse Mode").assertIsDisplayed()
         compose.onNodeWithText("Back").performClick()

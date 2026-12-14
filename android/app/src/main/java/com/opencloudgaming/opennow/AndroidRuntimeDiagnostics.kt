@@ -217,7 +217,11 @@ internal object AndroidRuntimeDiagnostics {
 
     fun batterySnapshot(context: Context): AndroidRuntimeDiagnosticsSnapshot {
         val battery = readBattery(context.applicationContext)
-        return AndroidRuntimeDiagnosticsSnapshot(batteryPercent = battery.percent, batteryCharging = battery.charging)
+        return AndroidRuntimeDiagnosticsSnapshot(
+            batteryPercent = battery.percent,
+            batteryCharging = battery.charging,
+            batteryTemperatureC = battery.temperatureC,
+        )
     }
 
     fun networkSnapshot(context: Context): AndroidRuntimeDiagnosticsSnapshot {

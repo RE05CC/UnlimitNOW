@@ -137,33 +137,9 @@ data class StreamStatsMetrics(
     val batteryTemperature: Boolean = false,
     val remoteGpu: Boolean = false,
 ) {
-    fun enabledCount(): Int {
-        var count = 0
-        if (fps) count++
-        if (ping) count++
-        if (bitrate) count++
-        if (battery) count++
-        if (sessionBattery) count++
-        if (playtime) count++
-        if (connection) count++
-        if (resolution) count++
-        if (codec) count++
-        if (location) count++
-        if (latency) count++
-        if (packetLoss) count++
-        if (clock) count++
-        if (wifiSsid) count++
-        if (receivedFps) count++
-        if (decodedFps) count++
-        if (surfaceFps) count++
-        if (targetFps) count++
-        if (frameInterval) count++
-        if (surfaceP95) count++
-        if (jitter) count++
-        if (batteryTemperature) count++
-        if (remoteGpu) count++
-        return count
-    }
+    @kotlinx.serialization.Transient
+    private val count = StreamStatusItem.entries.count { it.enabledIn(this) }
+    fun enabledCount(): Int = count
 
     internal fun needsSurfaceSamples(): Boolean = surfaceFps || surfaceP95
 }

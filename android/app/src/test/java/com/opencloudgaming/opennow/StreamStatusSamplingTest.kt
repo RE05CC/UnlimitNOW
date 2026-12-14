@@ -2,6 +2,7 @@ package com.opencloudgaming.opennow
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StreamStatusSamplingTest {
@@ -16,6 +17,16 @@ class StreamStatusSamplingTest {
             readNetwork = { calls += "network"; sample },
             readWifiName = { calls += "ssid"; "Test" },
         )
+
+    @Test fun temperatureUsesTheRecentSensorWithoutNetworkOrLevelPermission() {
+        val temperature = passive.copy(batteryTemperature = true)
+        val recent = AndroidRuntimeDiagnosticsSnapshot(batteryTemperatureC = 37.4f)
+        assertEquals(37.4f, read(temperature, recent).batteryTemperatureC)
+        assertTrue(calls.isEmpty())
+        assertNull(read(temperature, sample).batteryTemperatureC)
+        assertEquals(listOf("battery"), calls)
+        assertNull(read(passive, recent).batteryTemperatureC)
+    }
 
     @Test fun fpsAndPingNeedNoAndroidServiceCalls() {
         assertEquals(CompactStreamDeviceStatus(), read(passive))

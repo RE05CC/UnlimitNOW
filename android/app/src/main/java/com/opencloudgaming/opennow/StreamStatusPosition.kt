@@ -19,7 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.LayoutDirection
 import com.opencloudgaming.opennow.ui.theme.OpenNowSpacing
 import kotlin.math.roundToInt
@@ -59,7 +61,11 @@ internal data class StreamStatusBounds(val start: Offset, val end: Offset) {
     }
 }
 
-internal data class StreamStatusPlacement(val modifier: Modifier, val topNoticeOffset: Int)
+internal data class StreamStatusPlacement(
+    val modifier: Modifier,
+    val topNoticeOffset: Int,
+    val dock: StreamBarGrid? = null,
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -68,6 +74,8 @@ internal fun BoxScope.streamStatusPlacement(
     pill: IntSize,
     settings: AppSettings,
     editing: Boolean,
+    video: StreamVideoLayout? = null,
+    shortcutCount: Int = 0,
     onCommit: (Offset) -> Unit,
 ): StreamStatusPlacement {
     val density = LocalDensity.current
@@ -76,11 +84,31 @@ internal fun BoxScope.streamStatusPlacement(
     val top = insets.getTop(density).coerceAtMost(viewport.height)
     val right = (viewport.width - insets.getRight(density, LayoutDirection.Ltr)).coerceAtLeast(left)
     val bottom = (viewport.height - insets.getBottom(density)).coerceAtLeast(top)
+    val margin = with(density) { OpenNowSpacing.sm.toPx() }
+    if (!editing && settings.streamStatsDock != StreamStatsDock.Floating &&
+        !settings.stretchStreamToFit && video?.viewport == viewport) {
+        val safe = IntRect(left, top, right, bottom)
+        val textPx = with(density) { settings.overlayTextSize().sp.toPx() }
+        val readings = settings.streamStatsMetrics.enabledCount()
+        val dock = remember(video, safe, settings.streamStatsDock, readings, shortcutCount, textPx, density) {
+            streamBarGrid(video, safe, settings.streamStatsDock, readings, shortcutCount, textPx, density.density)
+        }
+        if (dock != null) {
+            val box = dock.box
+            val overlaps = box.left < viewport.width * .65f && box.right > viewport.width * .35f &&
+                box.top < viewport.height / 2
+            val noticePx = if (overlaps) box.bottom + margin else top + margin
+            return StreamStatusPlacement(
+                streamStatusBarPlacement(box.left.toFloat(), box.top.toFloat()),
+                with(density) { noticePx.toDp().value.roundToInt() },
+                dock,
+            )
+        }
+    }
     val bounds = StreamStatusBounds(
         Offset(left.toFloat(), top.toFloat()),
         Offset(maxOf(left, right - pill.width).toFloat(), maxOf(top, bottom - pill.height).toFloat()),
     )
-    val margin = with(density) { OpenNowSpacing.sm.toPx() }
     var moving by remember(editing, viewport, left, top, right, bottom) { mutableStateOf<Offset?>(null) }
     val position = bounds.clamp(moving ?: bounds.position(settings, margin))
     val latestPosition by rememberUpdatedState(position)

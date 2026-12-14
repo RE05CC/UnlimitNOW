@@ -16,6 +16,7 @@ SUITES = (
     "StreamStatusLetterbox",
     "StreamStatusDeviceInfo",
     "StreamTimingOverlay",
+    "OverlayExperience",
     "PerformanceHistory",
     "PerformanceHistoryUi",
     "PreferenceUpgrade",
@@ -118,6 +119,7 @@ def main():
             # these methods at the requested size, keeping their own assertions.
             for test in ("portraitCatalogControlsKeepTheirTouchTargets", "portraitFavoriteDoesNotLaunch",
                          "portraitSettingsKeepLargeTextAndCustomizationReachable",
+                         "portraitOutsideVideoAndTouchThrough", "portraitIndividualChoicesPersistAndDoNotEnableWifiIdentity",
                          "portraitSaveAndChooseCurrentSettings", "portraitProfileAssignmentFollowsNewSessionsAndReset"):
                 source = source.replace(
                     f"@Test fun {test}(",

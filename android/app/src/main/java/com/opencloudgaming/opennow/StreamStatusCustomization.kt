@@ -51,29 +51,34 @@ internal enum class StreamStatusItem(
     fun enabledIn(settings: AppSettings): Boolean = when (this) {
         Keyboard -> !settings.hideStreamButtons
         TouchControls -> settings.showTouchControlsStatusButton
-        Fps -> settings.streamStatsMetrics.fps
-        Ping -> settings.streamStatsMetrics.ping
-        Bitrate -> settings.streamStatsMetrics.bitrate
-        Battery -> settings.streamStatsMetrics.battery
-        SessionBattery -> settings.streamStatsMetrics.sessionBattery
-        Playtime -> settings.streamStatsMetrics.playtime
-        Clock -> settings.streamStatsMetrics.clock
-        Connection -> settings.streamStatsMetrics.connection
-        WifiSsid -> settings.streamStatsMetrics.wifiSsid
-        Resolution -> settings.streamStatsMetrics.resolution
-        Codec -> settings.streamStatsMetrics.codec
-        Server -> settings.streamStatsMetrics.location
-        Latency -> settings.streamStatsMetrics.latency
-        PacketLoss -> settings.streamStatsMetrics.packetLoss
-        ReceivedFps -> settings.streamStatsMetrics.receivedFps
-        DecodedFps -> settings.streamStatsMetrics.decodedFps
-        SurfaceFps -> settings.streamStatsMetrics.surfaceFps
-        TargetFps -> settings.streamStatsMetrics.targetFps
-        FrameInterval -> settings.streamStatsMetrics.frameInterval
-        SurfaceP95 -> settings.streamStatsMetrics.surfaceP95
-        Jitter -> settings.streamStatsMetrics.jitter
-        BatteryTemperature -> settings.streamStatsMetrics.batteryTemperature
-        RemoteGpu -> settings.streamStatsMetrics.remoteGpu
+        else -> enabledIn(settings.streamStatsMetrics)
+    }
+
+    fun enabledIn(metrics: StreamStatsMetrics): Boolean = when (this) {
+        Keyboard, TouchControls -> false
+        Fps -> metrics.fps
+        Ping -> metrics.ping
+        Bitrate -> metrics.bitrate
+        Battery -> metrics.battery
+        SessionBattery -> metrics.sessionBattery
+        Playtime -> metrics.playtime
+        Clock -> metrics.clock
+        Connection -> metrics.connection
+        WifiSsid -> metrics.wifiSsid
+        Resolution -> metrics.resolution
+        Codec -> metrics.codec
+        Server -> metrics.location
+        Latency -> metrics.latency
+        PacketLoss -> metrics.packetLoss
+        ReceivedFps -> metrics.receivedFps
+        DecodedFps -> metrics.decodedFps
+        SurfaceFps -> metrics.surfaceFps
+        TargetFps -> metrics.targetFps
+        FrameInterval -> metrics.frameInterval
+        SurfaceP95 -> metrics.surfaceP95
+        Jitter -> metrics.jitter
+        BatteryTemperature -> metrics.batteryTemperature
+        RemoteGpu -> metrics.remoteGpu
     }
 
     fun setEnabled(settings: AppSettings, enabled: Boolean): AppSettings {

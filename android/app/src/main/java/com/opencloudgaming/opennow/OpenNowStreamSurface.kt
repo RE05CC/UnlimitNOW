@@ -49,6 +49,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -923,8 +925,11 @@ internal fun StreamScreen(
         } else if (!streamReady) {
             QueueLoadingScreen(state, viewModel)
         } else {
+            val trackBars = statsVisible && state.settings.streamStatsDock != StreamStatsDock.Floating && !stretchToFit
+            val videoLayout = remember(session.sessionId, trackBars) { mutableStateOf<StreamVideoLayout?>(null) }
             StreamVideoSurface(
                 client = client,
+                measuredLayout = if (trackBars) videoLayout else null,
                 settings = streamSettings,
                 viewportSettings = requestedStreamSettings,
                 surfaceFps = if (state.shouldRequestStreamRefresh()) state.streamCadenceFps() else 0,
@@ -945,9 +950,13 @@ internal fun StreamScreen(
                 vibrationEnabled = state.settings.vibrationEnabled,
                 hapticsOutput = state.settings.hapticsOutput,
             )
+            val keyboardShortcut = !state.settings.hideStreamButtons && !physicalControllerConnected &&
+                !physicalKeyboardMouse.keyboardConnected && !keyboardModeEnabled
             val statusPlacement = streamStatusPlacement(
                 viewport = streamViewportSize,
                 pill = if (statsVisible) statusPillSize else IntSize.Zero,
+                video = videoLayout.value,
+                shortcutCount = (if (keyboardShortcut) 1 else 0) + (if (touchControlsShortcutAvailable) 1 else 0),
                 settings = state.settings,
                 editing = statusBarDragging && !controlsOpen && !exitConfirmOpen && !keyboardOpen &&
                     !streamGuideOpen && !physicalControllerPromptOpen && inputModePromptOpen == null,
@@ -969,8 +978,10 @@ internal fun StreamScreen(
                         sessionNowMs = if (state.settings.streamStatsMetrics.playtime) timerNowMs else sessionStartedAtMs,
                         backgroundAlpha = state.settings.streamStatsBackgroundAlpha(),
                         serverLocation = session.reportedServerZone(),
-                        keyboardButtonEnabled = !state.settings.hideStreamButtons && !physicalControllerConnected &&
-                            !physicalKeyboardMouse.keyboardConnected && !keyboardModeEnabled,
+                        keyboardButtonEnabled = keyboardShortcut,
+                        remoteGpu = session.gpuType,
+                        textSizeSp = state.settings.overlayTextSize(),
+                        dock = statusPlacement.dock,
                         onKeyboardOpen = openStreamKeyboard,
                         touchControlsHidden = touchControlsHidden,
                         onTouchControlsToggle = if (touchControlsShortcutAvailable) {
@@ -1217,6 +1228,13 @@ internal fun StreamScreen(
                     onStatusBarDraggingToggle = {
                         statusBarDragging = !statusBarDragging
                         if (statusBarDragging) controlsOpen = false
+                    },
+                    overlayDocked = statusPlacement.dock != null,
+                    onOverlayDockChange = { mode ->
+                        viewModel.editSettings { saved -> saved.copy(streamStatsDock = mode) }
+                    },
+                    onOverlaySizeChange = { size ->
+                        viewModel.editSettings { saved -> saved.copy(streamStatsTextSizeSp = size) }
                     },
                     onStatsStyleCycle = {
                         viewModel.editSettings { saved -> saved.copy(streamStatsStyle = saved.streamStatsStyle.next()) }
@@ -1653,6 +1671,7 @@ private fun StreamVideoSurface(
     viewportSettings: StreamSettings,
     surfaceFps: Int,
     sampleRendering: Boolean,
+    measuredLayout: MutableState<StreamVideoLayout?>?,
     decodedResolution: String?,
     serverNegotiatedResolution: String?,
     serverFinalSelectedResolution: String?,
@@ -1691,6 +1710,13 @@ private fun StreamVideoSurface(
         } else {
             0f
         }
+    }
+    var rendererSize by remember { mutableStateOf(IntSize.Zero) }
+    if (measuredLayout != null) {
+        val layout = remember(viewportSize, rendererSize, zoomScale, zoomOffset) {
+            StreamVideoLayout(viewportSize, rendererSize, zoomScale, zoomOffset)
+        }
+        SideEffect { measuredLayout.value = layout }
     }
     val rendererModifier = if (stretchToFit || viewportAspectRatio <= 0f) {
         Modifier.fillMaxSize()
@@ -1792,7 +1818,7 @@ private fun StreamVideoSurface(
             // tear down and recreate the SurfaceViewRenderer on every toggle, causing a visible
             // restart/flicker of the video surface.
             AndroidView(
-                modifier = rendererModifier,
+                modifier = rendererModifier.onSizeChanged { rendererSize = it },
                 factory = { ctx ->
                     client.createRenderer(ctx, settings).apply {
                         isFocusable = false

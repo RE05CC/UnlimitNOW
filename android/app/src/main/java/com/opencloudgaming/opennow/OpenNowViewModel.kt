@@ -2459,6 +2459,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
                 streamStatsCustomX = x,
                 streamStatsCustomY = y,
                 streamStatsPositionUsesFullBounds = x != null && y != null,
+                streamStatsDock = StreamStatsDock.Floating,
                 streamStatsPosition = if (cyclePreset) settings.streamStatsPosition.next() else settings.streamStatsPosition,
             )
         }

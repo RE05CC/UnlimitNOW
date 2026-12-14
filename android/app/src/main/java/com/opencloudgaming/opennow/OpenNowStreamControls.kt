@@ -815,6 +815,9 @@ internal fun StreamControlsPanel(
     touchSettings: AndroidTouchSettings = settings.androidTouch,
     gameLayouts: (@Composable () -> Unit)? = null,
     sessionBitrateMbps: Int? = null,
+    overlayDocked: Boolean = false,
+    onOverlayDockChange: (StreamStatsDock) -> Unit = {},
+    onOverlaySizeChange: (Int) -> Unit = {},
     onClose: () -> Unit,
 ) {
     val doneFocusRequester = remember { FocusRequester() }
@@ -950,6 +953,9 @@ internal fun StreamControlsPanel(
                     onStatusBarItemChange = onStatusBarItemChange,
                     onStatsBackgroundEnabledChange = onStatsBackgroundEnabledChange,
                     onStatsBackgroundOpacityChange = onStatsBackgroundOpacityChange,
+                    overlayDocked = overlayDocked,
+                    onOverlayDockChange = onOverlayDockChange,
+                    onOverlaySizeChange = onOverlaySizeChange,
                     onButtonTone = onButtonTone,
                 )
                 StreamControlsPage.TouchControls -> Unit // Rendered as its own scrollable screen above.
@@ -2652,6 +2658,9 @@ private fun LazyListScope.statusBarPageItems(
     onStatusBarItemChange: (StreamStatusItem, Boolean) -> Unit,
     onStatsBackgroundEnabledChange: (Boolean) -> Unit,
     onStatsBackgroundOpacityChange: (Float) -> Unit,
+    overlayDocked: Boolean,
+    onOverlayDockChange: (StreamStatsDock) -> Unit,
+    onOverlaySizeChange: (Int) -> Unit,
     onButtonTone: () -> Unit,
 ) {
     item {
@@ -2689,10 +2698,31 @@ private fun LazyListScope.statusBarPageItems(
         }
     }
     item {
+        val dock = settings.streamStatsDock
+        ControlActionRow(
+            label = stringResource(R.string.overlay_docking),
+            actionLabel = stringResource(dock.labelRes),
+            value = if (!statsVisible || dock == StreamStatsDock.Floating) null
+                else stringResource(if (overlayDocked) R.string.overlay_dock_active else R.string.overlay_dock_fallback),
+            onClick = {
+                onButtonTone()
+                val choices = StreamStatsDock.entries
+                onOverlayDockChange(choices[(dock.ordinal + 1) % choices.size])
+            },
+            modifier = Modifier.testTag("in-game-dock"),
+        )
+        if (dock != StreamStatsDock.Floating) {
+            Text(stringResource(R.string.overlay_dock_help), style = MaterialTheme.typography.bodySmall,
+                color = TextMuted, modifier = Modifier.padding(horizontal = 8.dp))
+        }
+    }
+    item { OverlayTextSize(settings, onOverlaySizeChange) }
+    item {
         ControlActionRow(
             label = stringResource(R.string.stream_statusbar_position),
             actionLabel = stringResource(R.string.stream_statusbar_reset_position),
-            enabled = settings.streamStatsCustomX != null || settings.streamStatsCustomY != null,
+            enabled = settings.streamStatsCustomX != null || settings.streamStatsCustomY != null ||
+                settings.streamStatsDock != StreamStatsDock.Floating,
             onClick = {
                 onButtonTone()
                 onStatsPositionReset()
@@ -2753,43 +2783,12 @@ private fun LazyListScope.statusBarPageItems(
         )
     }
     item {
-        // Compact toggles side by side; the standard row height would waste the panel.
-        val statusBarMetricStyle = ControlRowStyle.stream().copy(
-            verticalPadding = 6.dp,
-            labelStyle = MaterialTheme.typography.labelMedium,
-        )
-        val requestWifiNamePermission = rememberRequestStreamWifiNamePermission()
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = when {
-                maxWidth >= 800.dp -> 5
-                maxWidth >= 620.dp -> 4
-                maxWidth >= 460.dp -> 3
-                else -> 2
-            }
-            val gap = 8.dp
-            val itemWidth = (maxWidth - gap * (columns - 1)) / columns.toFloat()
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                maxItemsInEachRow = columns,
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                verticalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                StreamStatusItem.entries.forEach { item ->
-                    ControlSwitchRow(
-                        label = stringResource(item.labelRes),
-                        checked = item.enabledIn(settings),
-                        onCheckedChange = { enabled ->
-                            onButtonTone()
-                            if (item == StreamStatusItem.WifiSsid && enabled) requestWifiNamePermission()
-                            onStatusBarItemChange(item, enabled)
-                        },
-                        modifier = Modifier.width(itemWidth),
-                        style = statusBarMetricStyle,
-                    )
-                }
-            }
+        OverlayMetricChoices(settings, includeShortcuts = true) { item, enabled ->
+            onButtonTone()
+            onStatusBarItemChange(item, enabled)
         }
     }
+    item { OverlayMetricGuide() }
     if (settings.streamStatsMetrics.wifiSsid) {
         item { StreamWifiNamePermissionHint() }
     }

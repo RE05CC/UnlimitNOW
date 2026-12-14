@@ -54,6 +54,8 @@ abstract class PhoneScenes(private val orientation: String) {
     @Test fun account() = render("account", page = AppPage.Settings)
     @Test fun controls() = render("quick-menu")
     @Test fun profiles() = render("profiles")
+    @Test fun overlay() = render("overlay")
+    @Test fun floating() = render("floating")
     @Test fun firstFrame() = render("decoder")
     @Test fun networkIssue() = render("network-error")
     @Test fun emptyCatalog() = render("loading")
@@ -110,7 +112,8 @@ abstract class PhoneScenes(private val orientation: String) {
             OpenNowTheme(settings, physicalControllerConnected = false) {
                 CompositionLocalProvider(LocalImageLoadingTracker provides { pendingImages.addAndGet(it) }) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        if (name == "profiles") Box(Modifier.fillMaxSize(),
+                        if (name == "overlay" || name == "floating") PreviewOverlay(name == "floating")
+                        else if (name == "profiles") Box(Modifier.fillMaxSize(),
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
                             StreamProfilePicker(settings, null, {}) {}
                         }
@@ -133,6 +136,20 @@ abstract class PhoneScenes(private val orientation: String) {
         val root = compose.onRoot()
         root.assertIsDisplayed()
         when {
+            name == "overlay" || name == "floating" -> {
+                val hud = compose.onNodeWithTag("preview-hud").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val picture = compose.onNodeWithTag("preview-picture").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+                assertTrue(hud.left >= 0 && hud.right <= screen.right && hud.top >= 0 && hud.bottom <= screen.bottom)
+                if (name == "overlay") {
+                    compose.onNodeWithTag("bar-SurfaceFps").assertIsDisplayed()
+                    compose.onNodeWithTag("bar-TargetFps").assertIsDisplayed()
+                    assertTrue(!hud.overlaps(picture))
+                } else {
+                    compose.onNodeWithTag("bar-SurfaceFps").assertDoesNotExist()
+                    compose.onNodeWithText("119 / 120").assertIsDisplayed()
+                }
+            }
             name == "profiles" -> {
                 compose.onNodeWithTag("profile-save-current").assertIsDisplayed().assertHasClickAction()
                 compose.onNodeWithTag("profile-balanced").assertIsDisplayed().assertHasClickAction()

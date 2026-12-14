@@ -57,8 +57,8 @@ android {
         // target changes are audited; LAN access is permission-gated at its feature boundary.
         //noinspection EditedTargetSdkVersion
         targetSdk = 37
-        versionCode = 220
-        versionName = "3.0.0-dev"
+        versionCode = 221
+        versionName = "3.1.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val includeSideloadIntegration = !buildingPlayReleaseBundle && !unlimitnowBaseline

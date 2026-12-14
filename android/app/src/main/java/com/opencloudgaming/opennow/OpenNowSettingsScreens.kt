@@ -1753,7 +1753,7 @@ private fun SettingsContent(
                 }
                 SettingSwitch(stringResource(R.string.settings_hide_server_selector), settings.hideServerSelector) { viewModel.editSettings { saved -> saved.copy(hideServerSelector = it) } }
             }
-    CategorySettingsSection(selectedCategory, SettingsCategory.Interface, searchQuery, stringResource(R.string.settings_section_status_bar), "interface", "stats", "status bar", "position", "fps", "ping", "bitrate", "keyboard", "button", "background", "opacity", "transparent") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.Interface, searchQuery, stringResource(R.string.settings_section_status_bar), "interface", "stats", "status bar", "overlay", "black bars", "temperature", "jitter", "gpu", "position", "fps", "ping", "bitrate", "keyboard", "button", "background", "opacity", "transparent") {
                 SettingSwitch(stringResource(R.string.settings_show_stats), settings.showStatsOnLaunch) { viewModel.editSettings { saved -> saved.copy(showStatsOnLaunch = it) } }
                 SettingSwitch(
                     label = stringResource(R.string.settings_stream_keyboard_button),
@@ -1767,7 +1767,8 @@ private fun SettingsContent(
                 ) { enabled ->
                     viewModel.editSettings { saved -> StreamStatusItem.TouchControls.setEnabled(saved, enabled) }
                 }
-                ChoiceRow("Status bar appearance", StreamStatsStyle.entries.map { it.label }, settings.streamStatsStyle.label) { label ->
+                OverlaySettings(settings, viewModel::editSettings)
+                ChoiceRow(stringResource(R.string.overlay_appearance), StreamStatsStyle.entries.map { it.label }, settings.streamStatsStyle.label) { label ->
                     StreamStatsStyle.entries.firstOrNull { it.label == label }?.let { style ->
                         viewModel.editSettings { saved -> saved.copy(streamStatsStyle = style) }
                     }
@@ -1785,7 +1786,8 @@ private fun SettingsContent(
                 ChoiceRow(stringResource(R.string.settings_stats_position), StreamStatsPosition.entries.map { it.label },
                     if (settings.streamStatsCustomX != null) stringResource(R.string.stream_statusbar_custom_position) else settings.streamStatsPosition.label) { label ->
                     StreamStatsPosition.entries.firstOrNull { it.label == label }?.let { position ->
-                        viewModel.editSettings { saved -> saved.copy(streamStatsPosition = position, streamStatsCustomX = null, streamStatsCustomY = null) }
+                        viewModel.editSettings { saved -> saved.copy(streamStatsPosition = position, streamStatsCustomX = null, streamStatsCustomY = null,
+                            streamStatsDock = StreamStatsDock.Floating) }
                     }
                 }
             }
