@@ -565,6 +565,7 @@ class SpaceUiInstrumentedTest {
         val after = compose.onRoot().captureToImage().asAndroidBitmap()
         assertTrue("Reduced motion must leave a static queue scene", before.sameAs(after))
         compose.runOnIdle { position = 3 }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(32)
         compose.onNodeWithTag("space-queue-status").assertTextEquals("Queue position: 3")
     }

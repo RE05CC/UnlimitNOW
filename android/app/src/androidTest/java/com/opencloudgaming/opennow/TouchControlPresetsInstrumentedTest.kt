@@ -35,7 +35,9 @@ class TouchControlPresetsInstrumentedTest {
         var presets by mutableStateOf(emptyList<TouchControlPreset>())
         compose.setContent { MaterialTheme { TouchControlPresetEditor(touch, presets, { touch = it }, { presets = it }) } }
         compose.onNodeWithText("Presets and themes").performClick()
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("My game")
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNode(hasSetTextAction() and hasText(context.getString(R.string.touch_preset_name)))
+            .performScrollTo().performTextInput("My game")
         compose.onNodeWithText("Save current controls").performScrollTo().performClick()
         compose.runOnIdle { touch = touch.withOffset("aimzone_landscape", 0f, 0f) }
         compose.onNodeWithText("Load").performScrollTo().performClick()

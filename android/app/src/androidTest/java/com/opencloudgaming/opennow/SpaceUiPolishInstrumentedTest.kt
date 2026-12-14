@@ -288,10 +288,15 @@ class SpaceUiPolishInstrumentedTest {
         compose.mainClock.autoAdvance = false
         var focused by mutableStateOf(false)
         var compositions = 0
+        var focusApplied = false
         compose.setContent {
             CompositionLocalProvider(LocalReduceForegroundMotion provides false) {
-                val interaction = rememberSpaceInteraction(focused, tile = true)
-                SideEffect { compositions++ }
+                val active = focused
+                val interaction = rememberSpaceInteraction(active, tile = true)
+                SideEffect {
+                    compositions++
+                    focusApplied = active
+                }
                 Box(Modifier.size(200.dp).background(SpaceInk).testTag("animation-owner").padding(30.dp)) {
                     Box(Modifier.fillMaxSize().then(interaction.modifier).background(SpaceIce))
                 }
@@ -299,7 +304,10 @@ class SpaceUiPolishInstrumentedTest {
         }
         compose.mainClock.advanceTimeBy(1_000)
         compose.runOnIdle { focused = true }
-        compose.mainClock.advanceTimeBy(32)
+        // The focus event must have composed before we count animation frames.
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeUntil(1_000) { focusApplied }
+        compose.mainClock.advanceTimeByFrame()
         val before = compose.onNodeWithTag("animation-owner").captureToImage().asAndroidBitmap()
         var afterFocus = 0
         compose.runOnIdle { afterFocus = compositions }

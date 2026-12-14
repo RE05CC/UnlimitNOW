@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,6 +45,13 @@ abstract class PhoneScenes(private val orientation: String) {
     @Test fun game() = render("details", details = true)
     @Test fun settings() = render("settings", page = AppPage.Settings)
     @Test fun launch() = render("queue", queue = true)
+    @Test fun pending() = render("connection", queue = true)
+    @Test fun waitingError() = render("connection-error", queue = true)
+    @Test fun searchLibrary() = render("search", page = AppPage.Library)
+    @Test fun missingLibrary() = render("no-results", page = AppPage.Library)
+    @Test fun libraryInSpace() = render("space-library", page = AppPage.Library, space = true)
+    @Test fun streamSettings() = render("stream-settings", page = AppPage.Settings)
+    @Test fun account() = render("account", page = AppPage.Settings)
 
     private fun render(name: String, page: AppPage = AppPage.Home, space: Boolean = false,
                        details: Boolean = false, queue: Boolean = false) {
@@ -62,25 +70,68 @@ abstract class PhoneScenes(private val orientation: String) {
         }
         val settings = AppSettings(experimentalSpaceUi = space, controllerBackgroundAnimations = false,
             controllerUiSounds = false, favoriteGameIds = listOf("1", "3"))
+        val inQueue = name == "queue"
         val state = OpenNowUiState(page = page, games = games, libraryGames = games,
             newlyAddedGames = games.take(4), settings = settings,
             catalogResult = CatalogBrowseResult(games),
+            authSession = if (name == "account") AuthSession(
+                defaultProvider(), AuthTokens("", expiresAt = 0),
+                AuthUser("fixture", "Night Sky", membershipTier = "Ultimate"),
+            ) else null,
+            librarySearch = when (name) {
+                "search" -> "Night"
+                "no-results" -> "Polar Lights"
+                else -> ""
+            },
+            settingsRouteTarget = when (name) {
+                "stream-settings" -> SettingsRouteTarget.Stream
+                "account" -> SettingsRouteTarget.Account
+                else -> null
+            },
             selectedGame = games.first().takeIf { details },
-            streamGame = games.first().takeIf { queue }, queuePosition = if (queue) 14 else null,
-            streamStatus = if (queue) "queued" else "idle")
+            streamGame = games.first().takeIf { queue }, queuePosition = if (inQueue) 14 else null,
+            launchPhase = if (queue && !inQueue) "Connecting stream" else "",
+            error = if (name == "connection-error") "Connection interrupted. Check your network." else null,
+            streamStatus = if (inQueue) "queued" else if (queue) "connecting" else "idle")
         compose.runOnUiThread { context.enableEdgeToEdge() }
+        val pendingImages = java.util.concurrent.atomic.AtomicInteger()
         compose.setContent {
             OpenNowTheme(settings, physicalControllerConnected = false) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    if (queue) QueueLoadingScreen(state, vm)
-                    else MainShell(state, vm, TopBarMusicControl(false, false, false) {}) {}
+                CompositionLocalProvider(LocalImageLoadingTracker provides { pendingImages.addAndGet(it) }) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        if (queue) QueueLoadingScreen(state, vm)
+                        else MainShell(state, vm, TopBarMusicControl(false, false, false) {}) {}
+                    }
                 }
             }
         }
         compose.mainClock.advanceTimeBy(600)
+        compose.waitUntil(5_000) { pendingImages.get() == 0 }
         compose.waitForIdle()
         val root = compose.onRoot()
         root.assertIsDisplayed()
+        when {
+            queue -> {
+                val status = if (inQueue) context.getString(R.string.queue_position, 14)
+                    else context.getString(R.string.queue_connecting_stream)
+                compose.onNodeWithTag("launch-status").assertTextEquals(status).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.action_minimize))
+                    .assertHasClickAction().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+                compose.onNodeWithText(context.getString(R.string.action_cancel))
+                    .assertHasClickAction().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+                state.error?.let { compose.onNodeWithText(it).assertIsDisplayed() }
+            }
+            name == "discover" -> {
+                compose.onNodeWithTag("space-hero-open").assertHasClickAction().assertIsDisplayed()
+                compose.onNodeWithTag("space-game-rail").assertIsDisplayed()
+            }
+            state.librarySearch.isNotEmpty() -> {
+                compose.onNode(hasSetTextAction() and hasText(state.librarySearch)).assertIsDisplayed()
+                compose.onNodeWithContentDescription(context.getString(R.string.search_clear)).assertIsDisplayed()
+            }
+            name == "library" -> compose.onNodeWithText(context.getString(R.string.store_favorites))
+                .assertHasClickAction().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        }
         val bitmap = root.captureToImage().asAndroidBitmap()
         assertEquals(orientation == "portrait", bitmap.height > bitmap.width)
         val file = File(System.getProperty("unlimitnow.previews"), "$orientation-$name.png")

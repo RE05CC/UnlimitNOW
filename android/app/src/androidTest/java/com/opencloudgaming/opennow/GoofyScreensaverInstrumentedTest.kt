@@ -41,10 +41,13 @@ class GoofyScreensaverInstrumentedTest {
     }
 
     @Test
-    fun developerCreditsOnlyOfferGitHubActions() {
+    fun developerCreditsAttributeUpstreamWithOneRepositoryLink() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.setContent { MaterialTheme { DeveloperPanel() } }
-        compose.onAllNodes(hasClickAction()).assertCountEquals(2)
-        compose.onAllNodes(hasClickAction() and hasText("GitHub")).assertCountEquals(2)
+        compose.onNodeWithText(context.getString(R.string.settings_upstream_credit)).assertIsDisplayed()
+        compose.onAllNodes(hasClickAction()).assertCountEquals(1)
+        compose.onNodeWithText(context.getString(R.string.settings_upstream_repository))
+            .assertHasClickAction().assertIsDisplayed()
         compose.onNodeWithText("Tap the avatar to play the screensaver").assertDoesNotExist()
     }
 

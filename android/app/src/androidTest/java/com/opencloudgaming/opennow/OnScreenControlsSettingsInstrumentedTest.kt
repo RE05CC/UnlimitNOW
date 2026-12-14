@@ -34,8 +34,10 @@ import org.junit.Test
 /** Exercises the shared app-settings/stream flow in a compact landscape window. */
 class OnScreenControlsSettingsInstrumentedTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val method = org.junit.rules.TestName()
 
     @Before fun landscape() {
+        if (method.methodName == "portraitSettingsKeepLargeTextAndCustomizationReachable") return
         compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         compose.waitUntil(10_000) {
             compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -531,15 +533,18 @@ class OnScreenControlsSettingsInstrumentedTest {
         fun position() = compose.onNodeWithTag("destination").fetchSemanticsNode().positionInRoot.x
         val rest = position()
         compose.runOnIdle { destination = 1 }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(32)
         assertTrue("Forward navigation should slide in from the right", position() > rest)
         compose.mainClock.advanceTimeBy(500)
         assertEquals(rest, position(), 0.5f)
         compose.runOnIdle { destination = 0 }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(32)
         assertTrue("Back navigation should slide in from the left", position() < rest)
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle { reduceMotion = true; destination = 2 }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame()
         assertEquals("Reduced motion should place the page immediately", rest, position(), 0.5f)
         compose.onNodeWithText("Page 2").assertIsDisplayed()
