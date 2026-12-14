@@ -198,8 +198,8 @@ fn deliver_frame(
     frame: &EncodedMediaFrame,
 ) -> Result<bool, String> {
     env.with_local_frame(8, |env| -> jni::errors::Result<bool> {
-        let codec = env.new_string(&frame.codec)?;
-        // The Arc stays alive through this synchronous call. Java consumes the borrowed
+        let codec = env.new_string(frame.codec)?;
+        // The frame owns the storage through this synchronous call. Java consumes the borrowed
         // buffer before returning or retains its own copy for asynchronous video decode.
         let bytes = unsafe {
             env.new_direct_byte_buffer(frame.payload.as_ptr() as *mut u8, frame.payload.len())?

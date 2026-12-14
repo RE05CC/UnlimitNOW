@@ -42,7 +42,7 @@ use super::nvst_input::{
     server_cursor_updates,
 };
 use super::{
-    EncodedMediaFrame, MediaConsumer, TransportError, deliver_media_frame, install_crypto,
+    EncodedMediaFrame, MediaConsumer, MediaPayload, TransportError, deliver_media_frame, install_crypto,
 };
 
 #[path = "nvst_annex_b.rs"]
@@ -4805,13 +4805,13 @@ struct RedOpusBlock<'a> {
 
 #[derive(Debug, PartialEq, Eq)]
 struct RedOpusPayload<'a> {
-    redundant: Vec<RedOpusBlock<'a>>,
+    redundant: smallvec::SmallVec<[RedOpusBlock<'a>; 2]>,
     primary: &'a [u8],
 }
 
 fn parse_red_opus(payload: &[u8]) -> Option<RedOpusPayload<'_>> {
     let mut header_offset = 0_usize;
-    let mut headers = Vec::new();
+    let mut headers = smallvec::SmallVec::<[(u16, usize); 2]>::new();
     loop {
         let header = *payload.get(header_offset)?;
         let payload_type = header & 0x7f;
@@ -4820,7 +4820,7 @@ fn parse_red_opus(payload: &[u8]) -> Option<RedOpusPayload<'_>> {
                 return None;
             }
             let mut block_offset = header_offset.checked_add(1)?;
-            let mut redundant = Vec::with_capacity(headers.len());
+            let mut redundant = smallvec::SmallVec::with_capacity(headers.len());
             for (timestamp_offset, block_len) in headers {
                 let block_end = block_offset.checked_add(block_len)?;
                 let block = payload.get(block_offset..block_end)?;
@@ -5563,7 +5563,8 @@ fn run_nvst_webrtc_bundle(
                                 .as_micros()
                                 .try_into()
                                 .unwrap_or(u64::MAX);
-                            let mut frames = Vec::with_capacity(missing_packets.saturating_add(1));
+                            // Keep the common single Opus packet on the stack.
+                            let mut frames = smallvec::SmallVec::<[EncodedMediaFrame; 1]>::new();
                             let (primary, recovered_packets) =
                                 if outer_payload_type == GFN_RED_PAYLOAD_TYPE {
                                     let Some(red) = parse_red_opus(&packet.payload) else {
@@ -5581,8 +5582,8 @@ fn run_nvst_webrtc_bundle(
                                     {
                                         frames.push(EncodedMediaFrame {
                                             mid: audio.mid.clone(),
-                                            codec: "opus".to_owned(),
-                                            payload: Arc::from(block.payload),
+                                            codec: "opus",
+                                            payload: MediaPayload::Audio(Arc::from(block.payload)),
                                             frame_index: None,
                                             rtp_timestamp: u64::from(
                                                 packet.header.timestamp.wrapping_sub(u32::from(
@@ -5602,8 +5603,8 @@ fn run_nvst_webrtc_bundle(
                                 };
                             frames.push(EncodedMediaFrame {
                                 mid: audio.mid.clone(),
-                                codec: "opus".to_owned(),
-                                payload: primary,
+                                codec: "opus",
+                                payload: MediaPayload::Audio(primary),
                                 frame_index: None,
                                 rtp_timestamp: u64::from(packet.header.timestamp),
                                 clock_rate_hz: audio.clock_rate_hz,
@@ -6061,8 +6062,8 @@ fn forward_receive_event(
     if let NvstReceiveEvent::Frame(frame) = event {
         let media_frame = EncodedMediaFrame {
             mid: "nvst-video-0".to_owned(),
-            codec: frame.codec.label().to_owned(),
-            payload: Arc::from(frame.bytes),
+            codec: frame.codec.label(),
+            payload: MediaPayload::video(frame.bytes),
             frame_index: Some(frame.frame_index),
             rtp_timestamp: u64::from(frame.timestamp),
             clock_rate_hz: 90_000,
@@ -6717,7 +6718,7 @@ mod tests {
         );
         let red = parse_red_opus(&red_payload).expect("RED payload");
         assert_eq!(
-            red.redundant,
+            red.redundant.as_slice(),
             [RedOpusBlock {
                 timestamp_offset: 960,
                 payload: &[0x11, 0x22, 0x33],

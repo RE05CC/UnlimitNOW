@@ -110,13 +110,13 @@ impl Drop for AudioWorker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opennow_streamer_transport::NvstMediaConsumers;
+    use opennow_streamer_transport::{MediaPayload, NvstMediaConsumers};
 
     fn packet() -> EncodedMediaFrame {
         EncodedMediaFrame {
             mid: "0".into(),
-            codec: "opus".into(),
-            payload: Arc::from([1]),
+            codec: "opus",
+            payload: MediaPayload::Audio(Arc::from([1])),
             frame_index: None,
             rtp_timestamp: 960,
             clock_rate_hz: 48000,
