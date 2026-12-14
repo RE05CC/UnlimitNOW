@@ -1649,7 +1649,7 @@
     <string name="overlay_short_network">Tautan</string>
     <string name="overlay_short_ssid">Wi-Fi</string>
     <string name="overlay_short_resolution">Video</string>
-    <string name="overlay_short_codec">Kodek</string>
+    <string name="overlay_short_codec">Codec</string>
     <string name="overlay_short_server">Server</string>
     <string name="overlay_short_fps_gauge">Pengukur FPS</string>
     <string name="overlay_dock_active">Di bilah hitam</string>
@@ -1687,7 +1687,7 @@
     <string name="stream_profile_limit">Hapus profil tersimpan agar bisa menambah profil baru.</string>
     <string name="stream_profile_game_limit">Lepas tautan satu game sebelum menautkan game lain.</string>
     <string name="stream_profile_summary">%1$s · %2$d FPS · %3$d Mbps</string>
-    <string name="stream_profile_snapshot">Mencakup resolusi, rasio aspek, laju frame, bitrate, kodek, dan kualitas warna.</string>
+    <string name="stream_profile_snapshot">Mencakup resolusi, rasio aspek, laju frame, bitrate, codec, dan kualitas warna.</string>
     <string name="stream_profile_snapshot_invalid">Pilih resolusi dan rasio aspek yang didukung di pengaturan streaming sebelum menyimpan.</string>
     <string name="stream_profile_session_bitrate">Perubahan di sini hanya meminta batas baru untuk koneksi ini. Layanan mungkin menerapkannya saat negosiasi berikutnya. Profil tersimpan tidak berubah.</string>
     <string name="catalog_dns_title">Alamat server tidak tersedia</string>
