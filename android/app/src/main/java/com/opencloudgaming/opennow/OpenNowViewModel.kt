@@ -3518,7 +3518,7 @@ class OpenNowViewModel(application: Application) : AndroidViewModel(application)
             wallStart = System.currentTimeMillis(),
             elapsedStart = nowMs,
             startupToVideoMs = performanceStartupAtMs?.let { (nowMs - it).coerceAtLeast(0) },
-            targetFps = session.negotiatedStreamProfile?.fps?.takeIf { it > 0 } ?: settings.fps,
+            targetFps = current.streamCadenceFps(),
         )
     }
 

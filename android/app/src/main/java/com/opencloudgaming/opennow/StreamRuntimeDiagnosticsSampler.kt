@@ -34,7 +34,12 @@ internal class StreamRuntimeDiagnosticsSampler(
         val now = elapsedRealtimeMs()
         if (now - networkReadAtMs > 2 * NETWORK_SAMPLE_INTERVAL_MS) return null
         return if (now - deviceReadAtMs > DEVICE_SAMPLE_INTERVAL_MS + NETWORK_SAMPLE_INTERVAL_MS) {
-            status.copy(batteryPercent = null, batteryCharging = false)
+            status.copy(
+                batteryPercent = null,
+                batteryCharging = false,
+                batteryTemperatureC = null,
+                thermalStatus = AndroidThermalStatus.Unknown,
+            )
         } else status
     }
 
@@ -64,6 +69,8 @@ internal class StreamRuntimeDiagnosticsSampler(
                 snapshot.copy(
                     batteryPercent = lastStatus?.batteryPercent,
                     batteryCharging = lastStatus?.batteryCharging == true,
+                    batteryTemperatureC = lastStatus?.batteryTemperatureC,
+                    thermalStatus = lastStatus?.thermalStatus ?: AndroidThermalStatus.Unknown,
                 )
             }
             onSample(snapshot, includeDevice)

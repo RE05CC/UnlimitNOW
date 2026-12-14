@@ -109,6 +109,46 @@ class StreamRuntimeDiagnosticsSamplerTest {
     }
 
     @Test
+    fun networkRefreshReusesDeviceReadingsWithoutExtendingTheirLifetimeOrDuplicatingHistory() = runBlocking {
+        var now = 0L
+        val initial = AndroidRuntimeDiagnosticsSnapshot(
+            batteryPercent = 76,
+            batteryCharging = true,
+            batteryTemperatureC = 34.5f,
+            thermalStatus = AndroidThermalStatus.Light,
+        )
+        val network = AndroidRuntimeDiagnosticsSnapshot(networkKind = AndroidNetworkKind.Cellular)
+        val sampler = StreamRuntimeDiagnosticsSampler(
+            scope = this,
+            elapsedRealtimeMs = { now },
+            readSnapshot = { includeDevice ->
+                when {
+                    !includeDevice -> network
+                    now == 0L -> initial
+                    now == 30_000L -> error("Device service unavailable")
+                    else -> initial.copy(batteryTemperatureC = null, thermalStatus = AndroidThermalStatus.Unknown)
+                }
+            },
+        )
+        sampler.sampleIfDue { _, _ -> }!!.join()
+        for (time in listOf(5_000L, 25_000L, 30_000L, 35_000L)) {
+            now = time
+            sampler.sampleIfDue { sample, includeDevice ->
+                assertFalse(includeDevice)
+                assertSame(network, sample)
+            }!!.join()
+            assertEquals(initial.copy(networkKind = AndroidNetworkKind.Cellular), sampler.recentStatus())
+        }
+        now++
+        assertEquals(network, sampler.recentStatus())
+        now = 60_000L
+        sampler.sampleIfDue { _, _ -> }!!.join()
+        assertEquals(76, sampler.recentStatus()?.batteryPercent)
+        assertNull(sampler.recentStatus()?.batteryTemperatureC)
+        assertEquals(AndroidThermalStatus.Unknown, sampler.recentStatus()?.thermalStatus)
+    }
+
+    @Test
     fun failedOptionalServiceIsRetriedWithoutFailingTheOwner() = runBlocking {
         var now = 0L
         var attempts = 0
