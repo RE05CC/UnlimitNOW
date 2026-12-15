@@ -47,6 +47,21 @@ class NvstDecoderInputTest {
         third.release()
     }
 
+    @Test fun oversizedDirectFramesAreNotCachedAfterTheLastDecoderReferenceIsReleased() {
+        val input = NvstDecoderInput(borrowInput = false)
+        val first = input.frame(ByteBuffer.allocate(4 * 1024 * 1024 + 1), 1, true)
+        val oldBuffer = first.buffer
+        val thread = Thread { first.release() }
+        thread.start()
+        thread.join()
+        val next = input.frame(ByteBuffer.wrap(byteArrayOf(5, 6)), 2, false)
+        try {
+            assertNotSame(oldBuffer, next.buffer)
+            assertTrue(next.buffer.isDirect)
+            assertEquals(2, next.buffer.remaining())
+        } finally { next.release() }
+    }
+
     @Test fun unknownDecoderAndItsWrappersCannotOptIntoBorrowing() {
         val unknown = object : VideoDecoder {
             override fun initDecode(settings: VideoDecoder.Settings?, callback: VideoDecoder.Callback?) = VideoCodecStatus.OK

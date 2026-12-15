@@ -65,7 +65,7 @@ internal class MediaCodecSurfaceVideoDecoder(
 ) : VideoDecoder {
     private data class FrameInfo(val timestampNs: Long, val rotation: Int, val queuedAtMs: Long, val size: Int)
     private data class PendingFrame(val buffer: ByteBuffer, val info: FrameInfo)
-    private val encodedBuffers = SurfaceEncodedBufferPool()
+    private val encodedBuffers = EncodedFrameBufferPool()
     private val pendingFrames = java.util.ArrayDeque<PendingFrame>()
     private val inputSlots = java.util.ArrayDeque<Int>()
     private val lock = Any()
