@@ -314,7 +314,7 @@ fn run(
             video: sender.clone(),
             audio: audio_worker.consumer(),
         },
-        events.clone(),
+        events.worker_sink(),
         Some(socket),
         Some(rtc),
     )
@@ -326,7 +326,7 @@ fn run(
     };
     if config.mjolnir_udp_port().is_some() {
         receivers.video = Some(
-            spawn_nvst_mjolnir_receiver(video_socket, config, sender, events.clone())
+            spawn_nvst_mjolnir_receiver(video_socket, config, sender, events.worker_sink())
                 .map_err(|e| e.to_string())?,
         );
     }
@@ -352,6 +352,11 @@ fn run(
         }, Duration::from_secs(8)).map_err(|e| format!("{}: {}", e.code, e.message))?;
     }
     let _rtsp = prepared.finish().map_err(|e| e.message)?;
+    if state.stopped.load(Ordering::Acquire) {
+        return Ok(());
+    }
+    // A worker may have exited during PLAY, before Java sees a connection.
+    events.check_workers()?;
     feedback.set_application_ready(true);
     event(env, callback, "connected", "NVST encrypted UDP").map_err(|e| e.to_string())?;
     let mut last_stats = Instant::now();

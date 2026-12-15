@@ -8,6 +8,7 @@ use std::{
 
 const CAPACITY: usize = 128;
 const OVERFLOW: &str = "NVST control event budget exceeded; cloud session retained";
+const CLOSED: &str = "NVST media receiver closed";
 const TIMEOUT: &str = "NVST media timed out; cloud session retained";
 
 #[derive(Default)]
@@ -24,7 +25,35 @@ fn replaceable(event: &Event) -> bool {
     matches!(event, Event::ServerInput(_) | Event::RoundTripTime { .. })
 }
 
-impl NvstEventSink for AttachmentEvents {
+// Each indispensable worker owns exactly one sink. A sibling worker may
+// still hold the media channel open when control, audio or video has died.
+pub(crate) struct WorkerSink(AttachmentEvents);
+
+impl NvstEventSink for WorkerSink {
+    fn publish(&self, event: Event) {
+        self.0.publish(event);
+    }
+}
+
+impl Drop for WorkerSink {
+    fn drop(&mut self) {
+        self.0.fail(CLOSED);
+    }
+}
+
+impl AttachmentEvents {
+    pub(crate) fn worker_sink(&self) -> WorkerSink {
+        WorkerSink(self.clone())
+    }
+
+    fn fail(&self, message: &'static str) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .failure
+            .get_or_insert(message);
+    }
+
     fn publish(&self, event: Event) {
         // Frames already use their own bounded queue. A gap arms the shared
         // keyframe flag in invalidate_picture(). Replaying an old gap through
@@ -41,7 +70,7 @@ impl NvstEventSink for AttachmentEvents {
                 return;
             }
             Event::RecoveryNeeded(NvstRecovery::Timeout { .. }) => {
-                self.0.lock().unwrap().failure = Some(TIMEOUT);
+                self.fail(TIMEOUT);
                 return;
             }
             Event::ServerInput(_)
@@ -67,9 +96,12 @@ impl NvstEventSink for AttachmentEvents {
         }
         state.pending.push_back(event);
     }
-}
 
-impl AttachmentEvents {
+    // A non-Alliance session can complete PLAY before DTLS authentication.
+    pub(crate) fn check_workers(&self) -> Result<(), &'static str> {
+        self.authenticated().map(|_| ())
+    }
+
     pub(crate) fn authenticated(&self) -> Result<bool, &'static str> {
         let state = self.0.lock().unwrap();
         state.failure.map_or(Ok(state.authenticated), Err)
@@ -193,6 +225,32 @@ mod tests {
                 Some(Event::RoundTripTime { .. })
             ));
         }
+    }
+
+    #[test]
+    fn an_exited_worker_is_detected_while_the_other_media_sender_is_alive() {
+        let events = AttachmentEvents::default();
+        let bundle = events.worker_sink();
+        let video = events.worker_sink();
+        bundle.publish(Event::TransportReady("dtls"));
+        assert!(events.authenticated().unwrap());
+        drop(video);
+        bundle.publish(Event::InputReady(1));
+        assert_eq!(events.check_workers(), Err(CLOSED));
+        assert_eq!(events.take_batch(&mut VecDeque::new()), Err(CLOSED));
+        assert_eq!(events.authenticated(), Err(CLOSED));
+    }
+
+    #[test]
+    fn worker_shutdown_does_not_replace_the_reason_needed_for_resume() {
+        let events = AttachmentEvents::default();
+        let bundle = events.worker_sink();
+        bundle.publish(Event::RecoveryNeeded(NvstRecovery::Timeout {
+            idle_for: Duration::from_secs(8),
+        }));
+        drop(bundle);
+        assert_eq!(events.authenticated(), Err(TIMEOUT));
+        assert_eq!(events.take_batch(&mut VecDeque::new()), Err(TIMEOUT));
     }
 
     #[test]
