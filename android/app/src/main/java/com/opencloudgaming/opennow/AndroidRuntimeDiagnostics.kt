@@ -289,7 +289,7 @@ internal object AndroidRuntimeDiagnostics {
             } else {
                 networkBars(capabilities)
             },
-            cellularGeneration = if (kind == AndroidNetworkKind.Cellular) CellularNetworkStatus.displayLabel(context) else null,
+            cellularGeneration = CellularNetworkStatus.displayLabel(context, kind),
             downstreamKbps = capabilities?.linkDownstreamBandwidthKbps?.takeIf { it > 0 },
             wifiFrequencyMhz = if (kind == AndroidNetworkKind.Wifi) {
                 wifiFrequencyMhz(context, capabilities)

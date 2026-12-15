@@ -6,6 +6,10 @@ import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Owns the carrier-facing cellular generation shown by compact stream stats.
@@ -13,17 +17,24 @@ import android.telephony.TelephonyManager
  * it includes carrier display overrides such as 5G NSA and 5G+.
  */
 internal object CellularNetworkStatus {
-    @Volatile
-    private var displayLabel: String? = null
+    private val monitor = CellularDisplayMonitor(CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
-    @Volatile
-    private var monitoringStarted = false
-
-    private var retainedCallback: Any? = null
-
-    fun displayLabel(context: Context): String? {
-        startMonitoring(context.applicationContext)
-        return displayLabel
+    fun displayLabel(context: Context, kind: AndroidNetworkKind): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        if (kind != AndroidNetworkKind.Cellular) {
+            monitor.stop()
+            return null
+        }
+        val app = context.applicationContext
+        return monitor.sample { update ->
+            val telephony = app.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+                ?: return@sample null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                registerModernCallback(app, telephony, update)
+            } else {
+                registerAndroid11Listener(app, telephony, update)
+            }
+        }
     }
 
     fun signalBars(context: Context): Int? {
@@ -32,46 +43,37 @@ internal object CellularNetworkStatus {
         return runCatching { telephony.signalStrength?.level?.coerceIn(0, 4) }.getOrNull()
     }
 
-    @Synchronized
-    private fun startMonitoring(context: Context) {
-        if (monitoringStarted || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager ?: return
-        monitoringStarted = true
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                registerModernCallback(context, telephony)
-            } else {
-                registerAndroid11Listener(context, telephony)
-            }
-        }.onFailure {
-            monitoringStarted = false
-            retainedCallback = null
-        }
-    }
-
-    @android.annotation.TargetApi(Build.VERSION_CODES.S)
-    private fun registerModernCallback(context: Context, telephony: TelephonyManager) {
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun registerModernCallback(
+        context: Context,
+        telephony: TelephonyManager,
+        update: (String?) -> Unit,
+    ): AutoCloseable {
         val callback = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
             override fun onDisplayInfoChanged(displayInfo: TelephonyDisplayInfo) {
-                displayLabel = cellularGenerationLabel(displayInfo.networkType, displayInfo.overrideNetworkType)
+                update(cellularGenerationLabel(displayInfo.networkType, displayInfo.overrideNetworkType))
             }
         }
-        retainedCallback = callback
         telephony.registerTelephonyCallback(context.mainExecutor, callback)
+        return AutoCloseable { telephony.unregisterTelephonyCallback(callback) }
     }
 
     @Suppress("DEPRECATION")
-    @android.annotation.TargetApi(Build.VERSION_CODES.R)
-    private fun registerAndroid11Listener(context: Context, telephony: TelephonyManager) {
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun registerAndroid11Listener(
+        context: Context,
+        telephony: TelephonyManager,
+        update: (String?) -> Unit,
+    ): AutoCloseable {
         // Diagnostics may start on an IO worker, which has no Looper. Deliver callbacks through
         // the main executor just like the Android 12+ registration path.
         val listener = object : PhoneStateListener(context.mainExecutor) {
             override fun onDisplayInfoChanged(displayInfo: TelephonyDisplayInfo) {
-                displayLabel = cellularGenerationLabel(displayInfo.networkType, displayInfo.overrideNetworkType)
+                update(cellularGenerationLabel(displayInfo.networkType, displayInfo.overrideNetworkType))
             }
         }
-        retainedCallback = listener
         telephony.listen(listener, PhoneStateListener.LISTEN_DISPLAY_INFO_CHANGED)
+        return AutoCloseable { telephony.listen(listener, PhoneStateListener.LISTEN_NONE) }
     }
 }
 
