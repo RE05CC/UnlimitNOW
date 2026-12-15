@@ -1843,4 +1843,23 @@
     <string name="tv_pair_trust_help">Necessário para transferir uma conta ou controlar as definições e sessões da TV a partir do telemóvel.</string>
     <string name="tv_pair_cancel">Cancelar emparelhamento</string>
     <string name="tv_pair_disconnect">Desligar telemóvel</string>
+    <string name="session_warning_minutes">Tempo restante nesta sessão, %1$d min</string>
+    <string name="session_countdown_tier">Contagem decrescente %1$s</string>
+    <string name="session_time_tier">Sessão %1$s</string>
+    <string name="session_full_limit">Limite de sessão de %1$s</string>
+    <string name="session_stopwatch_detail">Cronómetro da sessão</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s h</string>
+    <string name="usage_session">Sessão</string>
+    <string name="usage_countdown">Contagem decrescente</string>
+    <string name="usage_stopwatch">Cronómetro</string>
+    <string name="usage_monthly_left">Restante este mês</string>
+    <string name="usage_of">de %1$s</string>
+    <string name="usage_paid_plans">Planos pagos</string>
+    <string name="usage_refresh">Atualizar conta</string>
+    <string name="usage_used">%1$s de utilização</string>
+    <string name="usage_fraction">%1$s de %2$s</string>
+    <string name="usage_progress">Tempo de jogo mensal utilizado, %1$s</string>
+    <string name="usage_paid_hint">Nos planos pagos, o tempo de jogo mensal aparece aqui quando a NVIDIA o disponibiliza.</string>
+    <string name="usage_refresh_hint">Depois de iniciar sessão, atualize a conta para ver o tempo de jogo mensal.</string>
 </resources>

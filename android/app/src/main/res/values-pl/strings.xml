@@ -1850,4 +1850,23 @@
     <string name="tv_pair_trust_help">Wymagane do przeniesienia konta lub sterowania ustawieniami i sesjami telewizora z telefonu.</string>
     <string name="tv_pair_cancel">Anuluj parowanie</string>
     <string name="tv_pair_disconnect">Odłącz telefon</string>
+    <string name="session_warning_minutes">Pozostały czas sesji to %1$d min</string>
+    <string name="session_countdown_tier">Odliczanie dla %1$s</string>
+    <string name="session_time_tier">Sesja %1$s</string>
+    <string name="session_full_limit">Limit sesji to %1$s</string>
+    <string name="session_stopwatch_detail">Stoper sesji</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s godz.</string>
+    <string name="usage_session">Sesja</string>
+    <string name="usage_countdown">Odliczanie</string>
+    <string name="usage_stopwatch">Stoper</string>
+    <string name="usage_monthly_left">Pozostało w miesiącu</string>
+    <string name="usage_of">z %1$s</string>
+    <string name="usage_paid_plans">Płatne plany</string>
+    <string name="usage_refresh">Odśwież konto</string>
+    <string name="usage_used">Wykorzystano %1$s</string>
+    <string name="usage_fraction">%1$s z %2$s</string>
+    <string name="usage_progress">Wykorzystany miesięczny czas gry, %1$s</string>
+    <string name="usage_paid_hint">W płatnych planach pojawi się tu miesięczny czas gry, gdy udostępni go NVIDIA.</string>
+    <string name="usage_refresh_hint">Po zalogowaniu odśwież konto, aby zobaczyć miesięczny czas gry.</string>
 </resources>

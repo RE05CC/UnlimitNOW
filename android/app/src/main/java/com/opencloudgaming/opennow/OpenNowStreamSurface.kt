@@ -54,6 +54,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -235,7 +237,9 @@ internal fun StreamScreen(
     )
     val fallbackSessionStartedAtMs = remember(streamSessionId) { System.currentTimeMillis() }
     val sessionStartedAtMs = session?.timerStartedAtMs ?: fallbackSessionStartedAtMs
-    var timerNowMs by remember(streamSessionId) { mutableStateOf(System.currentTimeMillis()) }
+    val timerEnabled = state.settings.sessionCounterEnabled
+    val timerVisible = (controlsOpen && timerEnabled) || (statsVisible && state.settings.streamStatsMetrics.playtime)
+    var timerNowMs by remember(streamSessionId, timerVisible) { mutableLongStateOf(System.currentTimeMillis()) }
     val smartSessionLimit = smartSessionLimitFor(state.subscriptionInfo, state.authSession?.user?.membershipTier)
     val buttonToneEnabled = state.settings.controllerUiSounds
     val stretchToFit = state.settings.stretchStreamToFit
@@ -720,26 +724,25 @@ internal fun StreamScreen(
         }
     }
 
-    LaunchedEffect(streamReady, state.settings.sessionCounterEnabled, state.settings.streamStatsMetrics.playtime, statsVisible, streamSessionId, sessionStartedAtMs, smartSessionLimit) {
-        var previousRemainingSeconds: Int? = null
-        val sentSessionWarnings = mutableSetOf<Int>()
-        while (streamReady && (state.settings.sessionCounterEnabled || (statsVisible && state.settings.streamStatsMetrics.playtime))) {
+    val timerWarnings = remember(streamReady, streamSessionId, sessionStartedAtMs, smartSessionLimit, timerEnabled) {
+        SessionTimerWarnings()
+    }
+    val resources = LocalResources.current
+    LaunchedEffect(timerWarnings, timerVisible, resources) {
+        while (streamReady && (timerEnabled || timerVisible)) {
             val nowMs = System.currentTimeMillis()
-            timerNowMs = nowMs
-            if (state.settings.sessionCounterEnabled) {
-                val remainingSeconds = sessionRemainingSeconds(smartSessionLimit, sessionStartedAtMs, nowMs)
-                sessionWarningThresholdCrossed(previousRemainingSeconds, remainingSeconds)?.let { thresholdSeconds ->
-                    if (sentSessionWarnings.add(thresholdSeconds)) {
-                        Toast.makeText(
-                            context,
-                            "${formatSessionWarningThreshold(thresholdSeconds)} left in this session",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
+            if (timerVisible) timerNowMs = nowMs
+            val remainingSeconds = sessionRemainingSeconds(smartSessionLimit, sessionStartedAtMs, nowMs)
+            if (timerEnabled) {
+                timerWarnings.advance(remainingSeconds)?.let { thresholdSeconds ->
+                    Toast.makeText(
+                        context,
+                        resources.getString(R.string.session_warning_minutes, thresholdSeconds / 60),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
-                previousRemainingSeconds = remainingSeconds
             }
-            delay(1000L)
+            delay(sessionTimerDelayMs(nowMs - sessionStartedAtMs, remainingSeconds, timerVisible))
         }
     }
 
@@ -1167,7 +1170,7 @@ internal fun StreamScreen(
                 StreamControlsPanel(
                     gameTitle = game?.title ?: stringResource(R.string.settings_section_stream),
                     sessionBitrateMbps = sessionBitrate.takeIf { state.sessionVideoOverride },
-                    status = (state.queuePosition?.let { "Queue $it" } ?: streamState).takeUnless(::shouldHideStreamStatusText),
+                    status = (state.queuePosition?.let { stringResource(R.string.queue_position, it) } ?: streamState).takeUnless(::shouldHideStreamStatusText),
                     settings = state.settings,
                     tvProfile = tvProfile,
                     touchControlsVisible = touchControlsVisible,
@@ -1580,24 +1583,26 @@ internal enum class StreamGuideStep {
     PressDone,
 }
 
+@Composable
 private fun sessionTimerDisplay(limit: SmartSessionLimit, startedAtMs: Long, nowMs: Long): SessionTimerDisplay {
     val elapsedSeconds = sessionElapsedSeconds(startedAtMs, nowMs)
     val limitSeconds = limit.limitHours * 60 * 60
     val remainingSeconds = sessionRemainingSeconds(limit, startedAtMs, nowMs)
     val warning = remainingSeconds <= 10 * 60
     val progress = if (limitSeconds > 0) (elapsedSeconds.toFloat() / limitSeconds).coerceIn(0f, 1f) else 0f
+    val hours = formatPlayTimeHours(limit.limitHours.toDouble())
     return when (limit.mode) {
         SessionTimerMode.Countdown -> SessionTimerDisplay(
-            label = "${limit.tierLabel} countdown",
+            label = stringResource(R.string.session_countdown_tier, limit.tierLabel),
             value = formatSessionTimerDuration(remainingSeconds),
-            detail = "${limit.limitHours}h session limit",
+            detail = stringResource(R.string.session_full_limit, hours),
             progress = progress,
             warning = warning,
         )
         SessionTimerMode.Stopwatch -> SessionTimerDisplay(
-            label = "${limit.tierLabel} session",
-            value = "${formatSessionTimerDuration(elapsedSeconds)} / ${limit.limitHours}h",
-            detail = "Session stopwatch",
+            label = stringResource(R.string.session_time_tier, limit.tierLabel),
+            value = stringResource(R.string.session_timer_value, formatSessionTimerDuration(elapsedSeconds), hours),
+            detail = stringResource(R.string.session_stopwatch_detail),
             progress = progress,
             warning = warning,
         )
@@ -1666,11 +1671,6 @@ internal fun formatSessionTimerDuration(totalSeconds: Int): String {
     } else {
         "%d:%02d".format(Locale.US, minutes, remainingSeconds)
     }
-}
-
-private fun formatSessionWarningThreshold(thresholdSeconds: Int): String {
-    val minutes = thresholdSeconds / 60
-    return if (minutes == 1) "1 minute" else "$minutes minutes"
 }
 
 @Composable

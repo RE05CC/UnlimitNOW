@@ -1836,4 +1836,23 @@
     <string name="tv_pair_trust_help">Erforderlich, um ein Konto zu übertragen oder TV-Einstellungen und Sitzungen vom Smartphone aus zu steuern.</string>
     <string name="tv_pair_cancel">Kopplung abbrechen</string>
     <string name="tv_pair_disconnect">Smartphone trennen</string>
+    <string name="session_warning_minutes">Noch %1$d Min. in dieser Sitzung</string>
+    <string name="session_countdown_tier">%1$s-Countdown</string>
+    <string name="session_time_tier">%1$s-Sitzung</string>
+    <string name="session_full_limit">Sitzungslimit von %1$s</string>
+    <string name="session_stopwatch_detail">Stoppuhr für die Sitzung</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s Std.</string>
+    <string name="usage_session">Sitzung</string>
+    <string name="usage_countdown">Countdown</string>
+    <string name="usage_stopwatch">Stoppuhr</string>
+    <string name="usage_monthly_left">Restzeit im Monat</string>
+    <string name="usage_of">von %1$s</string>
+    <string name="usage_paid_plans">Kostenpflichtige Tarife</string>
+    <string name="usage_refresh">Konto aktualisieren</string>
+    <string name="usage_used">%1$s genutzt</string>
+    <string name="usage_fraction">%1$s von %2$s</string>
+    <string name="usage_progress">Genutzte monatliche Spielzeit, %1$s</string>
+    <string name="usage_paid_hint">Bei kostenpflichtigen Tarifen erscheint hier die monatliche Spielzeit, sobald NVIDIA sie meldet.</string>
+    <string name="usage_refresh_hint">Aktualisiere nach der Anmeldung dein Konto, um die monatliche Spielzeit zu sehen.</string>
 </resources>

@@ -1826,4 +1826,23 @@
     <string name="tv_pair_trust_help">Diperlukan untuk mentransfer akun atau mengontrol pengaturan dan sesi TV dari ponsel.</string>
     <string name="tv_pair_cancel">Batalkan penyandingan</string>
     <string name="tv_pair_disconnect">Putuskan koneksi ponsel</string>
+    <string name="session_warning_minutes">Sisa waktu sesi ini %1$d mnt</string>
+    <string name="session_countdown_tier">Hitung mundur %1$s</string>
+    <string name="session_time_tier">Sesi %1$s</string>
+    <string name="session_full_limit">Batas sesi %1$s</string>
+    <string name="session_stopwatch_detail">Stopwatch sesi</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s jam</string>
+    <string name="usage_session">Sesi</string>
+    <string name="usage_countdown">Hitung mundur</string>
+    <string name="usage_stopwatch">Stopwatch</string>
+    <string name="usage_monthly_left">Sisa bulan ini</string>
+    <string name="usage_of">dari %1$s</string>
+    <string name="usage_paid_plans">Paket berbayar</string>
+    <string name="usage_refresh">Muat ulang akun</string>
+    <string name="usage_used">%1$s terpakai</string>
+    <string name="usage_fraction">%1$s dari %2$s</string>
+    <string name="usage_progress">Waktu bermain bulanan terpakai %1$s</string>
+    <string name="usage_paid_hint">Untuk paket berbayar, waktu bermain bulanan muncul di sini saat NVIDIA menyediakannya.</string>
+    <string name="usage_refresh_hint">Setelah masuk, muat ulang akun untuk melihat waktu bermain bulanan.</string>
 </resources>

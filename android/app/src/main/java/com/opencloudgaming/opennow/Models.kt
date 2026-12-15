@@ -205,9 +205,8 @@ internal fun sessionRemainingSeconds(limit: SmartSessionLimit, startedAtMs: Long
 
 internal fun sessionWarningThresholdCrossed(previousRemainingSeconds: Int?, remainingSeconds: Int): Int? {
     val previous = previousRemainingSeconds ?: return null
-    return SESSION_WARNING_THRESHOLDS_SECONDS
-        .filter { threshold -> previous > threshold && remainingSeconds <= threshold }
-        .minOrNull()
+    // Thresholds are ordered from earliest to latest. Skip older notices after a long pause.
+    return SESSION_WARNING_THRESHOLDS_SECONDS.lastOrNull { previous > it && remainingSeconds <= it }
 }
 
 @Serializable

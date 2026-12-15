@@ -1829,4 +1829,23 @@
     <string name="tv_pair_trust_help">スマートフォンからアカウントを転送したり、テレビの設定やセッションを操作したりするために必要です。</string>
     <string name="tv_pair_cancel">ペア設定をキャンセル</string>
     <string name="tv_pair_disconnect">スマートフォンを切断</string>
+    <string name="session_warning_minutes">このセッションの残り時間は %1$d 分です</string>
+    <string name="session_countdown_tier">%1$s のカウントダウン</string>
+    <string name="session_time_tier">%1$s セッション</string>
+    <string name="session_full_limit">セッションの上限は %1$s</string>
+    <string name="session_stopwatch_detail">セッションの経過時間</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s 時間</string>
+    <string name="usage_session">セッション</string>
+    <string name="usage_countdown">カウントダウン</string>
+    <string name="usage_stopwatch">ストップウォッチ</string>
+    <string name="usage_monthly_left">今月の残り時間</string>
+    <string name="usage_of">上限 %1$s</string>
+    <string name="usage_paid_plans">有料プラン</string>
+    <string name="usage_refresh">アカウントを更新</string>
+    <string name="usage_used">%1$s 使用済み</string>
+    <string name="usage_fraction">%2$s のうち %1$s</string>
+    <string name="usage_progress">今月のプレイ時間の使用率 %1$s</string>
+    <string name="usage_paid_hint">有料プランでは、NVIDIA が提供する月間プレイ時間がここに表示されます。</string>
+    <string name="usage_refresh_hint">サインイン後、アカウントを更新して月間プレイ時間を確認してください。</string>
 </resources>

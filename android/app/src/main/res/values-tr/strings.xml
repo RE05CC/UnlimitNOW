@@ -1836,4 +1836,23 @@
     <string name="tv_pair_trust_help">Hesap aktarmak veya TV ayarlarını ve oturumlarını telefondan yönetmek için gereklidir.</string>
     <string name="tv_pair_cancel">Eşlemeyi iptal et</string>
     <string name="tv_pair_disconnect">Telefon bağlantısını kes</string>
+    <string name="session_warning_minutes">Bu oturumda %1$d dk. kaldı</string>
+    <string name="session_countdown_tier">%1$s geri sayımı</string>
+    <string name="session_time_tier">%1$s oturumu</string>
+    <string name="session_full_limit">Oturum sınırı %1$s</string>
+    <string name="session_stopwatch_detail">Oturum kronometresi</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s sa.</string>
+    <string name="usage_session">Oturum</string>
+    <string name="usage_countdown">Geri sayım</string>
+    <string name="usage_stopwatch">Kronometre</string>
+    <string name="usage_monthly_left">Bu ay kalan</string>
+    <string name="usage_of">Toplam %1$s</string>
+    <string name="usage_paid_plans">Ücretli planlar</string>
+    <string name="usage_refresh">Hesabı yenile</string>
+    <string name="usage_used">%1$s kullanıldı</string>
+    <string name="usage_fraction">%2$s sürenin %1$s kadarı</string>
+    <string name="usage_progress">Kullanılan aylık oyun süresi, %1$s</string>
+    <string name="usage_paid_hint">Ücretli planlarda aylık oyun süresi NVIDIA tarafından bildirildiğinde burada görünür.</string>
+    <string name="usage_refresh_hint">Oturum açtıktan sonra aylık oyun süresini görmek için hesabı yenileyin.</string>
 </resources>

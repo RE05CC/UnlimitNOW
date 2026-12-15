@@ -34,17 +34,21 @@ internal class SessionTimerAnchorStore(context: Context) {
         preferredStartedAtMs: Long? = null,
         nowMs: Long = System.currentTimeMillis(),
     ): Long = synchronized(lock) {
+        val savedSessionId = prefs.getString(KEY_SESSION_ID, null)
+        val savedStartedAtMs = prefs.getLong(KEY_STARTED_AT_MS, 0L)
         val startedAtMs = resolveSessionTimerStartedAtMs(
             sessionId = sessionId,
-            persistedSessionId = prefs.getString(KEY_SESSION_ID, null),
-            persistedStartedAtMs = prefs.getLong(KEY_STARTED_AT_MS, 0L),
+            persistedSessionId = savedSessionId,
+            persistedStartedAtMs = savedStartedAtMs,
             preferredStartedAtMs = preferredStartedAtMs,
             nowMs = nowMs,
         )
-        prefs.edit()
-            .putString(KEY_SESSION_ID, sessionId)
-            .putLong(KEY_STARTED_AT_MS, startedAtMs)
-            .commit()
+        if (savedSessionId != sessionId || savedStartedAtMs != startedAtMs) {
+            prefs.edit()
+                .putString(KEY_SESSION_ID, sessionId)
+                .putLong(KEY_STARTED_AT_MS, startedAtMs)
+                .apply()
+        }
         startedAtMs
     }
 
@@ -54,7 +58,7 @@ internal class SessionTimerAnchorStore(context: Context) {
                 prefs.edit()
                     .remove(KEY_SESSION_ID)
                     .remove(KEY_STARTED_AT_MS)
-                    .commit()
+                    .apply()
             }
         }
     }

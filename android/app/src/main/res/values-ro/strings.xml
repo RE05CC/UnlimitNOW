@@ -1843,4 +1843,23 @@
     <string name="tv_pair_trust_help">Necesar pentru a transfera un cont sau pentru a controla de pe telefon setările și sesiunile televizorului.</string>
     <string name="tv_pair_cancel">Anulează asocierea</string>
     <string name="tv_pair_disconnect">Deconectează telefonul</string>
+    <string name="session_warning_minutes">Timp rămas în sesiune, %1$d min</string>
+    <string name="session_countdown_tier">Numărătoare inversă %1$s</string>
+    <string name="session_time_tier">Sesiune %1$s</string>
+    <string name="session_full_limit">Limita sesiunii este de %1$s</string>
+    <string name="session_stopwatch_detail">Cronometrul sesiunii</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s h</string>
+    <string name="usage_session">Sesiune</string>
+    <string name="usage_countdown">Numărătoare inversă</string>
+    <string name="usage_stopwatch">Cronometru</string>
+    <string name="usage_monthly_left">Rămas luna aceasta</string>
+    <string name="usage_of">din %1$s</string>
+    <string name="usage_paid_plans">Planuri cu plată</string>
+    <string name="usage_refresh">Actualizează contul</string>
+    <string name="usage_used">Timp folosit, %1$s</string>
+    <string name="usage_fraction">%1$s din %2$s</string>
+    <string name="usage_progress">Timp lunar de joc folosit, %1$s</string>
+    <string name="usage_paid_hint">Pentru planurile cu plată, timpul lunar de joc apare aici când NVIDIA îl comunică.</string>
+    <string name="usage_refresh_hint">După conectare, actualizează contul pentru a vedea timpul lunar de joc.</string>
 </resources>

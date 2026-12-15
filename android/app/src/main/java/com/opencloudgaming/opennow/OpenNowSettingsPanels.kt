@@ -72,7 +72,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Spacer
-import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.launch
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -996,32 +997,35 @@ private fun AccountPlayTimeStatsPanel(subscriptionInfo: SubscriptionInfo?, fallb
             Text(stringResource(R.string.account_play_time_stats), color = SettingsText, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 UsageMetricTile(
-                    label = "Session",
-                    value = "${sessionLimit.limitHours}h",
+                    label = stringResource(R.string.usage_session),
+                    value = formatPlayTimeHours(sessionLimit.limitHours.toDouble()),
                     detail = when (sessionLimit.mode) {
-                        SessionTimerMode.Countdown -> "countdown"
-                        SessionTimerMode.Stopwatch -> "stopwatch"
+                        SessionTimerMode.Countdown -> stringResource(R.string.usage_countdown)
+                        SessionTimerMode.Stopwatch -> stringResource(R.string.usage_stopwatch)
                     },
                     modifier = Modifier.weight(1f),
                 )
                 UsageMetricTile(
-                    label = "Monthly left",
-                    value = monthlyRemaining?.let(::formatPlayTimeHours) ?: "--",
-                    detail = monthlyLimit?.let { "of ${formatPlayTimeHours(it)}" } ?: if (freePlan) "paid plans" else "refresh account",
+                    label = stringResource(R.string.usage_monthly_left),
+                    value = monthlyRemaining?.let { formatPlayTimeHours(it) } ?: "--",
+                    detail = monthlyLimit?.let { stringResource(R.string.usage_of, formatPlayTimeHours(it)) }
+                        ?: stringResource(if (freePlan) R.string.usage_paid_plans else R.string.usage_refresh),
                     modifier = Modifier.weight(1f),
                 )
             }
             if (progressFraction != null && monthlyLimit != null) {
+                val percent = formatPlayTimePercent(progressFraction)
+                val progressDescription = stringResource(R.string.usage_progress, percent)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            "${formatPlayTimeHours(usedHours ?: 0.0)} used",
+                            stringResource(R.string.usage_used, formatPlayTimeHours(usedHours ?: 0.0)),
                             color = SettingsTextMuted,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            "${formatPlayTimePercent(progressFraction)} of ${formatPlayTimeHours(monthlyLimit)}",
+                            stringResource(R.string.usage_fraction, percent, formatPlayTimeHours(monthlyLimit)),
                             color = SettingsTextMuted,
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -1033,7 +1037,7 @@ private fun AccountPlayTimeStatsPanel(subscriptionInfo: SubscriptionInfo?, fallb
                             .clip(RoundedCornerShape(999.dp))
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
                             .semantics {
-                                contentDescription = "Monthly play time ${formatPlayTimePercent(progressFraction)} used"
+                                contentDescription = progressDescription
                                 progressBarRangeInfo = ProgressBarRangeInfo(progressFraction, 0f..1f)
                             },
                     ) {
@@ -1053,11 +1057,7 @@ private fun AccountPlayTimeStatsPanel(subscriptionInfo: SubscriptionInfo?, fallb
                 }
             } else {
                 Text(
-                    if (freePlan) {
-                        "Paid plans show monthly play-time usage here when NVIDIA reports it."
-                    } else {
-                        "Refresh Account settings after sign-in to load monthly play-time usage."
-                    },
+                    stringResource(if (freePlan) R.string.usage_paid_hint else R.string.usage_refresh_hint),
                     color = SettingsTextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1413,15 +1413,23 @@ private fun storageUsageFraction(usedGb: Double?, totalGb: Double?): Float? {
 private fun formatStoragePercent(fraction: Float): String =
     "${(fraction * 100).roundToInt().coerceIn(0, 100)}%"
 
-private fun formatPlayTimeHours(value: Double): String =
-    if (value >= 10.0 || value % 1.0 == 0.0) {
-        "${value.roundToInt()}h"
-    } else {
-        "%.1fh".format(Locale.US, value)
+@Composable
+internal fun formatPlayTimeHours(value: Double): String {
+    val locale = LocalResources.current.configuration.locales[0] ?: Locale.getDefault()
+    val hours = remember(locale, value) {
+        val pattern = if (value >= 10.0 || value % 1.0 == 0.0) "%.0f" else "%.1f"
+        pattern.format(locale, value)
     }
+    return stringResource(R.string.session_hours, hours)
+}
 
-private fun formatPlayTimePercent(fraction: Float): String =
-    "${(fraction * 100).roundToInt().coerceIn(0, 100)}%"
+@Composable
+private fun formatPlayTimePercent(fraction: Float): String {
+    val locale = LocalResources.current.configuration.locales[0] ?: Locale.getDefault()
+    return remember(locale, fraction) {
+        java.text.NumberFormat.getPercentInstance(locale).format(fraction.coerceIn(0f, 1f).toDouble())
+    }
+}
 
 private fun connectorStatusText(connector: AccountConnector): String {
     if (!connector.isLinked) return if (connector.required) "Required for some games" else "Available to connect"
@@ -1888,11 +1896,9 @@ internal fun BatteryOptimizationPanel() {
     val context = LocalContext.current
     var isIgnoring by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            isIgnoring = isIgnoringBatteryOptimizations(context)
-            delay(1000L)
-        }
+    // Android returns to this panel after the system power dialog or settings screen.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isIgnoring = isIgnoringBatteryOptimizations(context)
     }
 
     Column(

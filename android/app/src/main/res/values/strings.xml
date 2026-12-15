@@ -1219,4 +1219,23 @@
     <string name="tv_pair_trust_help">Required to transfer an account or control TV settings and sessions from the phone.</string>
     <string name="tv_pair_cancel">Cancel pairing</string>
     <string name="tv_pair_disconnect">Disconnect phone</string>
+    <string name="session_warning_minutes">%1$d min left in this session</string>
+    <string name="session_countdown_tier">%1$s countdown</string>
+    <string name="session_time_tier">%1$s session</string>
+    <string name="session_full_limit">%1$s session limit</string>
+    <string name="session_stopwatch_detail">Session stopwatch</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$sh</string>
+    <string name="usage_session">Session</string>
+    <string name="usage_countdown">Countdown</string>
+    <string name="usage_stopwatch">Stopwatch</string>
+    <string name="usage_monthly_left">Monthly time left</string>
+    <string name="usage_of">of %1$s</string>
+    <string name="usage_paid_plans">Paid plans</string>
+    <string name="usage_refresh">Refresh account</string>
+    <string name="usage_used">%1$s used</string>
+    <string name="usage_fraction">%1$s of %2$s</string>
+    <string name="usage_progress">Monthly play time used, %1$s</string>
+    <string name="usage_paid_hint">On paid plans, monthly play time appears here when NVIDIA reports it.</string>
+    <string name="usage_refresh_hint">After signing in, refresh your account to see monthly play time.</string>
 </resources>

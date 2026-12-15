@@ -1829,4 +1829,23 @@
     <string name="tv_pair_trust_help">从手机转移账号或控制电视设置和会话前，必须信任此手机。</string>
     <string name="tv_pair_cancel">取消配对</string>
     <string name="tv_pair_disconnect">断开手机连接</string>
+    <string name="session_warning_minutes">本次会话还剩 %1$d 分钟</string>
+    <string name="session_countdown_tier">%1$s 倒计时</string>
+    <string name="session_time_tier">%1$s 会话</string>
+    <string name="session_full_limit">单次会话时限为 %1$s</string>
+    <string name="session_stopwatch_detail">会话秒表</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s 小时</string>
+    <string name="usage_session">会话</string>
+    <string name="usage_countdown">倒计时</string>
+    <string name="usage_stopwatch">秒表</string>
+    <string name="usage_monthly_left">本月剩余时长</string>
+    <string name="usage_of">共 %1$s</string>
+    <string name="usage_paid_plans">付费方案</string>
+    <string name="usage_refresh">刷新账户</string>
+    <string name="usage_used">已用 %1$s</string>
+    <string name="usage_fraction">共 %2$s，已用 %1$s</string>
+    <string name="usage_progress">本月游戏时长已使用 %1$s</string>
+    <string name="usage_paid_hint">对于付费方案，NVIDIA 提供每月游戏时长后，此处会显示相关数据。</string>
+    <string name="usage_refresh_hint">登录后刷新账户即可查看每月游戏时长。</string>
 </resources>

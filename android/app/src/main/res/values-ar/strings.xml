@@ -1864,4 +1864,23 @@
     <string name="tv_pair_trust_help">مطلوب لنقل حساب أو التحكم في إعدادات التلفزيون وجلساته من الهاتف.</string>
     <string name="tv_pair_cancel">إلغاء الاقتران</string>
     <string name="tv_pair_disconnect">قطع اتصال الهاتف</string>
+    <string name="session_warning_minutes">الوقت المتبقي في الجلسة %1$d د</string>
+    <string name="session_countdown_tier">العد التنازلي لباقتك %1$s</string>
+    <string name="session_time_tier">جلسة %1$s</string>
+    <string name="session_full_limit">حد الجلسة %1$s</string>
+    <string name="session_stopwatch_detail">ساعة إيقاف الجلسة</string>
+    <string name="session_timer_value">%1$s من %2$s</string>
+    <string name="session_hours">%1$s س</string>
+    <string name="usage_session">الجلسة</string>
+    <string name="usage_countdown">عد تنازلي</string>
+    <string name="usage_stopwatch">ساعة إيقاف</string>
+    <string name="usage_monthly_left">المتبقي هذا الشهر</string>
+    <string name="usage_of">من %1$s</string>
+    <string name="usage_paid_plans">الباقات المدفوعة</string>
+    <string name="usage_refresh">تحديث الحساب</string>
+    <string name="usage_used">المستخدم %1$s</string>
+    <string name="usage_fraction">%1$s من %2$s</string>
+    <string name="usage_progress">المستخدم من وقت اللعب الشهري %1$s</string>
+    <string name="usage_paid_hint">يظهر وقت اللعب الشهري للباقات المدفوعة هنا عندما توفره NVIDIA.</string>
+    <string name="usage_refresh_hint">بعد تسجيل الدخول، حدّث حسابك لعرض وقت اللعب الشهري.</string>
 </resources>

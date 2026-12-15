@@ -1850,4 +1850,23 @@
     <string name="tv_pair_trust_help">Необходимо для переноса аккаунта или управления настройками и сеансами телевизора с телефона.</string>
     <string name="tv_pair_cancel">Отменить сопряжение</string>
     <string name="tv_pair_disconnect">Отключить телефон</string>
+    <string name="session_warning_minutes">До конца сеанса %1$d мин</string>
+    <string name="session_countdown_tier">Обратный отсчёт %1$s</string>
+    <string name="session_time_tier">Сеанс %1$s</string>
+    <string name="session_full_limit">Лимит сеанса %1$s</string>
+    <string name="session_stopwatch_detail">Секундомер сеанса</string>
+    <string name="session_timer_value">%1$s / %2$s</string>
+    <string name="session_hours">%1$s ч</string>
+    <string name="usage_session">Сеанс</string>
+    <string name="usage_countdown">Обратный отсчёт</string>
+    <string name="usage_stopwatch">Секундомер</string>
+    <string name="usage_monthly_left">Остаток на месяц</string>
+    <string name="usage_of">из %1$s</string>
+    <string name="usage_paid_plans">Платные тарифы</string>
+    <string name="usage_refresh">Обновить аккаунт</string>
+    <string name="usage_used">Использовано %1$s</string>
+    <string name="usage_fraction">%1$s из %2$s</string>
+    <string name="usage_progress">Использовано игрового времени за месяц, %1$s</string>
+    <string name="usage_paid_hint">На платных тарифах здесь появится игровое время за месяц, когда NVIDIA предоставит данные.</string>
+    <string name="usage_refresh_hint">После входа обновите аккаунт, чтобы увидеть игровое время за месяц.</string>
 </resources>
