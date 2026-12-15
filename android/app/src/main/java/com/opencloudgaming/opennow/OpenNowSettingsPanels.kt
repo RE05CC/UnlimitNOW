@@ -1091,6 +1091,7 @@ internal fun AndroidUpdateNoticeRow(
     onDismiss: () -> Unit,
 ) {
     val noticeKey = update.visibleNoticeKey(dismissedKey) ?: return
+    val dismissDescription = stringResource(R.string.update_dismiss_notice, noticeKey.takeLast(12))
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -1113,7 +1114,7 @@ internal fun AndroidUpdateNoticeRow(
             }
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.semantics { contentDescription = "Dismiss update ${noticeKey.takeLast(12)}" },
+                modifier = Modifier.semantics { contentDescription = dismissDescription },
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_clear),

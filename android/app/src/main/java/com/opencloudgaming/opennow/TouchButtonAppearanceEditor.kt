@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
@@ -67,18 +68,18 @@ internal val LocalTouchButtonAppearances = staticCompositionLocalOf<Map<String, 
 private fun touchButtonName(key: String, touch: AndroidTouchSettings): String = when {
     key.startsWith("keyboard_custom_") -> {
         touch.keyboardButtons.firstOrNull { it.appearanceKey() == key }
-            ?.let { button -> keyboardButtonOption(button.actionId)?.label } ?: key
+            ?.let { button -> keyboardButtonOption(button.actionId)?.displayName(LocalResources.current) } ?: key
     }
-    key == "keyboard_lmb" -> "Mouse left button"
-    key == "keyboard_mmb" -> "Mouse middle button"
-    key == "keyboard_rmb" -> "Mouse right button"
-    key == "keyboard_shift" -> "Shift key"
-    key == "keyboard_ctrl" -> "Ctrl key"
-    key == "keyboard_f" -> "F key"
-    key == "keyboard_q" -> "Q key"
+    key == "keyboard_lmb" -> stringResource(R.string.key_mouse_left)
+    key == "keyboard_mmb" -> stringResource(R.string.key_mouse_middle)
+    key == "keyboard_rmb" -> stringResource(R.string.key_mouse_right)
+    key == "keyboard_shift" -> stringResource(R.string.key_named, "Shift")
+    key == "keyboard_ctrl" -> stringResource(R.string.key_named, "Ctrl")
+    key == "keyboard_f" -> stringResource(R.string.key_named, "F")
+    key == "keyboard_q" -> stringResource(R.string.key_named, "Q")
     key.startsWith("extra") -> stringResource(R.string.settings_touch_extra_button, key.removePrefix("extra").toInt())
-    key == "◀" -> "Select"
-    key == "▶" -> "Start"
+    key == "◀" -> stringResource(R.string.extra_controller_action_back)
+    key == "▶" -> stringResource(R.string.extra_controller_action_start)
     else -> key
 }
 

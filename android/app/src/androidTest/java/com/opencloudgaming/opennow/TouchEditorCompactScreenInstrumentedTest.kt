@@ -1,6 +1,7 @@
 package com.opencloudgaming.opennow
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,12 +10,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.espresso.Espresso.closeSoftKeyboard
+import java.util.Locale
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -87,6 +90,25 @@ class TouchEditorCompactScreenInstrumentedTest {
         assertFullyOnScreen(compose.onNodeWithText("Remove button"))
         compose.onNodeWithText("Remove button").performClick()
         compose.runOnIdle { assertTrue(removed) }
+    }
+
+    @Test fun localizedSearchRetainsEnglishAliasesAndPhysicalKeyLabels() {
+        val french = compose.activity.createConfigurationContext(Configuration(compose.activity.resources.configuration).apply {
+            setLocale(Locale.FRANCE)
+        }).resources
+        val selected = mutableListOf<String>()
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides french) {
+                MaterialTheme { KeyboardButtonPickerDialog({}, { selected.add(it) }) }
+            }
+        }
+        val title = french.getString(R.string.key_mouse_middle)
+        assertNotEquals("Mouse middle button", title)
+        for (query in listOf("central", "Middle", "MMB")) {
+            compose.onNode(hasSetTextAction()).performTextReplacement(query)
+            compose.onNodeWithText(title).assertIsDisplayed().performClick()
+        }
+        compose.runOnIdle { assertEquals(List(3) { "mouse_middle" }, selected) }
     }
 
     @Test fun keyPickerScrollsAndSearchesInTheAvailableWindow() {

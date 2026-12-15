@@ -1,5 +1,6 @@
 package com.opencloudgaming.opennow
 
+import android.content.res.Resources
 import android.view.KeyEvent
 import java.util.UUID
 
@@ -127,6 +128,53 @@ private val keyboardButtonCatalogById: Map<String, KeyboardButtonOption> by lazy
 }
 
 internal fun keyboardButtonOption(actionId: String): KeyboardButtonOption? = keyboardButtonCatalogById[actionId]
+
+/** Localized menu and accessibility labels. The protocol ID, English search alias and
+ * physical keycap stay stable across languages and existing saved layouts. */
+internal fun KeyboardButtonOption.displayName(resources: Resources): String {
+    val name = when (id) {
+        "mouse_left" -> R.string.key_mouse_left
+        "mouse_middle" -> R.string.key_mouse_middle
+        "mouse_right" -> R.string.key_mouse_right
+        "escape" -> R.string.key_escape
+        "tab" -> R.string.key_tab
+        "enter" -> R.string.key_enter
+        "space" -> R.string.key_space
+        "backspace" -> R.string.key_backspace
+        "delete" -> R.string.key_delete
+        "insert" -> R.string.key_insert
+        "home" -> R.string.key_home
+        "end" -> R.string.key_end
+        "page_up" -> R.string.key_page_up
+        "page_down" -> R.string.key_page_down
+        "arrow_up" -> R.string.key_arrow_up
+        "arrow_down" -> R.string.key_arrow_down
+        "arrow_left" -> R.string.key_arrow_left
+        "arrow_right" -> R.string.key_arrow_right
+        "print_screen" -> R.string.key_print_screen
+        "pause_break" -> R.string.key_pause_break
+        "menu" -> R.string.key_menu
+        "clear" -> R.string.key_clear
+        "caps_lock" -> R.string.key_caps_lock
+        "num_lock" -> R.string.key_num_lock
+        "scroll_lock" -> R.string.key_scroll_lock
+        "shift_left", "ctrl_left", "alt_left", "meta_left" ->
+            return resources.getString(R.string.key_left, label.substringAfter(' '))
+        "shift_right", "ctrl_right", "alt_right", "meta_right" ->
+            return resources.getString(R.string.key_right, label.substringAfter(' '))
+        else -> {
+            if (category != KeyboardButtonCategory.Numpad) return label
+            val key = when (id) {
+                "numpad_enter" -> resources.getString(R.string.key_enter)
+                "numpad_decimal" -> resources.getString(R.string.key_decimal)
+                "numpad_comma" -> resources.getString(R.string.key_comma)
+                else -> capLabel.substringAfter(' ')
+            }
+            return resources.getString(R.string.key_numpad, key)
+        }
+    }
+    return resources.getString(name)
+}
 
 internal fun keyboardButtonCategoryLabelRes(category: KeyboardButtonCategory): Int = when (category) {
     KeyboardButtonCategory.Mouse -> R.string.keyboard_overlay_category_mouse

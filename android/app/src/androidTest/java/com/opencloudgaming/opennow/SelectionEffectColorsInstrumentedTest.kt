@@ -1,16 +1,38 @@
 package com.opencloudgaming.opennow
 
+import android.content.res.Configuration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.opencloudgaming.opennow.ui.theme.LocalReduceForegroundMotion
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.Locale
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
 class SelectionEffectColorsInstrumentedTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun translatedPresetSavesTheSameColorPair() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val spanish = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag("es"))
+        }).resources
+        var saved: SelectionEffectColors? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalResources provides spanish, LocalReduceForegroundMotion provides true) {
+                MaterialTheme { SelectionEffectColorSetting(AppSettings()) { saved = it } }
+            }
+        }
+        compose.onNodeWithText(spanish.getString(R.string.effect_theme)).performClick()
+        compose.onNodeWithText(spanish.getString(R.string.effect_choose)).performScrollTo().performClick()
+        compose.onNodeWithText(spanish.getString(R.string.effect_mint)).performClick()
+        compose.onNodeWithText(spanish.getString(R.string.effect_save)).performClick()
+        compose.runOnIdle { assertEquals(SelectionEffectColors(0x72F1B8, 0x67CFFF), saved) }
+    }
 
     @Test fun validatesSavesCancelsAndRestoresThemeColors() {
         var settings by mutableStateOf(AppSettings(uiAccent = UiAccent.Violet))
@@ -28,7 +50,7 @@ class SelectionEffectColorsInstrumentedTest {
         compose.onNodeWithText("Second · #RRGGBB").performTextReplacement("#33CCFF")
         compose.onNodeWithText("Live preview").performScrollTo()
         compose.waitForIdle()
-        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val screenshot = instrumentation.uiAutomation.takeScreenshot()
         val output = java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "effect-color-picker.png")
         output.outputStream().use { screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }

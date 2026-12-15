@@ -68,6 +68,8 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -505,12 +507,17 @@ internal fun KeyboardButtonPickerDialog(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf<KeyboardButtonCategory?>(null) }
-    val filteredOptions = remember(query, selectedCategory) {
-        val normalizedQuery = query.trim().lowercase()
-        keyboardButtonCatalog.filter { option ->
+    val resources = LocalResources.current
+    val options = remember(resources, LocalConfiguration.current) {
+        keyboardButtonCatalog.map { option -> KeyboardPickerEntry(option, option.displayName(resources)) }
+    }
+    val filteredOptions = remember(options, query, selectedCategory) {
+        val term = query.trim()
+        options.filter { (option, displayName) ->
             (selectedCategory == null || option.category == selectedCategory) &&
-                (normalizedQuery.isBlank() || option.label.lowercase().contains(normalizedQuery) ||
-                    option.capLabel.lowercase().contains(normalizedQuery) || option.id.contains(normalizedQuery))
+                (term.isEmpty() || displayName.contains(term, ignoreCase = true) ||
+                    option.label.contains(term, ignoreCase = true) ||
+                    option.capLabel.contains(term, ignoreCase = true) || option.id.contains(term, ignoreCase = true))
         }
     }
     TouchEditorDialog(
@@ -581,9 +588,11 @@ internal fun KeyboardButtonPickerDialog(
     )
 }
 
+private data class KeyboardPickerEntry(val option: KeyboardButtonOption, val displayName: String)
+
 @Composable
 private fun KeyboardPickerOptions(
-    options: List<KeyboardButtonOption>,
+    options: List<KeyboardPickerEntry>,
     onSelect: (String) -> Unit,
     modifier: Modifier,
 ) {
@@ -593,14 +602,14 @@ private fun KeyboardPickerOptions(
         }
     } else {
         LazyColumn(modifier) {
-            items(options, key = KeyboardButtonOption::id) { option ->
+            items(options, key = { it.option.id }) { (option, displayName) ->
                 TextButton(onClick = { onSelect(option.id) }, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Text(option.capLabel, style = MaterialTheme.typography.labelMedium,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
                         }
-                        Text(option.label, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                        Text(displayName, modifier = Modifier.weight(1f).padding(start = 12.dp))
                         Text(stringResource(keyboardButtonCategoryLabelRes(option.category)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)

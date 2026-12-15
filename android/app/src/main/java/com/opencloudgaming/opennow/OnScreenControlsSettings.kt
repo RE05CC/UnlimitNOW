@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -213,7 +214,7 @@ internal fun OnScreenControlsSettings(
                                 }
                                 items(touch.keyboardButtons, key = { it.id }) { button ->
                                     ControlNavigationRow(
-                                        label = keyboardButtonOption(button.actionId)?.label ?: button.actionId,
+                                        label = keyboardButtonOption(button.actionId)?.displayName(LocalResources.current) ?: button.actionId,
                                         value = stringResource(R.string.controls_edit_button_hint),
                                         onClick = { editingButtonId = button.id },
                                     )

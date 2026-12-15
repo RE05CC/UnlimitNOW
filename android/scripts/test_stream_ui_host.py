@@ -29,7 +29,7 @@ EXTENDED_SUITES = SUITES + (
     "SpaceThemeMenu", "SpaceUiChrome", "SpaceUi", "SpaceUiPolish", "StreamFirstLaunchGuide",
     # StreamScreenshot requires SurfaceFlinger and PixelCopy on a running device.
     "StreamKeyboardBar", "TouchButtonCustomization", "TouchControlPresets",
-    "TouchEditorCompactScreen", "TouchLayoutEditorPanel", "TouchMouseState",
+    "TouchEditorCompactScreen", "TouchLayoutEditorPanel", "TouchMouseState", "TouchOverlayMode",
 )
 RUNNER = """@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(sdk = [35], qualifiers = "w900dp-h416dp-land-xhdpi", application = android.app.Application::class)
@@ -107,6 +107,14 @@ def main():
             declaration = f"class {name} "
             if source.count(declaration) != 1 or "@RunWith(" in source:
                 raise ValueError(f"Check host runner compatibility for {name}")
+            if suite == "TouchOverlayMode":
+                # This one scenario creates a real WebRTC client. The other tests use
+                # recorded input and can run under the native Robolectric renderer.
+                source = source.replace(
+                    "@Test fun freshInstallRendersGamepadAndKeyboardRequiresExplicitSelection()",
+                    '@org.junit.Ignore("Real WebRTC client needs Android JNI")\n'
+                    '    @Test fun freshInstallRendersGamepadAndKeyboardRequiresExplicitSelection()',
+                )
             if suite == "GoofyScreensaver":
                 # SDK 35 Robolectric does not implement android.graphics.Movie.
                 # Report the GIF scene as skipped, while running attribution.

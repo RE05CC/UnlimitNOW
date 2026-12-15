@@ -122,7 +122,10 @@ class TouchOverlayModeInstrumentedTest {
 
         compose.runOnIdle {
             assertEquals(
-                listOf("W:true", "mouse1:true", "move:-160,0", "move:-6,-4", "mouse1:false", "W:false"),
+                listOf(
+                    "key${KeyEvent.KEYCODE_W}:true", "mouse1:true", "move:-160,0", "move:-6,-4",
+                    "mouse1:false", "key${KeyEvent.KEYCODE_W}:false",
+                ),
                 input.calls,
             )
         }
@@ -268,7 +271,7 @@ class TouchOverlayModeInstrumentedTest {
 
         compose.onNodeWithText(arabic.getString(R.string.keyboard_overlay_add_button)).performClick()
         val search = compose.onNodeWithText(arabic.getString(R.string.keyboard_overlay_search)).assertIsDisplayed()
-        val pickerOption = compose.onNodeWithText("Mouse middle button").assertIsDisplayed()
+        val pickerOption = compose.onNodeWithText(arabic.getString(R.string.key_mouse_middle)).assertIsDisplayed()
         assertTrue(search.fetchSemanticsNode().boundsInRoot.center.x > pickerOption.fetchSemanticsNode().boundsInRoot.center.x)
         pickerOption.performClick()
         val newButton = compose.onNodeWithText("MMB")
@@ -329,7 +332,7 @@ class TouchOverlayModeInstrumentedTest {
         private val mouseButtons = MouseButtonPressSources()
 
         override fun setVirtualKeyboardKeyFromSource(keyCode: Int, sourceId: String, pressed: Boolean) {
-            calls += "${KeyEvent.keyCodeToString(keyCode).removePrefix("KEYCODE_")}:$pressed"
+            calls += "key$keyCode:$pressed"
         }
 
         override fun setVirtualMouseButtonFromSource(button: Int, sourceId: String, pressed: Boolean): Boolean =
