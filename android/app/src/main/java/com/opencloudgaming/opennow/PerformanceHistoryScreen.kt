@@ -99,9 +99,6 @@ internal fun PerformanceHistoryDialog(
     initialId: String? = null,
 ) {
     val change by store.changes.collectAsStateWithLifecycle()
-    val index by produceState<Result<HistoryIndex>?>(null, store, change) {
-        value = historyIo { HistoryIndex(store.entries(), store.retention()) }
-    }
     var detailId by rememberSaveable(initialId) { mutableStateOf(initialId) }
     var openedFromReport by rememberSaveable(initialId) { mutableStateOf(initialId != null) }
     var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
@@ -174,6 +171,11 @@ internal fun PerformanceHistoryDialog(
                             }
                         }
                     } else {
+                        // Opening a single report should only fetch that record. Defer the list
+                        // and retention queries until the user actually visits history.
+                        val index by produceState<Result<HistoryIndex>?>(null, store, change) {
+                            value = historyIo { HistoryIndex(store.entries(), store.retention()) }
+                        }
                         val data = index?.getOrNull()
                         when {
                             index == null -> HistoryLoading()

@@ -48,7 +48,7 @@ abstract class PhoneScenes(private val orientation: String) {
             val collector = SessionPerformanceCollector(
                 "Simulated session", StreamSettings(fps = 120, maxBitrateMbps = 45,
                     codec = VideoCodec.H265, resolution = "1920x1080"),
-                "TEST", "3.2.0-dev", 1_757_555_100_000, 0, startupToVideoMs = 1520,
+                "TEST", BuildConfig.VERSION_NAME, 1_757_555_100_000, 0, startupToVideoMs = 1520,
             )
             val window = SurfaceRenderWindow()
             var at = 0L
@@ -66,13 +66,16 @@ abstract class PhoneScenes(private val orientation: String) {
             }
             val session = collector.snapshotIfDue(60100, "stopped")!!
             store.save(session)
+            assertEquals("Preview report failed its database round trip", session.id, store.read(session.id)?.id)
             compose.runOnUiThread { context.enableEdgeToEdge() }
             compose.setContent {
                 OpenNowTheme(settings, physicalControllerConnected = false) {
                     PerformanceHistoryDialog(store, {}, initialId = session.id)
                 }
             }
+            val unavailable = context.getString(R.string.performance_report_unavailable)
             compose.waitUntil(20_000) {
+                compose.onNodeWithText(unavailable).assertDoesNotExist()
                 compose.onAllNodes(hasTestTag("performance-report")).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("Simulated session").assertIsDisplayed()
