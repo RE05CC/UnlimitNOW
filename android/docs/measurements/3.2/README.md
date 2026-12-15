@@ -74,3 +74,24 @@ taskset -c 4 java -Xms384m -Xmx384m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 
 ## Capture scheduling model
 
 `MicrophoneFrameReaderTest.emptyReadCadenceBacksOffWithoutSlowingABacklog` simulates complete 480-sample frames becoming available every 10 ms. Over one simulated second there are 100 intervals between 101 frames. Empty reads trigger 200 timed waits, compared with 500 under the handoff's fixed 2 ms sleep. The reader checks permission five times including both endpoints. A mute, disconnect or stop wakes the monitor immediately. Real driver packet sizes and scheduler delays vary. The model gives no battery or latency estimate for the phone.
+
+## Fallback decoder buffer capacity
+
+On 15 December 2026 the [comparison](FramePoolComparison.kt) ran against the original handoff implementation and the bounded pool from `20b5b09`. For each size it held eight owned WebRTC frames, overwrote the source to check ownership, released all eight and requested eight simultaneous one-byte frames. Object identity and capacity show which old buffers the decoder cache offered for reuse. Both versions returned the correct bytes and lengths.
+
+| Encoded size per frame | Handoff capacity reused | 3.2 capacity reused |
+| --- | ---: | ---: |
+| 64 KiB | 512 KiB | 512 KiB |
+| 256 KiB | 2 MiB | 2 MiB |
+| 512 KiB | 4 MiB | 4 MiB |
+| 1 MiB | 8 MiB | 4 MiB |
+| 2 MiB | 16 MiB | 4 MiB |
+| 4 MiB plus 1 byte | 32 MiB plus 8 bytes | 0 |
+
+These synthetic bursts exercise the owned-copy fallback. Synchronous decoders borrow their inputs and skip this cache. The new pool retains at most eight buffers totaling 4 MiB, measured by capacity even after the decoder changes the limit. Very large repeated frames may require more allocations. In-flight pictures and the hardware decoder have separate memory costs. This test does not measure process memory, garbage collection, FPS or battery use.
+
+[Raw byte counts](frame-pools.csv) were reproduced on Linux with JDK 21, Kotlin 2.3.20 and WebRTC 144.7559.14. From `android/`, with the handoff Git object, Kotlin compiler on PATH and release dependencies cached, run
+
+```sh
+bash docs/measurements/3.2/compare-frame-pools.sh | diff -u docs/measurements/3.2/frame-pools.csv -
+```
