@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 CANDIDATE = REPO / "android/app/build/outputs/apk/release/app-release-unsigned.apk"
 APPLICATION_ID = "io.github.re05cc.unlimitnow"
 LEGACY_CERT_SHA256 = "ea80a6ae25d4cb50179b1b71a247239272c7d6b4710829c341dd4fa45d368bc5"
-CERT_SHA256 = "009485595a380e8078b231df073e912341dc33afa1090d1de72d61a8590056c0"
+CERT_SHA256 = "e29fe1ba15d4c8d5ac82d63d53ca5421e424d1e2e56d0c50ad0ccf7c8a5cf5e3"
 FIRST_RENAISSANCE_RELEASE = 222
 ALIAS = "unlimitnow"
 
