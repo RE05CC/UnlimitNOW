@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Android cloud environment installer, saved configuration revision 3.
-# For a fresh, dedicated Linux cloud workspace. Read android/docs/renaissance-handoff.md first.
-set -e
+# Android cloud toolchain for Project Renaissance. No signing credentials are needed.
+# For a dedicated Linux cloud workspace. Read android/docs/next-codex.md first.
+set -eo pipefail
+umask 077
 cd /workspace/UnlimitNOW/android
 export D=/workspace/android-tools
 mkdir -p "$D"
@@ -25,6 +26,7 @@ jdk 17 17.0.21.1
 
 cp "$JAVA_HOME/lib/security/cacerts" "$D/cacerts.next"
 for cert in /usr/local/share/ca-certificates/*.crt; do
+[ -f "$cert" ] || continue
 keytool -importcert -noprompt -alias "local-$(basename "$cert")" -keystore "$D/cacerts.next" -storepass changeit -file "$cert"
 done
 mv "$D/cacerts.next" "$D/cacerts"
@@ -59,8 +61,11 @@ set -e
 cd "$D"
 mkdir -p sys-img/android
 [ -f "sdk/$1/source.properties" ] && exit 0
-[ -f "$2" ] || curl -fSLs --retry 2 "https://dl.google.com/android/repository/$2" -o "$2"
-echo "$3  $2" | sha1sum -c -
+if ! echo "$3  $2" | sha1sum --status -c - 2>/dev/null; then
+  curl -fSLs --retry 2 "https://dl.google.com/android/repository/$2" -o "$2.part"
+  echo "$3  $2.part" | sha1sum -c -
+  mv "$2.part" "$2"
+fi
 mkdir -p "sdk/$1"
 t=$(mktemp -d "$D/pkg.XXXXXX")
 unzip -qo "$2" -d "$t"
@@ -117,13 +122,13 @@ mkdir -p "$D"
 export ANDROID_HOME=$D/sdk ANDROID_USER_HOME=$D/user GRADLE_USER_HOME=$D/gradle CARGO_HOME=$D/cargo RUSTUP_HOME=$D/rustup JAVA_HOME=$D/jdk21
 export PATH=$JAVA_HOME/bin:$CARGO_HOME/bin:$ANDROID_HOME/cmake/3.22.1/bin:$ANDROID_HOME/platform-tools:$PATH
 export CARGO_BUILD_JOBS=3
-export PATH=$D/gradle-9.8.2/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$PATH
+export PATH=$D/gradle-9.8.2/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/build-tools/37.0.0:$PATH
 export CARGO=$CARGO_HOME/bin/cargo
-mkdir -p "$GRADLE_USER_HOME"
+mkdir -p "$GRADLE_USER_HOME" "$ANDROID_USER_HOME"
 python3 - <<'PY'
-import os,urllib.parse
+import os, tempfile, urllib.parse
 d=os.environ['D']
-with open(d+'/gradle/gradle.properties','w') as f:
+with tempfile.NamedTemporaryFile('w', dir=d+'/gradle', delete=False) as f:
  print('org.gradle.java.installations.paths='+d+'/jdk17,'+d+'/jdk21',file=f)
  print('org.gradle.workers.max=3',file=f)
  print('systemProp.javax.net.ssl.trustStore='+d+'/cacerts',file=f)
@@ -132,12 +137,16 @@ with open(d+'/gradle/gradle.properties','w') as f:
   for protocol in ['http','https']:
    print('systemProp.'+protocol+'.proxyHost='+u.hostname,file=f)
    print('systemProp.'+protocol+'.proxyPort='+str(u.port or 80),file=f)
+os.replace(f.name, d+'/gradle/gradle.properties')
 PY
 export ANDROID_AVD_HOME=$ANDROID_USER_HOME/avd
-export JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=$D/cacerts"
+export JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=$D/cacerts -Duser.home=$ANDROID_USER_HOME"
 
 ACTIVATE
-. $D/activate.sh
+if [ ! -e /workspace/unlimit-env.sh ] && [ ! -L /workspace/unlimit-env.sh ]; then
+  ln -s "$D/activate.sh" /workspace/unlimit-env.sh
+fi
+. "$D/activate.sh"
 export ANDROID_AVD_HOME=$ANDROID_USER_HOME/avd
 mkdir -p "$ANDROID_AVD_HOME"
 if [ ! -f "$ANDROID_AVD_HOME/Unlimit37.ini" ]; then
