@@ -5201,7 +5201,7 @@ private fun DetailRow(row: GameDetailRow, compact: Boolean) {
         if (row.actionUrl != null) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                contentDescription = "Open ${row.value} store page",
+                contentDescription = stringResource(R.string.store_page_action, row.value),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(if (compact) 17.dp else 19.dp),
             )

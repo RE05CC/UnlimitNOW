@@ -1869,4 +1869,27 @@
     <string name="usage_progress">Wykorzystany miesięczny czas gry, %1$s</string>
     <string name="usage_paid_hint">W płatnych planach pojawi się tu miesięczny czas gry, gdy udostępni go NVIDIA.</string>
     <string name="usage_refresh_hint">Po zalogowaniu odśwież konto, aby zobaczyć miesięczny czas gry.</string>
+    <string name="store_disconnect_title">Odłączyć %1$s?</string>
+    <string name="store_disconnect_body">Powiązane konto %1$s zostanie usunięte z GeForce NOW. Możesz je później połączyć ponownie.</string>
+    <string name="store_refreshing">Odświeżanie…</string>
+    <string name="stores_loading">Wczytywanie połączonych sklepów…</string>
+    <string name="stores_link_description">Połącz Steam, Epic, Xbox i inne obsługiwane sklepy, aby zsynchronizować bibliotekę GeForce NOW.</string>
+    <string name="store_removing">Usuwanie…</string>
+    <string name="store_opening">Otwieranie…</string>
+    <string name="store_connect">Połącz</string>
+    <string name="store_required">Wymagane przez niektóre gry</string>
+    <string name="store_available">Można połączyć</string>
+    <string name="store_synced_count">Liczba zsynchronizowanych gier %1$d</string>
+    <string name="storage_total_label">Łącznie %1$s</string>
+    <string name="storage_used_label">Zajęte %1$s</string>
+    <string name="storage_available_label">Dostępne %1$s</string>
+    <string name="storage_usage_progress">Zajęte miejsce w chmurze, %1$s</string>
+    <string name="storage_location">Lokalizacja %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">Wersja %1$s</string>
+    <string name="about_version_code">Kompilacja %1$d</string>
+    <string name="nvst_transport_label">Transport NVST</string>
+    <string name="nvst_transport_description">Wypróbuj natywne przesyłanie NVST w nowych sesjach. Ta opcja jest domyślnie wyłączona podczas testów zgodności i stabilności.</string>
+    <string name="store_page_action">Otwórz stronę sklepu %1$s</string>
+    <string name="store_badge_description">Sklep %1$s</string>
 </resources>

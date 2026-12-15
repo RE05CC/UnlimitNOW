@@ -1855,4 +1855,27 @@
     <string name="usage_progress">Kullanılan aylık oyun süresi, %1$s</string>
     <string name="usage_paid_hint">Ücretli planlarda aylık oyun süresi NVIDIA tarafından bildirildiğinde burada görünür.</string>
     <string name="usage_refresh_hint">Oturum açtıktan sonra aylık oyun süresini görmek için hesabı yenileyin.</string>
+    <string name="store_disconnect_title">%1$s bağlantısı kesilsin mi?</string>
+    <string name="store_disconnect_body">Bağlı %1$s hesabı GeForce NOW’dan kaldırılacak. Daha sonra yeniden bağlayabilirsiniz.</string>
+    <string name="store_refreshing">Yenileniyor…</string>
+    <string name="stores_loading">Bağlı mağazalar yükleniyor…</string>
+    <string name="stores_link_description">GeForce NOW kitaplığınızı eşitlemek için Steam, Epic, Xbox ve desteklenen diğer mağazaları bağlayın.</string>
+    <string name="store_removing">Kaldırılıyor…</string>
+    <string name="store_opening">Açılıyor…</string>
+    <string name="store_connect">Bağla</string>
+    <string name="store_required">Bazı oyunlar için gerekli</string>
+    <string name="store_available">Bağlanabilir</string>
+    <string name="store_synced_count">Eşitlenen oyun sayısı %1$d</string>
+    <string name="storage_total_label">Toplam %1$s</string>
+    <string name="storage_used_label">Kullanılan %1$s</string>
+    <string name="storage_available_label">Kullanılabilir %1$s</string>
+    <string name="storage_usage_progress">Kullanılan bulut depolama alanı, %1$s</string>
+    <string name="storage_location">Konum %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">Sürüm %1$s</string>
+    <string name="about_version_code">Derleme %1$d</string>
+    <string name="nvst_transport_label">NVST aktarımı</string>
+    <string name="nvst_transport_description">Yeni oturumlarda yerel NVST akışını deneyin. Uyumluluk ve kararlılık testleri sırasında bu seçenek varsayılan olarak kapalıdır.</string>
+    <string name="store_page_action">%1$s mağaza sayfasını aç</string>
+    <string name="store_badge_description">%1$s mağazası</string>
 </resources>

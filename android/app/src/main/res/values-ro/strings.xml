@@ -1862,4 +1862,27 @@
     <string name="usage_progress">Timp lunar de joc folosit, %1$s</string>
     <string name="usage_paid_hint">Pentru planurile cu plată, timpul lunar de joc apare aici când NVIDIA îl comunică.</string>
     <string name="usage_refresh_hint">După conectare, actualizează contul pentru a vedea timpul lunar de joc.</string>
+    <string name="store_disconnect_title">Deconectezi %1$s?</string>
+    <string name="store_disconnect_body">Contul %1$s asociat va fi eliminat din GeForce NOW. Îl poți conecta din nou mai târziu.</string>
+    <string name="store_refreshing">Se actualizează…</string>
+    <string name="stores_loading">Se încarcă magazinele conectate…</string>
+    <string name="stores_link_description">Conectează Steam, Epic, Xbox și alte magazine compatibile pentru a sincroniza biblioteca GeForce NOW.</string>
+    <string name="store_removing">Se elimină…</string>
+    <string name="store_opening">Se deschide…</string>
+    <string name="store_connect">Conectează</string>
+    <string name="store_required">Necesar pentru unele jocuri</string>
+    <string name="store_available">Disponibil pentru conectare</string>
+    <string name="store_synced_count">Jocuri sincronizate, %1$d</string>
+    <string name="storage_total_label">Total %1$s</string>
+    <string name="storage_used_label">Utilizat %1$s</string>
+    <string name="storage_available_label">Disponibil %1$s</string>
+    <string name="storage_usage_progress">Spațiu de stocare în cloud utilizat, %1$s</string>
+    <string name="storage_location">Locație %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">Versiunea %1$s</string>
+    <string name="about_version_code">Compilarea %1$d</string>
+    <string name="nvst_transport_label">Transport NVST</string>
+    <string name="nvst_transport_description">Încearcă streamingul NVST nativ în sesiunile noi. Opțiunea este dezactivată implicit cât timp verificăm compatibilitatea și stabilitatea.</string>
+    <string name="store_page_action">Deschide pagina magazinului %1$s</string>
+    <string name="store_badge_description">Magazinul %1$s</string>
 </resources>

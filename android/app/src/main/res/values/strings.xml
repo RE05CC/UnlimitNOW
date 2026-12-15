@@ -1238,4 +1238,27 @@
     <string name="usage_progress">Monthly play time used, %1$s</string>
     <string name="usage_paid_hint">On paid plans, monthly play time appears here when NVIDIA reports it.</string>
     <string name="usage_refresh_hint">After signing in, refresh your account to see monthly play time.</string>
+    <string name="store_disconnect_title">Disconnect %1$s?</string>
+    <string name="store_disconnect_body">This removes the linked %1$s account from GeForce NOW. You can connect it again later.</string>
+    <string name="store_refreshing">Refreshing…</string>
+    <string name="stores_loading">Loading connected stores…</string>
+    <string name="stores_link_description">Connect Steam, Epic, Xbox and other supported stores to sync your GeForce NOW library.</string>
+    <string name="store_removing">Removing…</string>
+    <string name="store_opening">Opening…</string>
+    <string name="store_connect">Connect</string>
+    <string name="store_required">Required for some games</string>
+    <string name="store_available">Available to connect</string>
+    <string name="store_synced_count">Synced games · %1$d</string>
+    <string name="storage_total_label">Total %1$s</string>
+    <string name="storage_used_label">Used %1$s</string>
+    <string name="storage_available_label">Available %1$s</string>
+    <string name="storage_usage_progress">Cloud storage used, %1$s</string>
+    <string name="storage_location">Location %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">Version %1$s</string>
+    <string name="about_version_code">Build %1$d</string>
+    <string name="nvst_transport_label">NVST transport</string>
+    <string name="nvst_transport_description">Try native NVST streaming for new sessions. It is off by default while we check compatibility and stability.</string>
+    <string name="store_page_action">Open the %1$s store page</string>
+    <string name="store_badge_description">%1$s store</string>
 </resources>

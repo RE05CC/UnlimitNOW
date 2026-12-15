@@ -1848,4 +1848,27 @@
     <string name="usage_progress">월간 플레이 시간 사용률 %1$s</string>
     <string name="usage_paid_hint">유료 요금제에서는 NVIDIA가 월간 플레이 시간을 제공하면 여기에 표시됩니다.</string>
     <string name="usage_refresh_hint">로그인 후 계정을 새로고침하여 월간 플레이 시간을 확인하세요.</string>
+    <string name="store_disconnect_title">%1$s 연결을 해제할까요?</string>
+    <string name="store_disconnect_body">GeForce NOW에서 연결된 %1$s 계정을 삭제합니다. 나중에 다시 연결할 수 있습니다.</string>
+    <string name="store_refreshing">새로고침 중…</string>
+    <string name="stores_loading">연결된 스토어 불러오는 중…</string>
+    <string name="stores_link_description">Steam, Epic, Xbox 등 지원되는 스토어를 연결하여 GeForce NOW 라이브러리를 동기화하세요.</string>
+    <string name="store_removing">삭제 중…</string>
+    <string name="store_opening">여는 중…</string>
+    <string name="store_connect">연결</string>
+    <string name="store_required">일부 게임에 필요</string>
+    <string name="store_available">연결 가능</string>
+    <string name="store_synced_count">동기화된 게임 %1$d개</string>
+    <string name="storage_total_label">총 %1$s</string>
+    <string name="storage_used_label">사용 중 %1$s</string>
+    <string name="storage_available_label">사용 가능 %1$s</string>
+    <string name="storage_usage_progress">클라우드 저장공간 사용률 %1$s</string>
+    <string name="storage_location">위치 %1$s</string>
+    <string name="storage_gigabytes">%1$sGB</string>
+    <string name="about_version_name">버전 %1$s</string>
+    <string name="about_version_code">빌드 %1$d</string>
+    <string name="nvst_transport_label">NVST 전송</string>
+    <string name="nvst_transport_description">새 세션에서 네이티브 NVST 스트리밍을 사용해 보세요. 호환성과 안정성을 확인하는 동안에는 기본적으로 꺼져 있습니다.</string>
+    <string name="store_page_action">%1$s 스토어 페이지 열기</string>
+    <string name="store_badge_description">%1$s 스토어</string>
 </resources>

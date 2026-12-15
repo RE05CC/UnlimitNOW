@@ -1869,4 +1869,27 @@
     <string name="usage_progress">Использовано игрового времени за месяц, %1$s</string>
     <string name="usage_paid_hint">На платных тарифах здесь появится игровое время за месяц, когда NVIDIA предоставит данные.</string>
     <string name="usage_refresh_hint">После входа обновите аккаунт, чтобы увидеть игровое время за месяц.</string>
+    <string name="store_disconnect_title">Отключить %1$s?</string>
+    <string name="store_disconnect_body">Связанный аккаунт %1$s будет удалён из GeForce NOW. Позже его можно подключить снова.</string>
+    <string name="store_refreshing">Обновление…</string>
+    <string name="stores_loading">Загрузка подключённых магазинов…</string>
+    <string name="stores_link_description">Подключите Steam, Epic, Xbox и другие поддерживаемые магазины, чтобы синхронизировать библиотеку GeForce NOW.</string>
+    <string name="store_removing">Удаление…</string>
+    <string name="store_opening">Открытие…</string>
+    <string name="store_connect">Подключить</string>
+    <string name="store_required">Требуется для некоторых игр</string>
+    <string name="store_available">Можно подключить</string>
+    <string name="store_synced_count">Синхронизировано игр — %1$d</string>
+    <string name="storage_total_label">Всего %1$s</string>
+    <string name="storage_used_label">Занято %1$s</string>
+    <string name="storage_available_label">Доступно %1$s</string>
+    <string name="storage_usage_progress">Занято в облачном хранилище, %1$s</string>
+    <string name="storage_location">Расположение %1$s</string>
+    <string name="storage_gigabytes">%1$s ГБ</string>
+    <string name="about_version_name">Версия %1$s</string>
+    <string name="about_version_code">Сборка %1$d</string>
+    <string name="nvst_transport_label">Передача по NVST</string>
+    <string name="nvst_transport_description">Попробуйте встроенную трансляцию по NVST в новых сеансах. Пока мы проверяем совместимость и стабильность, этот режим по умолчанию отключён.</string>
+    <string name="store_page_action">Открыть страницу магазина %1$s</string>
+    <string name="store_badge_description">Магазин %1$s</string>
 </resources>

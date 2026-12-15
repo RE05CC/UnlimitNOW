@@ -1879,9 +1879,9 @@ private fun SettingsContent(
                     viewModel.editSettings { saved -> saved.copy(androidTouch = saved.androidTouch.copy(experimentalSlideDirectClick = enabled)) }
                 }
                 SettingSwitch(
-                    label = "NVST Transport",
+                    label = stringResource(R.string.nvst_transport_label),
                     checked = settings.stream.experimentalNvst,
-                    description = "Try native NVST streaming for new sessions. Off by default while compatibility and stability issues are investigated.",
+                    description = stringResource(R.string.nvst_transport_description),
                 ) {
                     viewModel.updateStreamSettings { s -> s.copy(experimentalNvst = it) }
                 }

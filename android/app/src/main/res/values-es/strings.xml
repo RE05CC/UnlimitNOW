@@ -1862,4 +1862,27 @@
     <string name="usage_progress">Tiempo de juego mensual usado, %1$s</string>
     <string name="usage_paid_hint">En los planes de pago, el tiempo de juego mensual aparece aquí cuando NVIDIA lo indica.</string>
     <string name="usage_refresh_hint">Tras iniciar sesión, actualiza tu cuenta para ver el tiempo de juego mensual.</string>
+    <string name="store_disconnect_title">¿Desconectar %1$s?</string>
+    <string name="store_disconnect_body">Se quitará de GeForce NOW la cuenta de %1$s vinculada. Podrás volver a conectarla más tarde.</string>
+    <string name="store_refreshing">Actualizando…</string>
+    <string name="stores_loading">Cargando tiendas conectadas…</string>
+    <string name="stores_link_description">Conecta Steam, Epic, Xbox y otras tiendas compatibles para sincronizar tu biblioteca de GeForce NOW.</string>
+    <string name="store_removing">Quitando…</string>
+    <string name="store_opening">Abriendo…</string>
+    <string name="store_connect">Conectar</string>
+    <string name="store_required">Necesario para algunos juegos</string>
+    <string name="store_available">Disponible para conectar</string>
+    <string name="store_synced_count">Juegos sincronizados, %1$d</string>
+    <string name="storage_total_label">Total %1$s</string>
+    <string name="storage_used_label">En uso %1$s</string>
+    <string name="storage_available_label">Disponible %1$s</string>
+    <string name="storage_usage_progress">Almacenamiento en la nube usado, %1$s</string>
+    <string name="storage_location">Ubicación %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">Versión %1$s</string>
+    <string name="about_version_code">Compilación %1$d</string>
+    <string name="nvst_transport_label">Transporte NVST</string>
+    <string name="nvst_transport_description">Prueba la transmisión nativa por NVST en sesiones nuevas. Está desactivada de forma predeterminada mientras comprobamos la compatibilidad y la estabilidad.</string>
+    <string name="store_page_action">Abrir la página de la tienda de %1$s</string>
+    <string name="store_badge_description">Tienda de %1$s</string>
 </resources>

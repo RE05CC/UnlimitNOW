@@ -1848,4 +1848,27 @@
     <string name="usage_progress">本月游戏时长已使用 %1$s</string>
     <string name="usage_paid_hint">对于付费方案，NVIDIA 提供每月游戏时长后，此处会显示相关数据。</string>
     <string name="usage_refresh_hint">登录后刷新账户即可查看每月游戏时长。</string>
+    <string name="store_disconnect_title">要断开与 %1$s 的连接吗？</string>
+    <string name="store_disconnect_body">这会从 GeForce NOW 移除关联的 %1$s 账户。你可以稍后重新连接。</string>
+    <string name="store_refreshing">正在刷新…</string>
+    <string name="stores_loading">正在加载已连接的商店…</string>
+    <string name="stores_link_description">连接 Steam、Epic、Xbox 等受支持的商店以同步你的 GeForce NOW 游戏库。</string>
+    <string name="store_removing">正在移除…</string>
+    <string name="store_opening">正在打开…</string>
+    <string name="store_connect">连接</string>
+    <string name="store_required">部分游戏需要连接</string>
+    <string name="store_available">可以连接</string>
+    <string name="store_synced_count">已同步 %1$d 款游戏</string>
+    <string name="storage_total_label">共 %1$s</string>
+    <string name="storage_used_label">已用 %1$s</string>
+    <string name="storage_available_label">可用 %1$s</string>
+    <string name="storage_usage_progress">云存储已用 %1$s</string>
+    <string name="storage_location">位置 %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">版本 %1$s</string>
+    <string name="about_version_code">内部版本 %1$d</string>
+    <string name="nvst_transport_label">NVST 传输</string>
+    <string name="nvst_transport_description">在新会话中试用原生 NVST 串流。兼容性和稳定性仍在测试中，默认关闭此选项。</string>
+    <string name="store_page_action">打开 %1$s 商店页面</string>
+    <string name="store_badge_description">%1$s 商店</string>
 </resources>

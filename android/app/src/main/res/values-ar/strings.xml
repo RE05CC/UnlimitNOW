@@ -1883,4 +1883,27 @@
     <string name="usage_progress">المستخدم من وقت اللعب الشهري %1$s</string>
     <string name="usage_paid_hint">يظهر وقت اللعب الشهري للباقات المدفوعة هنا عندما توفره NVIDIA.</string>
     <string name="usage_refresh_hint">بعد تسجيل الدخول، حدّث حسابك لعرض وقت اللعب الشهري.</string>
+    <string name="store_disconnect_title">هل تريد فصل %1$s؟</string>
+    <string name="store_disconnect_body">سيؤدي ذلك إلى إزالة حساب %1$s المرتبط من GeForce NOW. يمكنك ربطه مرة أخرى لاحقًا.</string>
+    <string name="store_refreshing">جارٍ التحديث…</string>
+    <string name="stores_loading">جارٍ تحميل المتاجر المرتبطة…</string>
+    <string name="stores_link_description">اربط Steam وEpic وXbox والمتاجر المدعومة الأخرى لمزامنة مكتبتك في GeForce NOW.</string>
+    <string name="store_removing">جارٍ الإزالة…</string>
+    <string name="store_opening">جارٍ الفتح…</string>
+    <string name="store_connect">ربط</string>
+    <string name="store_required">مطلوب لبعض الألعاب</string>
+    <string name="store_available">متاح للربط</string>
+    <string name="store_synced_count">عدد الألعاب المتزامنة %1$d</string>
+    <string name="storage_total_label">الإجمالي %1$s</string>
+    <string name="storage_used_label">المستخدم %1$s</string>
+    <string name="storage_available_label">المتاح %1$s</string>
+    <string name="storage_usage_progress">المستخدم من التخزين السحابي %1$s</string>
+    <string name="storage_location">الموقع %1$s</string>
+    <string name="storage_gigabytes">%1$s غيغابايت</string>
+    <string name="about_version_name">الإصدار %1$s</string>
+    <string name="about_version_code">رقم البناء %1$d</string>
+    <string name="nvst_transport_label">النقل عبر NVST</string>
+    <string name="nvst_transport_description">جرّب البث الأصلي عبر NVST للجلسات الجديدة. هذا الخيار معطّل مبدئيًا ريثما نتحقق من التوافق والاستقرار.</string>
+    <string name="store_page_action">فتح صفحة متجر %1$s</string>
+    <string name="store_badge_description">متجر %1$s</string>
 </resources>

@@ -1845,4 +1845,27 @@
     <string name="usage_progress">Waktu bermain bulanan terpakai %1$s</string>
     <string name="usage_paid_hint">Untuk paket berbayar, waktu bermain bulanan muncul di sini saat NVIDIA menyediakannya.</string>
     <string name="usage_refresh_hint">Setelah masuk, muat ulang akun untuk melihat waktu bermain bulanan.</string>
+    <string name="store_disconnect_title">Putuskan koneksi %1$s?</string>
+    <string name="store_disconnect_body">Akun %1$s yang tertaut akan dihapus dari GeForce NOW. Anda dapat menghubungkannya kembali nanti.</string>
+    <string name="store_refreshing">Memuat ulang…</string>
+    <string name="stores_loading">Memuat toko yang terhubung…</string>
+    <string name="stores_link_description">Hubungkan Steam, Epic, Xbox, dan toko lain yang didukung untuk menyinkronkan koleksi GeForce NOW Anda.</string>
+    <string name="store_removing">Menghapus…</string>
+    <string name="store_opening">Membuka…</string>
+    <string name="store_connect">Hubungkan</string>
+    <string name="store_required">Diperlukan untuk beberapa game</string>
+    <string name="store_available">Dapat dihubungkan</string>
+    <string name="store_synced_count">Game tersinkron %1$d</string>
+    <string name="storage_total_label">Total %1$s</string>
+    <string name="storage_used_label">Terpakai %1$s</string>
+    <string name="storage_available_label">Tersedia %1$s</string>
+    <string name="storage_usage_progress">Penyimpanan cloud terpakai %1$s</string>
+    <string name="storage_location">Lokasi %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">Versi %1$s</string>
+    <string name="about_version_code">Build %1$d</string>
+    <string name="nvst_transport_label">Transpor NVST</string>
+    <string name="nvst_transport_description">Coba streaming NVST bawaan untuk sesi baru. Opsi ini nonaktif secara default selama pengujian kompatibilitas dan stabilitas.</string>
+    <string name="store_page_action">Buka halaman toko %1$s</string>
+    <string name="store_badge_description">Toko %1$s</string>
 </resources>

@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 import android.os.PowerManager
 import android.os.BatteryManager
 import android.os.Build
@@ -1015,7 +1014,7 @@ private fun AccountPlayTimeStatsPanel(subscriptionInfo: SubscriptionInfo?, fallb
                 )
             }
             if (progressFraction != null && monthlyLimit != null) {
-                val percent = formatPlayTimePercent(progressFraction)
+                val percent = formatUsagePercent(progressFraction)
                 val progressDescription = stringResource(R.string.usage_progress, percent)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -1168,14 +1167,18 @@ private fun StorageAddonPanel(storageAddon: StorageAddon?, openExternal: (String
                 val usageFraction = storageUsageFraction(used, total)
                 Text(
                     listOfNotNull(
-                        total?.let { "Total ${formatStorageGb(it)}" },
-                        used?.let { "Used ${formatStorageGb(it)}" },
-                        if (used != null && total != null) "Available ${formatStorageGb((total - used).coerceAtLeast(0.0))}" else null,
+                        total?.let { stringResource(R.string.storage_total_label, formatStorageGb(it)) },
+                        used?.let { stringResource(R.string.storage_used_label, formatStorageGb(it)) },
+                        if (used != null && total != null) {
+                            stringResource(R.string.storage_available_label, formatStorageGb((total - used).coerceAtLeast(0.0)))
+                        } else null,
                     ).joinToString(" - "),
                     color = SettingsTextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (usageFraction != null) {
+                    val percent = formatUsagePercent(usageFraction)
+                    val progressDescription = stringResource(R.string.storage_usage_progress, percent)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text(
@@ -1186,7 +1189,7 @@ private fun StorageAddonPanel(storageAddon: StorageAddon?, openExternal: (String
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                "${formatStoragePercent(usageFraction)} used",
+                                stringResource(R.string.storage_used_label, percent),
                                 color = SettingsTextMuted,
                                 style = MaterialTheme.typography.labelSmall,
                             )
@@ -1203,7 +1206,7 @@ private fun StorageAddonPanel(storageAddon: StorageAddon?, openExternal: (String
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
                                 .semantics {
-                                    contentDescription = "Cloud storage ${formatStoragePercent(usageFraction)} used"
+                                    contentDescription = progressDescription
                                     progressBarRangeInfo = ProgressBarRangeInfo(usageFraction, 0f..1f)
                                 },
                         ) {
@@ -1217,7 +1220,7 @@ private fun StorageAddonPanel(storageAddon: StorageAddon?, openExternal: (String
                     }
                 }
                 storageAddon.regionName?.takeIf { it.isNotBlank() }?.let { region ->
-                    Text("Location: $region", color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.storage_location, region), color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = { openExternal(GFN_STORAGE_MANAGEMENT_URL) }, modifier = Modifier.weight(1f)) {
@@ -1251,8 +1254,8 @@ private fun AccountConnectorsPanel(
     disconnecting?.let { connector ->
         AlertDialog(
             onDismissRequest = { disconnecting = null },
-            title = { Text("Disconnect ${connector.label}?") },
-            text = { Text("This removes the linked ${connector.label} account from GeForce NOW. You can connect it again later.") },
+            title = { Text(stringResource(R.string.store_disconnect_title, connector.label)) },
+            text = { Text(stringResource(R.string.store_disconnect_body, connector.label)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1280,18 +1283,18 @@ private fun AccountConnectorsPanel(
                 Text(stringResource(R.string.settings_store_connections), color = SettingsText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (!controllerNavigationEnabled) {
                     TextButton(onClick = onRefresh, enabled = !loading) {
-                        Text(if (loading) "Refreshing..." else "Refresh")
+                        Text(stringResource(if (loading) R.string.store_refreshing else R.string.action_refresh))
                     }
                 }
             }
             if (controllerNavigationEnabled) {
                 OutlinedButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (loading) "Refreshing..." else "Refresh")
+                    Text(stringResource(if (loading) R.string.store_refreshing else R.string.action_refresh))
                 }
             }
             if (connectors.isEmpty()) {
                 Text(
-                    if (loading) "Loading connected stores..." else "Connect Steam, Epic, Xbox, and other supported stores to sync your GeForce NOW library.",
+                    stringResource(if (loading) R.string.stores_loading else R.string.stores_link_description),
                     color = SettingsTextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1340,11 +1343,11 @@ private fun ConnectorRow(
             Text(stringResource(R.string.dev_demo_connected), color = MaterialTheme.colorScheme.primary)
         } else if (connector.isLinked) {
             OutlinedButton(onClick = onDisconnect, enabled = !busy, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                Text(if (busy) "Removing..." else "Disconnect")
+                Text(stringResource(if (busy) R.string.store_removing else R.string.action_disconnect))
             }
         } else {
             Button(onClick = onConnect, enabled = connector.supported && !busy, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                Text(if (busy) "Opening..." else "Connect")
+                Text(stringResource(if (busy) R.string.store_opening else R.string.store_connect))
             }
         }
     }
@@ -1352,10 +1355,11 @@ private fun ConnectorRow(
 
 @Composable
 internal fun ConnectorStoreIcon(badge: LauncherBadge) {
+    val description = stringResource(R.string.store_badge_description, badge.name)
     Surface(
         modifier = Modifier
             .size(34.dp)
-            .semantics { contentDescription = "${badge.name} store" },
+            .semantics { contentDescription = description },
         shape = RoundedCornerShape(10.dp),
         color = badge.background.copy(alpha = 0.88f),
     ) {
@@ -1403,46 +1407,48 @@ private const val GFN_ACCOUNT_HELP_URL = "https://gfn.link/5399"
 private const val OPENNOW_GITHUB_URL = "https://github.com/OpenCloudGaming/OpenNOW"
 private const val UNLIMITNOW_GITHUB_URL = "https://github.com/RE05CC/UnlimitNOW"
 
+@Composable
 private fun formatStorageGb(value: Double): String =
-    if (value % 1.0 == 0.0) "${value.toInt()} GB" else "%.1f GB".format(Locale.US, value)
+    stringResource(R.string.storage_gigabytes, formatUsageNumber(value))
 
 private fun storageUsageFraction(usedGb: Double?, totalGb: Double?): Float? {
     if (usedGb == null || totalGb == null || totalGb <= 0.0) return null
     return (usedGb / totalGb).coerceIn(0.0, 1.0).toFloat()
 }
 
-private fun formatStoragePercent(fraction: Float): String =
-    "${(fraction * 100).roundToInt().coerceIn(0, 100)}%"
+@Composable
+internal fun formatPlayTimeHours(value: Double): String =
+    stringResource(R.string.session_hours, formatUsageNumber(value, round = value >= 10.0))
 
 @Composable
-internal fun formatPlayTimeHours(value: Double): String {
+private fun formatUsageNumber(value: Double, round: Boolean = false): String {
     val locale = LocalResources.current.configuration.locales[0] ?: Locale.getDefault()
-    val hours = remember(locale, value) {
-        val pattern = if (value >= 10.0 || value % 1.0 == 0.0) "%.0f" else "%.1f"
+    return remember(locale, value, round) {
+        val pattern = if (round || value % 1.0 == 0.0) "%.0f" else "%.1f"
         pattern.format(locale, value)
     }
-    return stringResource(R.string.session_hours, hours)
 }
 
 @Composable
-private fun formatPlayTimePercent(fraction: Float): String {
+private fun formatUsagePercent(fraction: Float): String {
     val locale = LocalResources.current.configuration.locales[0] ?: Locale.getDefault()
     return remember(locale, fraction) {
         java.text.NumberFormat.getPercentInstance(locale).format(fraction.coerceIn(0f, 1f).toDouble())
     }
 }
 
+@Composable
 private fun connectorStatusText(connector: AccountConnector): String {
-    if (!connector.isLinked) return if (connector.required) "Required for some games" else "Available to connect"
+    if (!connector.isLinked) return stringResource(if (connector.required) R.string.store_required else R.string.store_available)
     val identity = connector.userDisplayName?.takeIf { it.isNotBlank() }
         ?: connector.userIdentifier?.takeIf { it.isNotBlank() }
     val sync = when {
-        connector.syncedGameCount != null -> "${connector.syncedGameCount} synced games"
+        connector.syncedGameCount != null -> stringResource(R.string.store_synced_count, connector.syncedGameCount)
         !connector.syncState.isNullOrBlank() -> connector.syncState.replace('_', ' ').lowercase(Locale.US)
             .replaceFirstChar { it.titlecase(Locale.US) }
         else -> null
     }
-    return listOfNotNull(identity, sync).joinToString(" - ").ifBlank { "Connected" }
+    return listOfNotNull(identity, sync).joinToString(" · ").ifBlank { stringResource(R.string.dev_demo_connected) }
 }
 
 @Composable
@@ -1650,9 +1656,9 @@ internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: SettingsEd
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.app_name), color = SettingsText, fontWeight = FontWeight.SemiBold)
-            Text("Version ${BuildConfig.VERSION_NAME}", color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.about_version_name, BuildConfig.VERSION_NAME), color = SettingsTextMuted, style = MaterialTheme.typography.bodySmall)
         }
-        Text("Build ${BuildConfig.VERSION_CODE}", color = SettingsTextMuted, style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.about_version_code, BuildConfig.VERSION_CODE), color = SettingsTextMuted, style = MaterialTheme.typography.labelMedium)
     }
 }
 

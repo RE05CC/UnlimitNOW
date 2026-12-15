@@ -1855,4 +1855,27 @@
     <string name="usage_progress">Gebruikte maandelijkse speeltijd, %1$s</string>
     <string name="usage_paid_hint">Bij betaalde abonnementen zie je hier de maandelijkse speeltijd zodra NVIDIA die doorgeeft.</string>
     <string name="usage_refresh_hint">Vernieuw je account na het aanmelden om de maandelijkse speeltijd te zien.</string>
+    <string name="store_disconnect_title">Verbinding met %1$s verbreken?</string>
+    <string name="store_disconnect_body">Hiermee verwijder je het gekoppelde %1$s-account uit GeForce NOW. Je kunt het later opnieuw koppelen.</string>
+    <string name="store_refreshing">Vernieuwen…</string>
+    <string name="stores_loading">Gekoppelde winkels laden…</string>
+    <string name="stores_link_description">Koppel Steam, Epic, Xbox en andere ondersteunde winkels om je GeForce NOW-bibliotheek te synchroniseren.</string>
+    <string name="store_removing">Verwijderen…</string>
+    <string name="store_opening">Openen…</string>
+    <string name="store_connect">Koppelen</string>
+    <string name="store_required">Vereist voor sommige games</string>
+    <string name="store_available">Kan worden gekoppeld</string>
+    <string name="store_synced_count">Gesynchroniseerde games, %1$d</string>
+    <string name="storage_total_label">Totaal %1$s</string>
+    <string name="storage_used_label">Gebruikt %1$s</string>
+    <string name="storage_available_label">Beschikbaar %1$s</string>
+    <string name="storage_usage_progress">Gebruikte cloudopslag, %1$s</string>
+    <string name="storage_location">Locatie %1$s</string>
+    <string name="storage_gigabytes">%1$s GB</string>
+    <string name="about_version_name">Versie %1$s</string>
+    <string name="about_version_code">Build %1$d</string>
+    <string name="nvst_transport_label">NVST-transport</string>
+    <string name="nvst_transport_description">Probeer native NVST-streaming voor nieuwe sessies. Dit staat standaard uit terwijl we de compatibiliteit en stabiliteit testen.</string>
+    <string name="store_page_action">Winkelpagina van %1$s openen</string>
+    <string name="store_badge_description">Winkel van %1$s</string>
 </resources>
