@@ -1,4 +1,5 @@
 //! Android owns presentation and the allocated CloudMatch session. This adapter owns only an attachment.
+mod attachment_events;
 mod audio_worker;
 mod microphone;
 mod nvst_rtsp;
@@ -306,14 +307,14 @@ fn run(
         result.map_err(|error| format!("NVST audio playback failed: {error}"))
     })?;
     let (sender, media) = mpsc::sync_channel(8);
-    let (events_sender, events) = mpsc::channel();
+    let events = attachment_events::AttachmentEvents::default();
     let transport = spawn_nvst_udp_receiver_with_socket(
         config.clone(),
         NvstMediaConsumers {
             video: sender.clone(),
             audio: audio_worker.consumer(),
         },
-        events_sender.clone(),
+        events.clone(),
         Some(socket),
         Some(rtc),
     )
@@ -325,7 +326,7 @@ fn run(
     };
     if config.mjolnir_udp_port().is_some() {
         receivers.video = Some(
-            spawn_nvst_mjolnir_receiver(video_socket, config, sender, events_sender)
+            spawn_nvst_mjolnir_receiver(video_socket, config, sender, events.clone())
                 .map_err(|e| e.to_string())?,
         );
     }
@@ -345,22 +346,9 @@ fn run(
             if state.stopped.load(Ordering::Acquire) {
                 return Err(nvst_rtsp::NvstRtspError::new("nvst-cancelled", "NVST startup cancelled"));
             }
-            while let Ok(notification) = events.try_recv() {
-                match notification {
-                    NvstReceiveEvent::TransportReady("dtls") => return Ok(true),
-                    NvstReceiveEvent::RecoveryNeeded(nvst::NvstRecovery::Timeout { .. }) =>
-                        return Err(nvst_rtsp::NvstRtspError::new("nvst-transport-ready-timeout",
-                            "Alliance NVST authentication timed out before PLAY; cloud session retained")),
-                    other => {
-                        if pending_events.len() >= 128 {
-                            return Err(nvst_rtsp::NvstRtspError::new("nvst-startup-event-overflow",
-                                "NVST startup event budget exceeded; cloud session retained"));
-                        }
-                        pending_events.push_back(other);
-                    }
-                }
-            }
-            Ok(false)
+            events.authenticated().map_err(|message| {
+                nvst_rtsp::NvstRtspError::new("nvst-transport-unavailable", message)
+            })
         }, Duration::from_secs(8)).map_err(|e| format!("{}: {}", e.code, e.message))?;
     }
     let _rtsp = prepared.finish().map_err(|e| e.message)?;
@@ -370,7 +358,8 @@ fn run(
     let mut measurements = telemetry::ReceiverWindow::default();
     while !state.stopped.load(Ordering::Acquire) {
         audio_worker.check()?;
-        for notification in pending_events.drain(..).chain(events.try_iter()).take(128) {
+        events.take_batch(&mut pending_events)?;
+        for notification in pending_events.drain(..) {
             match notification {
                 NvstReceiveEvent::RoundTripTime {
                     rtt,
@@ -399,10 +388,6 @@ fn run(
                 NvstReceiveEvent::InputUnavailable(_) => {
                     event(env, callback, "input-unavailable", "").map_err(|e| e.to_string())?;
                 }
-                NvstReceiveEvent::RecoveryNeeded(nvst::NvstRecovery::Timeout { .. }) => {
-                    return Err("NVST media timed out; cloud session retained".into());
-                }
-                NvstReceiveEvent::RecoveryNeeded(_) => feedback.request_keyframe(),
                 _ => {}
             }
         }

@@ -1486,6 +1486,18 @@ pub enum NvstReceiveEvent {
     Lifecycle(NvstReceiverState),
 }
 
+/// Receiver threads must never wait for the application to consume an event.
+/// Existing diagnostic clients can still receive the complete event stream.
+pub trait NvstEventSink: Send + 'static {
+    fn publish(&self, event: NvstReceiveEvent);
+}
+
+impl NvstEventSink for Sender<NvstReceiveEvent> {
+    fn publish(&self, event: NvstReceiveEvent) {
+        let _ = self.send(event);
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 struct RtpHeader {
     payload_type: u8,
@@ -4564,7 +4576,7 @@ pub fn spawn_nvst_udp_receiver(
 pub fn spawn_nvst_udp_receiver_with_socket(
     config: NvstVideoConfig,
     media_consumer: impl Into<super::NvstMediaConsumers>,
-    event_sender: Sender<NvstReceiveEvent>,
+    event_sender: impl NvstEventSink,
     reserved_socket: Option<UdpSocket>,
     reserved_rtc: Option<Rtc>,
 ) -> Result<NvstUdpReceiverSession, NvstUdpReceiverError> {
@@ -4619,7 +4631,7 @@ pub fn spawn_nvst_mjolnir_receiver(
     socket: UdpSocket,
     config: NvstVideoConfig,
     media_consumer: MediaConsumer,
-    event_sender: Sender<NvstReceiveEvent>,
+    event_sender: impl NvstEventSink,
 ) -> Result<NvstUdpReceiverSession, NvstUdpReceiverError> {
     opennow_streamer_protocol::log::diagnostic(
         "INFO",
@@ -4643,10 +4655,10 @@ pub fn spawn_nvst_mjolnir_receiver(
     )
 }
 
-struct NvstReceiverOutputs {
+struct NvstReceiverOutputs<E> {
     media_consumer: MediaConsumer,
     audio_consumer: MediaConsumer,
-    event_sender: Sender<NvstReceiveEvent>,
+    event_sender: E,
     input_ready: Arc<InputEpoch>,
 }
 
@@ -4655,7 +4667,7 @@ fn spawn_receiver_thread(
     socket: UdpSocket,
     config: NvstVideoConfig,
     media_consumers: super::NvstMediaConsumers,
-    event_sender: Sender<NvstReceiveEvent>,
+    event_sender: impl NvstEventSink,
     rtc: Option<Rtc>,
 ) -> Result<NvstUdpReceiverSession, NvstUdpReceiverError> {
     socket
@@ -4860,7 +4872,7 @@ fn finish_nvst_input_handshake(
     rtc: &mut Rtc,
     transport_origin: Instant,
     input_ready: &InputEpoch,
-    event_sender: &Sender<NvstReceiveEvent>,
+    event_sender: &impl NvstEventSink,
     version: u16,
 ) -> bool {
     if !input_state.activation_sent() {
@@ -4870,7 +4882,7 @@ fn finish_nvst_input_handshake(
             .try_into()
             .unwrap_or(u64::MAX);
         if !channels.send_activation(rtc, timestamp_us) {
-            let _ = event_sender.send(NvstReceiveEvent::InputUnavailable(
+            event_sender.publish(NvstReceiveEvent::InputUnavailable(
                 "input activation could not be queued".to_owned(),
             ));
             return false;
@@ -4890,7 +4902,7 @@ fn finish_nvst_input_handshake(
         input_state.mark_activation_sent();
     }
     input_ready.open();
-    let _ = event_sender.send(NvstReceiveEvent::InputReady(version));
+    event_sender.publish(NvstReceiveEvent::InputReady(version));
     true
 }
 
@@ -4898,7 +4910,7 @@ fn run_nvst_webrtc_bundle(
     socket: UdpSocket,
     config: NvstVideoConfig,
     commands: Receiver<UdpReceiverCommand>,
-    outputs: NvstReceiverOutputs,
+    outputs: NvstReceiverOutputs<impl NvstEventSink>,
     transport_origin: Instant,
     mut rtc: Rtc,
 ) {
@@ -5161,7 +5173,7 @@ fn run_nvst_webrtc_bundle(
             && input_state.handshake_timed_out(sctp_started_at, now)
         {
             input_timeout_reported = true;
-            let _ = event_sender.send(NvstReceiveEvent::InputUnavailable(
+            event_sender.publish(NvstReceiveEvent::InputUnavailable(
                 "input handshake timed out".to_owned(),
             ));
         }
@@ -5420,7 +5432,7 @@ fn run_nvst_webrtc_bundle(
                     Event::PeerStats(stats) => {
                         let rtt = stun_response_guard.take_rtt()
                             .filter(|_| stats.selected_candidate_pair.is_some());
-                        let _ = event_sender.send(NvstReceiveEvent::RoundTripTime {
+                        event_sender.publish(NvstReceiveEvent::RoundTripTime {
                             rtt,
                             duplicate_responses: stun_response_guard.duplicates,
                             input_queue_peak_us: input_queue_max_us.take(),
@@ -5438,7 +5450,7 @@ fn run_nvst_webrtc_bundle(
                     }
                     Event::Connected => {
                         dtls_ready = true;
-                        let _ = event_sender.send(NvstReceiveEvent::TransportReady("dtls"));
+                        event_sender.publish(NvstReceiveEvent::TransportReady("dtls"));
                         eprintln!("NVST DTLS handshake complete; waiting for SRTP/Mjolnir");
                         if !sctp_started {
                             sctp_started = true;
@@ -5447,7 +5459,7 @@ fn run_nvst_webrtc_bundle(
                             let channels = NvstInputChannels::create(&mut rtc);
                             rtcp_channel = Some(channels.rtcp);
                             input_channels = Some(channels);
-                            let _ = event_sender.send(NvstReceiveEvent::TransportReady("sctp"));
+                            event_sender.publish(NvstReceiveEvent::TransportReady("sctp"));
                             eprintln!("NVST SCTP started with the eight-channel Bifrost profile");
                         }
                     }
@@ -5475,8 +5487,8 @@ fn run_nvst_webrtc_bundle(
                             // Only input/control channels may carry haptics. Cursor/image
                             // payloads never enter the platform input parser.
                             if data.id != channels.cursor && data.data.len() <= 4096 {
-                                let _ = event_sender
-                                    .send(NvstReceiveEvent::ServerInput(data.data.to_vec()));
+                                event_sender
+                                    .publish(NvstReceiveEvent::ServerInput(data.data.to_vec()));
                             }
                             // Android uses a server-composited cursor. Acknowledge it
                             // once; do not copy and forward ignored cursor images to JNI.
@@ -5525,8 +5537,8 @@ fn run_nvst_webrtc_bundle(
                                 } else {
                                     "reliable input data channel closed"
                                 };
-                                let _ = event_sender
-                                    .send(NvstReceiveEvent::InputUnavailable(reason.to_owned()));
+                                event_sender
+                                    .publish(NvstReceiveEvent::InputUnavailable(reason.to_owned()));
                             }
                         }
                         if input_channels.is_some_and(|channels| id == channels.control_partial) {
@@ -5568,7 +5580,7 @@ fn run_nvst_webrtc_bundle(
                             let (primary, recovered_packets) =
                                 if outer_payload_type == GFN_RED_PAYLOAD_TYPE {
                                     let Some(red) = parse_red_opus(&packet.payload) else {
-                                        let _ = event_sender.send(NvstReceiveEvent::Dropped(
+                                        event_sender.publish(NvstReceiveEvent::Dropped(
                                             NvstDropReason::MalformedRedAudio,
                                         ));
                                         audio_discontinuity_pending = true;
@@ -5629,7 +5641,7 @@ fn run_nvst_webrtc_bundle(
                                         audio_discontinuity_pending = true;
                                     }
                                     Err(_) => {
-                                        let _ = event_sender.send(NvstReceiveEvent::Dropped(
+                                        event_sender.publish(NvstReceiveEvent::Dropped(
                                             NvstDropReason::MediaConsumerClosed,
                                         ));
                                         rtc.disconnect();
@@ -5824,7 +5836,7 @@ fn run_nvst_udp_receiver(
     socket: UdpSocket,
     config: NvstVideoConfig,
     commands: Receiver<UdpReceiverCommand>,
-    outputs: NvstReceiverOutputs,
+    outputs: NvstReceiverOutputs<impl NvstEventSink>,
     transport_origin: Instant,
     rtc: Option<Rtc>,
 ) {
@@ -6046,15 +6058,15 @@ fn run_nvst_udp_receiver(
     }
 }
 
-fn forward_optional(sender: &Sender<NvstReceiveEvent>, event: Option<NvstReceiveEvent>) {
+fn forward_optional(sender: &impl NvstEventSink, event: Option<NvstReceiveEvent>) {
     if let Some(event) = event {
-        let _ = sender.send(event);
+        sender.publish(event);
     }
 }
 
 fn forward_receive_event(
     media_consumer: &MediaConsumer,
-    event_sender: &Sender<NvstReceiveEvent>,
+    event_sender: &impl NvstEventSink,
     transport_origin: Instant,
     delivery_gap: &mut bool,
     event: NvstReceiveEvent,
@@ -6093,10 +6105,10 @@ fn forward_receive_event(
             }
             Err(_) => (NvstDropReason::MediaConsumerClosed, false),
         };
-        let _ = event_sender.send(NvstReceiveEvent::Dropped(reason));
+        event_sender.publish(NvstReceiveEvent::Dropped(reason));
         return keep_running;
     }
-    let _ = event_sender.send(event);
+    event_sender.publish(event);
     true
 }
 
@@ -8599,6 +8611,8 @@ mod tests {
         let mut receiver = NvstVideoReceiver::new(config);
         let _ = receiver.process_datagram(peer(), &first, Instant::now());
         let events = receiver.process_datagram(peer(), &far, Instant::now());
+        // Recovery is armed synchronously, even if Android is stalled in a JNI callback.
+        assert!(receiver.config.feedback.keyframe_request_pending());
         assert!(events.iter().any(|event| matches!(
             event,
             NvstReceiveEvent::RecoveryNeeded(NvstRecovery::PacketGap { .. })
@@ -8627,6 +8641,7 @@ mod tests {
             panic!("expected a fresh frame after the gap, got {fresh_events:?}");
         };
         assert!(!frame.contiguous);
+        assert!(!receiver.config.feedback.keyframe_request_pending());
     }
 
     #[test]
