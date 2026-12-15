@@ -95,3 +95,20 @@ These synthetic bursts exercise the owned-copy fallback. Synchronous decoders bo
 ```sh
 bash docs/measurements/3.2/compare-frame-pools.sh | diff -u docs/measurements/3.2/frame-pools.csv -
 ```
+
+## WebRTC input scheduling
+
+[Raw measurements](input-queue.csv) were recorded on 15 December 2026. The [Kotlin harness](InputQueueComparison.kt) compares the coroutine launch and slot accounting from `b898bf0` with the production `WebRtcInputSendQueue`. Each pair uses a single FIFO executor, sends 32,768 synthetic sequence numbers and checks delivery order and a zero backlog after each batch. Five warm-up pairs precede twelve measured pairs per batch size. The order alternates. Each number below is the median across measured runs. The same completion barrier is included on both paths.
+
+| Packets per batch | CPU per packet before | CPU per packet in 3.2 | Allocated before | Allocated in 3.2 |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 1,072 ns | 741 ns | 217 B | 57 B |
+| 128 | 241 ns | 96 ns | 210 B | 50 B |
+
+JDK 21's thread management bean sums CPU and allocated bytes on the producer and sender. The Linux x86-64 host was shared with a software emulator. Scheduling was noisy and some pairs reversed. The test isolates dispatch overhead. No transport, Android input event, packet allocation, radio, server or JNI call was measured. These figures cannot establish controller latency or phone battery savings.
+
+Run `bash docs/measurements/3.2/compare-input-queue.sh` from `android/` with Kotlin 2.3.20 and the Gradle cache for coroutines 1.11.0. The separate JVM queue tests include overflow, contention, failed dispatch and worker exceptions. The installed instrumentation test exercises real client dispatch with an injected DataChannel.
+
+## Session timer scheduling
+
+The deterministic `SessionTimerScheduleTest` runs a one-hour countdown and six- and eight-hour sessions with a stable clock. The default counter previously scheduled 3,600 delays per hour with the menu closed and no playtime overlay. In this model it now schedules 60 per hour, delivering the 30, 10, 5, 3 and 1 minute notices at the same elapsed times. It realigns a visible timer to the next elapsed second. The Android power panel also checks battery optimization on resume instead of querying the service every second. Timer schedules are separate from measured CPU wakeups and power draw.

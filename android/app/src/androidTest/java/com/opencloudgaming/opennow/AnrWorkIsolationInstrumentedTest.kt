@@ -107,7 +107,9 @@ class AnrWorkIsolationInstrumentedTest {
                         return false
                     }
                     secondSendEntered.countDown()
-                    releaseSend.await(3, TimeUnit.SECONDS)
+                    // The test releases the worker explicitly in both success and failure paths.
+                    // A timed release can silently drain the queue before a slow emulator fills it.
+                    releaseSend.await()
                     return true
                 }
             }
@@ -117,7 +119,7 @@ class AnrWorkIsolationInstrumentedTest {
                 client = NativeStreamClient(instrumentation.targetContext, false, {}, {})
             }
             fun field(name: String) = NativeStreamClient::class.java.getDeclaredField(name).apply { isAccessible = true }
-            val pending = field("pendingInputSends").get(client) as AtomicInteger
+            val pending = field("inputSends").get(client) as WebRtcInputSendQueue
             val send = NativeStreamClient::class.java.getDeclaredMethod(
                 "sendInput", ByteArray::class.java, Boolean::class.javaPrimitiveType,
                 Boolean::class.javaPrimitiveType, String::class.java,
@@ -128,15 +130,29 @@ class AnrWorkIsolationInstrumentedTest {
                 field("reliableInputState").set(client, DataChannel.State.OPEN)
                 instrumentation.runOnMainSync { assertTrue(sendPacket()) }
                 val deadline = SystemClock.elapsedRealtime() + 3_000
-                while (pending.get() != 0 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(5)
-                assertEquals("First failed send must drain", 0, pending.get())
+                while (pending.size != 0 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(5)
+                assertEquals("First failed send must drain", 0, pending.size)
                 instrumentation.runOnMainSync { assertTrue(sendPacket()) }
                 assertTrue(secondSendEntered.await(3, TimeUnit.SECONDS))
                 // A stalled native send must leave Main responsive and retain the queue limit.
                 instrumentation.runOnMainSync {
                     repeat(255) { assertTrue(sendPacket()) }
+                    assertEquals(256, pending.size)
                     assertFalse("Queue must reject excess packets", sendPacket())
+                    assertEquals(256, pending.size)
+                    // Simulate a replacement channel and a transport restart independently.
+                    if (throwFirst) {
+                        field("reliableInput").set(client, null)
+                    } else {
+                        val generation = field("transportGeneration")
+                        generation.setInt(client, generation.getInt(client) + 1)
+                    }
                 }
+                releaseSend.countDown()
+                val drainedBy = SystemClock.elapsedRealtime() + 3_000
+                while (pending.size != 0 && SystemClock.elapsedRealtime() < drainedBy) SystemClock.sleep(5)
+                assertEquals("Retired channel must release all pending slots", 0, pending.size)
+                assertEquals("Queued packets went to a retired channel", 2, calls.get())
                 assertFalse("Transport failure must never enable UI-thread JNI", jniOnMain.get())
             } finally {
                 releaseSend.countDown()

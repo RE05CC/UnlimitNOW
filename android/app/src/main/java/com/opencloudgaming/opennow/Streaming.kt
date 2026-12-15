@@ -93,7 +93,6 @@ import java.security.SecureRandom
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -368,9 +367,9 @@ class NativeStreamClient(
     private var reliableInputState: DataChannel.State? = null
     @Volatile
     private var partiallyReliableInputState: DataChannel.State? = null
-    private val pendingInputSends = AtomicInteger(0)
+    private val inputSends = WebRtcInputSendQueue(inputExecutor)
     private val workerInputSendConfirmed = AtomicBoolean(false)
-    private var statsChannel: DataChannel? = null
+    @Volatile private var statsChannel: DataChannel? = null
     private var lastParsedGameFps: Int? = null
     // The host advertises which controller slots use its low-latency gamepad path. Protocol v3
     // sequences those snapshots per slot, so honor the negotiated path instead of forcing them
@@ -573,7 +572,7 @@ class NativeStreamClient(
     private var vibrationEnabled = true
     private var hapticsOutputPreference = HapticsOutputPreference.Auto
     private var deviceHapticsSupportLogged = false
-    private var released = false
+    @Volatile private var released = false
     private var controllerMouseLoopJob: Job? = null
     private var physicalLeftStickX = 0f
     private var physicalLeftStickY = 0f
@@ -2969,7 +2968,7 @@ class NativeStreamClient(
         }
         val pc = ensurePeerConnection(currentSession, generation)
         if (activePeerConnection(generation, pc) == null) return
-        ensureInputDataChannels(pc, preferred)
+        ensureInputDataChannels(pc, preferred, generation)
         inputEncoder.setProtocolVersion(SdpTools.parseInputProtocolVersion(preferred))
         partiallyReliableGamepadMask = SdpTools.parsePartiallyReliableGamepadMask(preferred)
         hidDeviceMask = SdpTools.parseHidDeviceMask(preferred)
@@ -3372,7 +3371,7 @@ class NativeStreamClient(
             override fun onDataChannel(channel: DataChannel?) {
                 enqueueNativeLifecycleOperation("data-channel-added") {
                     if (activePeerConnection(generation) == null) return@enqueueNativeLifecycleOperation
-                    if (channel != null) attachDataChannel(channel)
+                    if (channel != null) attachDataChannel(channel, generation)
                 }
             }
             override fun onRenegotiationNeeded() {
@@ -3671,12 +3670,12 @@ class NativeStreamClient(
     private fun surfaceRenderSample() =
         renderer?.decoderTarget?.takeIf { it.measureRendering }?.renderWindow?.get()?.drain(System.nanoTime())
 
-    private fun ensureInputDataChannels(pc: PeerConnection, offerSdp: String) {
+    private fun ensureInputDataChannels(pc: PeerConnection, offerSdp: String, generation: Int) {
         if (reliableInput == null) {
             val reliableInit = DataChannel.Init().apply {
                 ordered = true
             }
-            pc.createDataChannel("input_channel_v1", reliableInit)?.let(::attachDataChannel)
+            pc.createDataChannel("input_channel_v1", reliableInit)?.let { attachDataChannel(it, generation) }
         }
 
         if (partiallyReliableInput == null) {
@@ -3685,14 +3684,14 @@ class NativeStreamClient(
                 ordered = false
                 maxRetransmitTimeMs = thresholdMs
             }
-            pc.createDataChannel("input_channel_partially_reliable", partialInit)?.let(::attachDataChannel)
+            pc.createDataChannel("input_channel_partially_reliable", partialInit)?.let { attachDataChannel(it, generation) }
         }
         if (statsChannel == null) {
             val statsInit = DataChannel.Init().apply {
                 ordered = false
                 maxRetransmits = 0
             }
-            pc.createDataChannel("stats_channel", statsInit)?.let(::attachDataChannel)
+            pc.createDataChannel("stats_channel", statsInit)?.let { attachDataChannel(it, generation) }
         }
     }
 
@@ -3713,11 +3712,13 @@ class NativeStreamClient(
         )
     }
 
-    private fun attachDataChannel(channel: DataChannel) {
+    private fun attachDataChannel(channel: DataChannel, generation: Int) {
+        if (released || transportGeneration != generation) return
         val label = channel.label()
         val normalizedLabel = label.lowercase(Locale.US)
         val role = InputDataChannelLabels.classify(label)
         val initialState = channel.state()
+        if (released || transportGeneration != generation) return
         NativeInputDiagnostics.addRetained(
             key = "channel.$normalizedLabel",
             message = "data channel attached label=$normalizedLabel role=$role state=$initialState",
@@ -3727,10 +3728,11 @@ class NativeStreamClient(
             channel.registerObserver(object : DataChannel.Observer {
                 override fun onBufferedAmountChange(previousAmount: Long) = Unit
                 override fun onStateChange() {
+                    if (statsChannel !== channel || transportGeneration != generation) return
                     NativeInputDiagnostics.add("stats channel state label=$normalizedLabel state=${channel.state()}")
                 }
                 override fun onMessage(buffer: DataChannel.Buffer) {
-                    handleStatsChannelMessage(buffer)
+                    if (statsChannel === channel && transportGeneration == generation) handleStatsChannelMessage(buffer)
                 }
             })
             return
@@ -3749,6 +3751,7 @@ class NativeStreamClient(
         channel.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) = Unit
             override fun onStateChange() {
+                if (!ownsInputChannel(channel, generation)) return
                 val state = channel.state()
                 when (role) {
                     InputDataChannelRole.Reliable -> if (reliableInput === channel) reliableInputState = state
@@ -3765,7 +3768,7 @@ class NativeStreamClient(
                 }
             }
             override fun onMessage(buffer: DataChannel.Buffer) {
-                handleInputChannelMessage(buffer)
+                if (ownsInputChannel(channel, generation)) handleInputChannelMessage(buffer)
             }
         })
     }
@@ -4790,6 +4793,8 @@ class NativeStreamClient(
         fallbackToReliable: Boolean,
         resultDiagnosticKey: String? = null,
     ): Boolean {
+        if (released) return false
+        val generation = transportGeneration
         nvstTransport?.let { return it.sendInput(bytes, partiallyReliable) }
         val queuedChannel = openInputChannel(partiallyReliable, fallbackToReliable)
         if (queuedChannel == null) {
@@ -4807,39 +4812,34 @@ class NativeStreamClient(
             }
             return false
         }
-        // A rejected send is a transport failure, not permission to use the UI thread. Keep
-        // subsequent packets on this same bounded worker queue even after a send fails.
-        val pending = pendingInputSends.incrementAndGet()
-        if (pending > MAX_PENDING_INPUT_SENDS) {
-            pendingInputSends.decrementAndGet()
-            resultDiagnosticKey?.let { key ->
-                NativeInputDiagnostics.retainResult(key, succeeded = false) {
-                    "path=queue reason=senderBackpressure requestedPartial=$partiallyReliable pending=$pending"
-                }
-            }
-            NativeInputDiagnostics.retainThrottled(
-                key = "input.last-drop",
-                minimumIntervalMs = INPUT_BACKPRESSURE_DIAGNOSTIC_INTERVAL_MS,
-            ) {
-                "input dropped senderQueue pending=$pending limit=$MAX_PENDING_INPUT_SENDS " +
-                    "requestedPartial=$partiallyReliable bytes=${bytes.size}"
-            }
-            return false
-        }
-        // Do not call any DataChannel JNI accessor from Android's input-dispatch thread.
-        // state(), bufferedAmount(), and send() can all contend on WebRTC/native locks; keeping
-        // the complete sequence on the dedicated sender prevents a slow network/native lock from
-        // turning a touch event into an Input dispatching timed out ANR.
+        // Keep state(), bufferedAmount() and send() on the same worker, including after a
+        // transport failure. A channel may be replaced while a previous JNI call is blocked.
         val queuedAtMs = SystemClock.uptimeMillis()
-        inputScope.launch {
-            try {
-                sendInputOnWorker(queuedChannel, bytes, partiallyReliable, resultDiagnosticKey, queuedAtMs)
-            } finally {
-                pendingInputSends.decrementAndGet()
+        val admission = inputSends.enqueue {
+            if (ownsInputChannel(queuedChannel, generation)) {
+                sendInputOnWorker(queuedChannel, generation, bytes, partiallyReliable, resultDiagnosticKey, queuedAtMs)
             }
         }
-        return true
+        if (admission == WebRtcInputSendQueue.Admission.Queued) return true
+        if (admission == WebRtcInputSendQueue.Admission.Closed) return false
+        resultDiagnosticKey?.let { key ->
+            NativeInputDiagnostics.retainResult(key, succeeded = false) {
+                "path=queue reason=senderBackpressure requestedPartial=$partiallyReliable limit=${WebRtcInputSendQueue.CAPACITY}"
+            }
+        }
+        NativeInputDiagnostics.retainThrottled(
+            key = "input.last-drop",
+            minimumIntervalMs = INPUT_BACKPRESSURE_DIAGNOSTIC_INTERVAL_MS,
+        ) {
+            "input dropped senderQueue limit=${WebRtcInputSendQueue.CAPACITY} " +
+                "requestedPartial=$partiallyReliable bytes=${bytes.size}"
+        }
+        return false
     }
+
+    private fun ownsInputChannel(channel: DataChannel, generation: Int): Boolean =
+        !released && generation == transportGeneration &&
+            (reliableInput === channel || partiallyReliableInput === channel)
 
     private fun openInputChannel(partiallyReliable: Boolean, fallbackToReliable: Boolean): DataChannel? =
         when {
@@ -4866,6 +4866,7 @@ class NativeStreamClient(
 
     private fun sendInputOnWorker(
         channel: DataChannel,
+        generation: Int,
         bytes: ByteArray,
         partiallyReliable: Boolean,
         resultDiagnosticKey: String?,
@@ -4907,6 +4908,8 @@ class NativeStreamClient(
                 }
                 return@runCatching
             }
+            // The transport can restart during a blocking native query.
+            if (!ownsInputChannel(channel, generation)) return@runCatching
             restampProtocolV3OuterTimestamp(bytes)
             val accepted = channel.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(bytes), true))
             resultDiagnosticKey?.let { key ->
@@ -5526,7 +5529,6 @@ class NativeStreamClient(
         private const val MOUSE_MOVE_MIN_SEND_INTERVAL_MS = 8L
         private const val NATIVE_TOUCH_MOVE_MIN_SEND_INTERVAL_MS = 8L
         private const val GAMEPAD_STATE_MIN_SEND_INTERVAL_MS = 16L
-        private const val MAX_PENDING_INPUT_SENDS = 256
         // State inputs are superseded by newer packets, so they are dropped well before the queue
         // can grow into lag; one-shot critical events keep the generous reliable threshold.
         private const val INPUT_PARTIAL_BACKPRESSURE_DROP_THRESHOLD = 16_384L
