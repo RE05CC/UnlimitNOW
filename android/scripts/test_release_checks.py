@@ -17,6 +17,7 @@ class AppDataChecks(unittest.TestCase):
         android = "{http://schemas.android.com/apk/res/android}"
         app = ElementTree.parse(main / "AndroidManifest.xml").find("application")
         self.assertEqual("false", app.get(android + "allowBackup"))
+        self.assertEqual("false", app.get(android + "fullBackupContent"))
         rules = app.get(android + "dataExtractionRules")
         self.assertEqual("@xml/data_extraction_rules", rules)
         policy = ElementTree.parse(main / "res/xml/data_extraction_rules.xml")
@@ -29,6 +30,20 @@ class AppDataChecks(unittest.TestCase):
                 self.assertFalse(section.findall("include"))
                 excluded = {e.get("domain") for e in section.findall("exclude") if e.get("path") == "."}
                 self.assertEqual(domains, excluded)
+
+    def test_release_network_policy_trusts_system_issuers_and_limits_http_to_loopback(self):
+        main = Path(__file__).resolve().parents[1] / "app/src/main"
+        app = ElementTree.parse(main / "AndroidManifest.xml").find("application")
+        self.assertEqual("@xml/network_security_config",
+                         app.get("{http://schemas.android.com/apk/res/android}networkSecurityConfig"))
+        policy = ElementTree.parse(main / "res/xml/network_security_config.xml")
+        self.assertEqual("false", policy.find("base-config").get("cleartextTrafficPermitted"))
+        self.assertEqual(["system"], [c.get("src") for c in policy.findall("base-config//certificates")])
+        for entry in policy.findall("domain-config"):
+            self.assertFalse(entry.findall(".//certificates"))
+        hosts = policy.findall(".//domain-config[@cleartextTrafficPermitted='true']/domain")
+        self.assertEqual({"localhost", "127.0.0.1"}, {host.text for host in hosts})
+        self.assertTrue(all(host.get("includeSubdomains") == "false" for host in hosts))
 
 
 class DependencyChecks(unittest.TestCase):
