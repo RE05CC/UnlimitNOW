@@ -1058,8 +1058,14 @@ internal fun CatalogImageLoadingAnimationProvider(
     content: @Composable () -> Unit,
 ) {
     var loadingImageCount by remember { mutableIntStateOf(0) }
-    val updateLoadingImageCount: (Int) -> Unit = remember {
-        { delta -> loadingImageCount = (loadingImageCount + delta).coerceAtLeast(0) }
+    // The grid owns its shimmer, but an enclosing observer must also see requests inside
+    // this provider. Keep the callback stable so recomposition cannot restart every effect.
+    val parentTracker = LocalImageLoadingTracker.current
+    val updateLoadingImageCount: (Int) -> Unit = remember(parentTracker) {
+        { delta ->
+            loadingImageCount = (loadingImageCount + delta).coerceAtLeast(0)
+            parentTracker?.invoke(delta)
+        }
     }
     // Hundreds of images can complete during one catalog visit. Observe only the zero/non-zero
     // boundary so each completion does not invalidate the provider and its large lazy subtree.

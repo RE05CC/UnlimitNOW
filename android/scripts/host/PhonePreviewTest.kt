@@ -160,9 +160,14 @@ abstract class PhoneScenes(private val orientation: String) {
             streamStatus = if (inQueue) "queued" else if (queue) "connecting" else "idle")
         compose.runOnUiThread { context.enableEdgeToEdge() }
         val pendingImages = java.util.concurrent.atomic.AtomicInteger()
+        val observedImages = java.util.concurrent.atomic.AtomicBoolean()
+        val trackImages: (Int) -> Unit = { delta ->
+            if (delta > 0) observedImages.set(true)
+            check(pendingImages.addAndGet(delta) >= 0) { "Unbalanced artwork requests for $name" }
+        }
         compose.setContent {
             OpenNowTheme(settings, physicalControllerConnected = false) {
-                CompositionLocalProvider(LocalImageLoadingTracker provides { pendingImages.addAndGet(it) }) {
+                CompositionLocalProvider(LocalImageLoadingTracker provides trackImages) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         if (name == "overlay" || name == "floating") PreviewOverlay(name == "floating")
                         else if (name == "profiles") Box(Modifier.fillMaxSize(),
@@ -184,6 +189,10 @@ abstract class PhoneScenes(private val orientation: String) {
             compose.waitForIdle()
             pendingImages.get() == 0
         }
+        if (name == "home" || name == "library") {
+            assertTrue("Nested artwork requests went unobserved for $name", observedImages.get())
+        }
+        compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
         val root = compose.onRoot()
         root.assertIsDisplayed()
