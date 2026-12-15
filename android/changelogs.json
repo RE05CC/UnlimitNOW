@@ -1,4 +1,10 @@
 {
+  "223": {
+    "version": "3.2.0",
+    "notes": [
+      "The clock, battery and navigation icons stay readable on dark app screens when Android is in light mode."
+    ]
+  },
   "222": {
     "version": "3.2.0",
     "notes": [

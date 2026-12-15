@@ -43,11 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -63,9 +63,6 @@ class MainActivity : ComponentActivity() {
     private var lastHatYKeyCode: Int? = null
     private var streamSystemUiActive = false
     private var spaceUiSystemBarsHidden = false
-    private var spaceUiAppearanceActive = false
-    private var defaultLightStatusBars = false
-    private var defaultLightNavigationBars = false
     private var streamDisplayRefreshActive = false
     private var streamDisplayRefreshFps = 60
     private var refreshPreferenceApplied = false
@@ -100,11 +97,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        WindowCompat.getInsetsController(window, window.decorView).let {
-            defaultLightStatusBars = it.isAppearanceLightStatusBars
-            defaultLightNavigationBars = it.isAppearanceLightNavigationBars
-        }
+        // Both the launch screen and OpenNowTheme use dark surfaces, even in Android light mode.
+        // SystemBarStyle.dark requests light icons. Immersive mode only changes visibility.
+        val barStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
         defaultRequestedOrientation = requestedOrientation
         volumeControlStream = AudioManager.STREAM_MUSIC
         val openNowApplication = application as OpenNowApplication
@@ -220,13 +216,6 @@ class MainActivity : ComponentActivity() {
 
     private fun updateSpaceUiSystemBars(state: OpenNowUiState, config: Configuration = resources.configuration) {
         val enabled = state.settings.experimentalSpaceUi && state.hasCloudAccount && !shouldShowSetupFlow(state.settings)
-        if (spaceUiAppearanceActive != enabled) {
-            spaceUiAppearanceActive = enabled
-            WindowCompat.getInsetsController(window, window.decorView).let {
-                it.isAppearanceLightStatusBars = if (enabled) false else defaultLightStatusBars
-                it.isAppearanceLightNavigationBars = if (enabled) false else defaultLightNavigationBars
-            }
-        }
         val hidden = shouldHideSpaceUiSystemBars(
             enabled = enabled,
             landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE,
