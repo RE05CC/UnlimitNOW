@@ -5,9 +5,30 @@ import struct
 import tempfile
 import unittest
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 import audit_dependencies as audit
 import release_identity as identity
+
+
+class AppDataChecks(unittest.TestCase):
+    def test_credentials_are_excluded_from_backup_and_device_transfer(self):
+        main = Path(__file__).resolve().parents[1] / "app/src/main"
+        android = "{http://schemas.android.com/apk/res/android}"
+        app = ElementTree.parse(main / "AndroidManifest.xml").find("application")
+        self.assertEqual("false", app.get(android + "allowBackup"))
+        rules = app.get(android + "dataExtractionRules")
+        self.assertEqual("@xml/data_extraction_rules", rules)
+        policy = ElementTree.parse(main / "res/xml/data_extraction_rules.xml")
+        domains = {"root", "file", "database", "sharedpref", "external",
+                   "device_root", "device_file", "device_database", "device_sharedpref"}
+        for kind in ("cloud-backup", "device-transfer"):
+            with self.subTest(kind=kind):
+                section = policy.find(kind)
+                self.assertIsNotNone(section)
+                self.assertFalse(section.findall("include"))
+                excluded = {e.get("domain") for e in section.findall("exclude") if e.get("path") == "."}
+                self.assertEqual(domains, excluded)
 
 
 class DependencyChecks(unittest.TestCase):

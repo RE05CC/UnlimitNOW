@@ -7,6 +7,8 @@
       "Place live readings in the black bars around a stream when space allows. Compare frame timing and network measurements in saved session reports.",
       "NVST restores input when its channels reopen and discards commands left over from the previous connection.",
       "Video frames take fewer processing steps on their way to the decoder. Audio keeps its own bounded queue.",
+      "Mute and reconnect now discard queued microphone audio. Stale controller commands are cleared when the stream reconnects.",
+      "Reduced memory use during video decoding and cut background work when the session timer is hidden.",
       "New settings, controls, session reports and recovery messages are translated into all 14 supported languages alongside English.",
       "This release uses a new signing certificate. Keep a copy of your settings before removing an installation signed with the previous key."
     ]

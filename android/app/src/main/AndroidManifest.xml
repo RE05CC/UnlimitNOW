@@ -66,6 +66,7 @@
         android:name=".OpenNowApplication"
         android:allowBackup="false"
         android:banner="@drawable/opennow_banner"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/unlimitnow_launcher"
         android:label="${appLauncherLabel}"

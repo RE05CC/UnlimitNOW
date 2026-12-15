@@ -72,3 +72,4 @@ __pycache__/
 **/keystore.properties
 **/signing.properties
 **/unlock.txt
+**/production-unlock.txt
