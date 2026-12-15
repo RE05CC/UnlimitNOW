@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -25,14 +28,21 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
+/** The same three local drawables fill different sizes. Reusing a larger cached
+ * decode for a smaller card makes its resampling depend on request order. */
+class PhonePreviewApplication : Application(), SingletonImageLoader.Factory {
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context).memoryCache(null).diskCache(null).build()
+}
+
 /** Host-only fixtures. No ViewModel initialization, provider calls, user files or remote artwork. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w416dp-h900dp-port-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w416dp-h900dp-port-xhdpi", application = PhonePreviewApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PortraitPhonePreviewTest : PhoneScenes("portrait")
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w900dp-h416dp-land-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w900dp-h416dp-land-xhdpi", application = PhonePreviewApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LandscapePhonePreviewTest : PhoneScenes("landscape")
 
