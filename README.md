@@ -1,4 +1,4 @@
-> **UnlimitNOW · Project Renaissance** — Android development for the Galaxy S26 Ultra, currently 3.1.0-dev (221). Start with the [engineering handoff](android/docs/renaissance-handoff.md) or [next Codex prompt](android/docs/next-codex.md). [ARM64 builds and previews](https://github.com/RE05CC/UnlimitNOW/tree/artifacts/renaissance-a26c47f) are for review only. The APKs are unsigned.
+> **UnlimitNOW · Project Renaissance** — Android **3.2.0 (222)** for ARM64 phones. Start with the [3.2 notes](android/docs/renaissance-3.2.md), [Galaxy S26 Ultra checks](android/docs/renaissance-phone-qualification.md) or [engineering handoff](android/docs/renaissance-handoff.md). The [signed APK and evidence](https://github.com/RE05CC/UnlimitNOW/tree/artifacts/renaissance-3.2.0) use a new signing identity. **Export settings before removing an older installation.** Physical phone and live streaming qualification remain open.
 >
 > The [original source audit](android/docs/unlimitnow-baseline.md) and upstream OpenNOW overview below provide background. The store link below belongs to upstream OpenNOW.
 

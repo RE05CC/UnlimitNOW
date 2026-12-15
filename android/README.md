@@ -2,32 +2,20 @@
 
 **Project Renaissance** · [Resume development](docs/renaissance-handoff.md) · [Next Codex prompt](docs/next-codex.md) · [Galaxy S26 Ultra qualification](docs/renaissance-phone-qualification.md)
 
-Use the handoff for the active local build, test and signing procedure. The following sections describe upstream OpenNOW defaults.
+**3.2.0 (222)** targets ARM64 phones. Read the [3.2 engineering notes](docs/renaissance-3.2.md), [signing and recovery procedure](docs/renaissance-signing.md) and [installation steps](docs/renaissance-phone-qualification.md) before switching from 2.8. The new signing identity requires one clean install. Export supported settings and any reports you need before uninstalling. The native project uses Kotlin, Jetpack Compose, Rust and C++.
 
-This folder is a standalone Android Studio project for the native Kotlin / Jetpack Compose OpenNOW target.
+Open the `UnlimitNOW/android` folder in Android Studio or use the local Gradle wrapper. See [the handoff](docs/renaissance-handoff.md) for SDK, toolchain, test and build commands.
 
-Open it from Android Studio with **File > Open > `OpenNOW/android`**. Android Studio will install/use the required Gradle, Android SDK, CMake, and NDK components from the project configuration.
+## Build targets
 
-## Build Targets
+- The default `:app:assembleRelease` creates an unsigned ARM64 APK. Run the release identity checks and sign it outside the repository. The permanent application ID is `io.github.re05cc.unlimitnow`.
+- Use `-PunlimitnowAbi=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest` for the x86-64 Android emulator. The debug certificate is separate from the release key.
+- UnlimitNOW uses the GeForce NOW distribution sources without APK self-updates, local app launching or the upstream announcements feed. The optional upstream OpenNOW build has a different application ID, ABI set and distribution features. Keep `unlimitnowBaseline` at its default for UnlimitNOW.
+- Appearance customization is available immediately. Any required queue sponsor media is supplied by the service. See the [historical 2.7 handoff](docs/2.7-handoff.md) for earlier distribution details.
 
-- `:app:assembleDebug` builds a debug APK.
-- `:app:assembleRelease` builds the direct-distribution release APK with APK update support.
-- `:app:bundleRelease` builds the Google Play Android App Bundle. This task removes `REQUEST_INSTALL_PACKAGES` and disables APK self-updates so Play installs use Google Play's update mechanism.
+## Upstream OpenNOW variants
 
-Release and debug builds include `arm64-v8a`, `armeabi-v7a`, and `x86_64`. The `armeabi-v7a` slice supports 32-bit ARM phones and 32-bit Android TV firmware. OpenNOW recommends 720p/30 FPS/12 Mbps for 32-bit processes and memory-constrained TVs, and warns when a custom profile exceeds that recommendation without overriding the user's selection.
-
-## Boosteroid in APK builds
-
-OpenNOW uses the same Store, Library, and Settings for both services. To add or switch an
-account, open **Settings → Accounts**. The sign-in screen also offers both services on direct
-APKs. Boosteroid uses a blue-purple cloud and has separate credentials, catalog and sessions.
-
-Google Play bundles omit the Boosteroid provider code.
-For custom bundle tasks, pass `-Pdistribution=play-store`.
-
-## UnlimitNOW Android distribution
-
-UnlimitNOW retains the independent application ID `io.github.re05cc.unlimitnow` and requires the original release certificate for updates. Appearance customization is available immediately. NVIDIA supplies any required sponsor media during its queue. See the [historical 2.7 handoff](docs/2.7-handoff.md) for earlier build details.
+The upstream sideload variant additionally supports Boosteroid with a separate account, catalog and sessions. Google Play bundles omit that provider, remove `REQUEST_INSTALL_PACKAGES` and use Play updates. For custom Play bundle tasks, pass `-Pdistribution=play-store`. The upstream multi-ABI configuration also includes 32-bit ARM and Intel builds. These distribution options are outside the signed UnlimitNOW 3.2 APK.
 
 ## Release Notes and First-Install Defaults
 
