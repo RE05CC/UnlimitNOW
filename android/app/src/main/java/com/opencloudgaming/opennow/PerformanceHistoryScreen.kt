@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -101,6 +102,13 @@ internal fun PerformanceHistoryDialog(
     val change by store.changes.collectAsStateWithLifecycle()
     var detailId by rememberSaveable(initialId) { mutableStateOf(initialId) }
     var openedFromReport by rememberSaveable(initialId) { mutableStateOf(initialId != null) }
+    // Direct links only need the selected report. Once history has been visited,
+    // retain the index and scroll position across detail and comparison screens.
+    val historyVisibleOrVisited = !openedFromReport
+    val historyScroll = rememberLazyListState()
+    val index by produceState<Result<HistoryIndex>?>(null, store, change, historyVisibleOrVisited) {
+        if (historyVisibleOrVisited) value = historyIo { HistoryIndex(store.entries(), store.retention()) }
+    }
     var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var compareOpen by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -171,11 +179,6 @@ internal fun PerformanceHistoryDialog(
                             }
                         }
                     } else {
-                        // Opening a single report should only fetch that record. Defer the list
-                        // and retention queries until the user actually visits history.
-                        val index by produceState<Result<HistoryIndex>?>(null, store, change) {
-                            value = historyIo { HistoryIndex(store.entries(), store.retention()) }
-                        }
                         val data = index?.getOrNull()
                         when {
                             index == null -> HistoryLoading()
@@ -200,6 +203,7 @@ internal fun PerformanceHistoryDialog(
                                 }
                                 LazyColumn(
                                     modifier = Modifier.weight(1f).testTag("performance-history-list"),
+                                    state = historyScroll,
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {

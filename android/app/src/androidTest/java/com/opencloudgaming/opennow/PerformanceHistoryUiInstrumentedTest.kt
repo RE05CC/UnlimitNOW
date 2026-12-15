@@ -98,6 +98,37 @@ class PerformanceHistoryUiInstrumentedTest {
         }
     }
 
+    @Test fun directReportLoadsHistoryOnRequestAndBackRetainsScrolledRow() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "history-return-${UUID.randomUUID()}.db"
+        val store = PerformanceHistoryStore(context, dbName)
+        try {
+            val sessions = (1..18).map { number ->
+                val collector = SessionPerformanceCollector("Game $number", StreamSettings(), "test", "fixture",
+                    number.toLong(), 0)
+                collector.snapshotIfDue(4000, "stopped")!!.also { store.save(it) }
+            }
+            compose.setContent {
+                MaterialTheme { PerformanceHistoryDialog(store, onClose = {}, initialId = sessions.last().id) }
+            }
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(hasTestTag("performance-report")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Performance history").performClick()
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(hasTestTag("performance-history-list")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("performance-history-list").performScrollToNode(hasText("Game 1"))
+            compose.onNodeWithText("Game 1").assertIsDisplayed().performClick()
+            compose.onNodeWithText("Session report").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("Game 1").assertIsDisplayed()
+        } finally {
+            store.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
     @Test fun writesOnlyPickerDocumentsAndClosesOnFailure() {
         val file = Uri.parse("content://documents.example/fixture")
         val sink = ByteArrayOutputStream()
