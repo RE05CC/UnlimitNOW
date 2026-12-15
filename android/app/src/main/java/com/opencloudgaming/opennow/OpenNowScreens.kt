@@ -2466,6 +2466,7 @@ private fun TopStatusDetails(
 ) {
     val stream = state.activeStreamSettings ?: state.settings.stream
     val summary = streamStatusSummary(stream)
+    val streamDescription = stringResource(R.string.open_stream_settings_summary, summary)
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(999.dp)
     Row(
@@ -2477,7 +2478,7 @@ private fun TopStatusDetails(
                 .height(TopBarCompactControlHeight)
                 .onFocusChanged { focused = it.isFocused }
                 .focusMoveHaptics()
-                .semantics { contentDescription = "Open Stream settings: $summary" }
+                .semantics { contentDescription = streamDescription }
                 .clickable(onClick = onOpenStreamSettings)
                 .then(
                     if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier,

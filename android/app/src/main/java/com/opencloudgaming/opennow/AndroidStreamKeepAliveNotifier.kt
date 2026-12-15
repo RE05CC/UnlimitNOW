@@ -207,12 +207,13 @@ class AndroidStreamKeepAliveService : AndroidForegroundService() {
 private fun ensureStreamNotificationChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val notificationManager = context.applicationContext.getSystemService(NotificationManager::class.java)
+    val localized = localizedAndroidContext(context)
     val channel = NotificationChannel(
         STREAM_CHANNEL_ID,
-        "Active stream",
+        localized.getString(R.string.channel_stream),
         NotificationManager.IMPORTANCE_LOW,
     ).apply {
-        description = "Keeps an active UnlimitNOW stream connected while the screen is off."
+        description = localized.getString(R.string.channel_stream_summary)
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         setShowBadge(false)
     }

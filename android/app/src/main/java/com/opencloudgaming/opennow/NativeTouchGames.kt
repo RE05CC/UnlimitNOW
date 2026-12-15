@@ -22,10 +22,10 @@ internal fun catalogClaimsTouchSupport(game: GameInfo): Boolean =
         variant.supportedControls.any { it.equals(SUPPORTED_CONTROL_TOUCHSCREEN, ignoreCase = true) }
     }
 
-internal fun nativeTouchModeLabel(mode: NativeTouchMode): String = when (mode) {
-    NativeTouchMode.Auto -> "Supported games"
-    NativeTouchMode.Off -> "Off"
-    NativeTouchMode.Always -> "Every game"
+internal fun nativeTouchModeLabelRes(mode: NativeTouchMode): Int = when (mode) {
+    NativeTouchMode.Auto -> R.string.settings_input_supported
+    NativeTouchMode.Off -> R.string.common_off
+    NativeTouchMode.Always -> R.string.settings_input_every
 }
 
 /**

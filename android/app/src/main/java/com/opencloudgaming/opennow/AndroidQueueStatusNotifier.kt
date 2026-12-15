@@ -158,12 +158,13 @@ class AndroidQueueStatusService : AndroidForegroundService() {
 private fun ensureQueueNotificationChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val notificationManager = context.applicationContext.getSystemService(NotificationManager::class.java)
+    val localized = localizedAndroidContext(context)
     val channel = NotificationChannel(
         QUEUE_CHANNEL_ID,
-        "Queue status",
+        localized.getString(R.string.queue_status),
         NotificationManager.IMPORTANCE_LOW,
     ).apply {
-        description = "Shows UnlimitNOW queue and session startup progress."
+        description = localized.getString(R.string.channel_queue_summary)
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         setShowBadge(false)
     }
@@ -207,12 +208,13 @@ private fun buildQueueNotification(context: Context, title: String, text: String
 private fun ensureQueueAlertChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val notificationManager = context.applicationContext.getSystemService(NotificationManager::class.java)
+    val localized = localizedAndroidContext(context)
     val channel = NotificationChannel(
         QUEUE_ALERT_CHANNEL_ID,
-        "Queue ready alert",
+        localized.getString(R.string.channel_queue_ready),
         NotificationManager.IMPORTANCE_HIGH,
     ).apply {
-        description = "Alerts when a GFN queue finishes and the game is about to launch."
+        description = localized.getString(R.string.channel_queue_ready_summary)
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         setShowBadge(true)
         enableVibration(true)
@@ -221,6 +223,7 @@ private fun ensureQueueAlertChannel(context: Context) {
 }
 
 private fun buildQueueReadyNotification(context: Context, gameTitle: String): Notification {
+    val localized = localizedAndroidContext(context)
     val appContext = context.applicationContext
     val openIntent = Intent(appContext, MainActivity::class.java).apply {
         action = Intent.ACTION_MAIN
@@ -241,8 +244,8 @@ private fun buildQueueReadyNotification(context: Context, gameTitle: String): No
     }
     return builder
         .setSmallIcon(QUEUE_NOTIFICATION_SMALL_ICON)
-        .setContentTitle(localizedAndroidContext(context).getString(R.string.queue_ready_title, gameTitle))
-        .setContentText(localizedAndroidContext(context).getString(R.string.queue_ready_body))
+        .setContentTitle(localized.getString(R.string.queue_ready_title, gameTitle))
+        .setContentText(localized.getString(R.string.queue_ready_body))
         .setSubText("UnlimitNOW")
         .setCategory(Notification.CATEGORY_ALARM)
         .setVisibility(Notification.VISIBILITY_PUBLIC)

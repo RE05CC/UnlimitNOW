@@ -45,9 +45,9 @@ class StreamFirstLaunchGuideInstrumentedTest {
                 }
             }
         }
-        compose.onNodeWithText("Open the stream menu").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.stream_guide_title)).assertIsDisplayed()
         // Exercise the tutorial's composition transition independently of scroll hit testing.
-        compose.onNodeWithText("Open controls").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithText(compose.activity.getString(R.string.stream_guide_open)).performSemanticsAction(SemanticsActions.OnClick) { it() }
         compose.onNodeWithText(compose.activity.getString(R.string.stream_guide_press_done)).assertIsDisplayed()
         compose.onNodeWithText(compose.activity.getString(R.string.action_skip))
             .performSemanticsAction(SemanticsActions.OnClick) { it() }

@@ -785,7 +785,7 @@ private fun SettingsContent(
             }
         }
     }
-    CategorySettingsSection(selectedCategory, SettingsCategory.General, searchQuery, "App updates", "update", "updates", "disable update checking", "checking", "check", "download", "install", "apk") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.General, searchQuery, stringResource(R.string.settings_section_updates), "update", "updates", "disable update checking", "checking", "check", "download", "install", "apk") {
                 if (state.androidUpdate.apkUpdatesAllowed) {
                     SettingSwitch(stringResource(R.string.settings_disable_update_checking), !settings.autoCheckForUpdates) { disabled ->
                         viewModel.editSettings { saved -> saved.copy(autoCheckForUpdates = !disabled) }
@@ -1448,7 +1448,7 @@ private fun SettingsContent(
                 ) { enabled ->
                     viewModel.editSettings { saved -> saved.copy(externalMousePointerLock = enabled) }
                 }
-                NumberSlider("Mouse sensitivity", settings.stream.mouseSensitivity, 0.25f, 3f, 0.05f, valueFormatter = { "%.2fx".format(it) }) {
+                NumberSlider(stringResource(R.string.settings_input_mouse), settings.stream.mouseSensitivity, 0.25f, 3f, 0.05f, valueFormatter = { "%.2fx".format(it) }) {
                     viewModel.updateStreamSettings { s -> s.copy(mouseSensitivity = it) }
                 }
                 SettingSwitch(
@@ -1463,17 +1463,12 @@ private fun SettingsContent(
                 ) { enabled ->
                     viewModel.editSettings { saved -> saved.copy(physicalInput = saved.physicalInput.copy(invertMouseY = enabled)) }
                 }
-                NumberSlider("Mouse acceleration", settings.stream.mouseAcceleration.toFloat(), 1f, 150f, 1f) {
+                NumberSlider(stringResource(R.string.settings_input_mouse_acceleration), settings.stream.mouseAcceleration.toFloat(), 1f, 150f, 1f) {
                     viewModel.updateStreamSettings { s -> s.copy(mouseAcceleration = it.roundToInt()) }
                 }
-                val scrollHint = when {
-                    settings.stream.mouseScrollSensitivity <= 20 -> "Very fast"
-                    settings.stream.mouseScrollSensitivity <= 40 -> "Standard"
-                    settings.stream.mouseScrollSensitivity <= 60 -> "Precise"
-                    else -> "Slow"
-                }
+                val scrollHint = stringResource(scrollSensitivityLabelRes(settings.stream.mouseScrollSensitivity))
                 NumberSlider(
-                    label = "Mouse scroll sensitivity",
+                    label = stringResource(R.string.settings_input_scroll),
                     value = settings.stream.mouseScrollSensitivity.toFloat(),
                     min = 10f,
                     max = 100f,
@@ -1485,7 +1480,7 @@ private fun SettingsContent(
                 SettingSwitch(
                     label = stringResource(R.string.stream_panel_mouse_mode),
                     checked = settings.controllerMouseEmulation,
-                    description = "Toggle in Stream Controls per session. Left stick moves the cursor, right stick scrolls, A button clicks, B button right-clicks.",
+                    description = stringResource(R.string.settings_input_mouse_help),
                 ) { enabled ->
                     viewModel.editSettings { saved -> saved.copy(controllerMouseEmulation = enabled) }
                 }
@@ -1494,11 +1489,11 @@ private fun SettingsContent(
                     // to it themselves. Auto is limited to catalog variants that advertise touch.
                     val effectiveNativeTouchMode = settings.androidTouch.effectiveNativeTouchMode()
                     ChoiceMenuRow(
-                        label = "Native touch",
+                        label = stringResource(R.string.settings_input_native),
                         options = NativeTouchMode.entries.map { mode ->
-                            ChoiceMenuOption(value = mode.name, label = nativeTouchModeLabel(mode))
+                            ChoiceMenuOption(value = mode.name, label = stringResource(nativeTouchModeLabelRes(mode)))
                         },
-                        selectedLabel = nativeTouchModeLabel(effectiveNativeTouchMode),
+                        selectedLabel = stringResource(nativeTouchModeLabelRes(effectiveNativeTouchMode)),
                         description = stringResource(R.string.settings_native_touch_mode_desc),
                     ) { value ->
                         val mode = NativeTouchMode.entries.firstOrNull { it.name == value } ?: NativeTouchMode.Off
@@ -1829,7 +1824,7 @@ private fun SettingsContent(
                     onClick = { viewModel.editSettings { saved -> saved.restartingSetupFlow() } },
                 )
             }
-    CategorySettingsSection(selectedCategory, SettingsCategory.General, searchQuery, "App Data", "app data", "data", "cache", "clear", "reset", "settings", "backup", "restore", "controller layout", "tutorial", "guide", "wipe", "relaunch", "fresh install") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.General, searchQuery, stringResource(R.string.settings_section_app_data), "app data", "data", "cache", "clear", "reset", "settings", "backup", "restore", "controller layout", "tutorial", "guide", "wipe", "relaunch", "fresh install") {
                 AppDataSettingsPanel(viewModel = viewModel)
             }
     CategorySettingsSection(selectedCategory, SettingsCategory.Account, searchQuery, if (searchQuery.isBlank()) "" else stringResource(R.string.settings_category_account), "account", "login", "logout", "sign in", "saved", "provider", "membership", "subscription", "tv", "pair", "phone", "qr") {
@@ -1933,10 +1928,10 @@ private fun SettingsContent(
                     BatteryOptimizationPanel()
                 }
             }
-    CategorySettingsSection(selectedCategory, SettingsCategory.Advanced, searchQuery, "Codec Diagnostics", "codec", "diagnostics", "probe", "av1", "h264", "h265", "hevc", "decode") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.Advanced, searchQuery, stringResource(R.string.settings_section_codecs), "codec", "diagnostics", "probe", "av1", "h264", "h265", "hevc", "decode") {
                     CodecDiagnosticsPanel(state.codecReport)
                 }
-    CategorySettingsSection(selectedCategory, SettingsCategory.Advanced, searchQuery, "Debug Logs", "debug", "logs", "logcat", "events", "export", "json", "cloudmatch", "queue", "stream") {
+    CategorySettingsSection(selectedCategory, SettingsCategory.Advanced, searchQuery, stringResource(R.string.settings_section_logs), "debug", "logs", "logcat", "events", "export", "json", "cloudmatch", "queue", "stream") {
                     DebugLogsPanel(state = state, viewModel = viewModel)
                 }
     CategorySettingsSection(selectedCategory, SettingsCategory.About, searchQuery, stringResource(R.string.settings_category_about), "about", "version", "build", "app", "github", "developer", "kiefer", "zortos", "opennow", "repository") {

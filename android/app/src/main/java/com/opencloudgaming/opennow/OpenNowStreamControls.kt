@@ -329,40 +329,26 @@ internal fun StreamFirstLaunchGuide(
             val keyboardShortcut = streamMenuShortcut.takeUnless {
                 it.equals(DISABLED_ANDROID_STREAM_MENU_SHORTCUT, ignoreCase = true)
             }?.let(::androidKeyboardShortcutDisplay)
-            val controllerHint = if (controllerConnected) "Hold Start on your controller to open controls. " else ""
             StreamGuideEdgeCue(Modifier.align(Alignment.CenterStart))
             StreamGuideCard(
-                stepLabel = "Step 1 of 2",
-                title = "Open the stream menu",
-                body = if (keyboardShortcut == null) {
-                    "${controllerHint}Press Android Back or swipe from the left edge. That opens the menu without exiting the stream."
-                } else {
-                    "${controllerHint}Press Android Back, $keyboardShortcut, or swipe from the left edge. That opens the menu without exiting the stream."
-                },
-                details = listOf(
-                    if (keyboardShortcut == null) {
-                        if (controllerConnected) "Hold Start, press Back, or swipe from the left edge to open controls."
-                        else "Back or the left-edge gesture opens controls."
-                    } else {
-                        if (controllerConnected) "Hold Start, press Back or $keyboardShortcut, or swipe from the left edge to open controls."
-                        else "Back, $keyboardShortcut, or the left-edge gesture opens controls."
-                    },
-                    if (touchControlsEnabled) {
-                        "Touch controls pause while this guide is up."
-                    } else {
-                        "You can turn touch controls on from the menu."
-                    },
-                    "Use Skip tutorial if you already know this flow.",
+                stepLabel = stringResource(R.string.stream_guide_step, 1, 2),
+                title = stringResource(R.string.stream_guide_title),
+                body = stringResource(R.string.stream_guide_body),
+                details = listOfNotNull(
+                    stringResource(R.string.stream_guide_back),
+                    if (controllerConnected) stringResource(R.string.stream_guide_gamepad) else null,
+                    if (keyboardShortcut != null) stringResource(R.string.stream_guide_keyboard, keyboardShortcut) else null,
+                    stringResource(if (touchControlsEnabled) R.string.stream_guide_paused else R.string.stream_guide_touch),
                 ),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(18.dp)
                     .fillMaxWidth(if (landscape) 0.54f else 0.92f)
                     .then(if (landscape) Modifier.fillMaxHeight(0.82f) else Modifier),
-                primaryLabel = "Open controls",
+                primaryLabel = stringResource(R.string.stream_guide_open),
                 primaryFocusRequester = primaryFocusRequester,
                 onPrimary = onOpenControls,
-                secondaryLabel = "Skip tutorial",
+                secondaryLabel = stringResource(R.string.stream_guide_skip),
                 onSecondary = onSkip,
             )
         } else {
@@ -423,7 +409,7 @@ private fun StreamGuideCard(
                     onClick = onSecondary,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Button(
                     onClick = onPrimary,
@@ -431,7 +417,7 @@ private fun StreamGuideCard(
                         .weight(1f)
                         .focusRequester(primaryFocusRequester),
                 ) {
-                    Text(primaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(primaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -1158,15 +1144,10 @@ internal fun StreamControlsPanel(
                                 indentLevel = 1,
                             )
 
-                            val scrollHint = when {
-                                settings.stream.mouseScrollSensitivity <= 20 -> "Fast"
-                                settings.stream.mouseScrollSensitivity <= 40 -> "Normal"
-                                settings.stream.mouseScrollSensitivity <= 60 -> "Precise"
-                                else -> "Slow"
-                            }
+                            val scrollHint = stringResource(scrollSensitivityLabelRes(settings.stream.mouseScrollSensitivity))
 
                             ControlActionRow(
-                                label = "Scroll sensitivity",
+                                label = stringResource(R.string.settings_input_scroll),
                                 actionLabel = scrollHint,
                                 onClick = {
                                     onButtonTone()
@@ -1351,7 +1332,7 @@ internal fun BugReportDataDisclosure(
                 )
                 Icon(
                     imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Collapse collection details" else "Expand collection details",
+                    contentDescription = stringResource(if (expanded) R.string.collection_details_collapse else R.string.collection_details_expand),
                     tint = TextMuted,
                 )
             }
@@ -2593,6 +2574,13 @@ private fun StreamBugReporter(
     }
 }
 
+internal fun scrollSensitivityLabelRes(value: Int): Int = when {
+    value <= 20 -> R.string.settings_input_fast
+    value <= 40 -> R.string.settings_input_normal
+    value <= 60 -> R.string.settings_input_precise
+    else -> R.string.settings_input_slow
+}
+
 private fun LazyListScope.mouseModePageItems(
     settings: AppSettings,
     controllerMouseEmulationEnabled: Boolean,
@@ -2603,7 +2591,7 @@ private fun LazyListScope.mouseModePageItems(
 ) {
     item {
         ControlSwitchRow(
-            label = "Enable Mouse Mode",
+            label = stringResource(R.string.stream_enable_mouse),
             checked = controllerMouseEmulationEnabled,
             onCheckedChange = {
                 onButtonTone()
@@ -2615,7 +2603,7 @@ private fun LazyListScope.mouseModePageItems(
     if (controllerMouseEmulationEnabled) {
         item {
             ControlSliderRow(
-                label = "Mouse sensitivity",
+                label = stringResource(R.string.settings_input_mouse),
                 value = settings.stream.mouseSensitivity,
                 min = 0.25f,
                 max = 3f,
@@ -2625,20 +2613,15 @@ private fun LazyListScope.mouseModePageItems(
             )
         }
         item {
-            val scrollHint = when {
-                settings.stream.mouseScrollSensitivity <= 20 -> "Fast"
-                settings.stream.mouseScrollSensitivity <= 40 -> "Normal"
-                settings.stream.mouseScrollSensitivity <= 60 -> "Precise"
-                else -> "Slow"
-            }
+            val scrollHint = stringResource(scrollSensitivityLabelRes(settings.stream.mouseScrollSensitivity))
             ControlSliderRow(
-                label = "Scroll sensitivity",
+                label = stringResource(R.string.settings_input_scroll),
                 value = settings.stream.mouseScrollSensitivity.toFloat(),
                 min = 10f,
                 max = 100f,
                 step = 5f,
                 onChange = { onMouseScrollSensitivityChange(it.toInt()) },
-                descriptionProvider = { "Speed: $scrollHint" }
+                descriptionProvider = { scrollHint }
             )
         }
     }

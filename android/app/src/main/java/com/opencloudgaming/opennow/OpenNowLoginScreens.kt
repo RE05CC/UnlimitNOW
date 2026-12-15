@@ -447,7 +447,7 @@ internal fun TvPhonePairingPanel(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (dedicated) 10.dp else 8.dp)) {
                         Text(
-                            if (connector.pairedDeviceName == null) "Pair your phone" else "Phone connected",
+                            stringResource(if (connector.pairedDeviceName == null) R.string.tv_pair_your_phone else R.string.tv_pair_connected_title),
                             color = TextPrimary,
                             style = if (dedicated) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
@@ -456,7 +456,7 @@ internal fun TvPhonePairingPanel(
                             if (connector.pairedDeviceName == null) {
                                 stringResource(R.string.tv_pair_instructions)
                             } else {
-                                "${connector.pairedDeviceName} can launch games. Approve trust below for settings, overlays, sessions, and account switching."
+                                stringResource(R.string.tv_pair_connected_access, connector.pairedDeviceName)
                             },
                             color = TextMuted,
                             style = if (dedicated) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
@@ -468,13 +468,13 @@ internal fun TvPhonePairingPanel(
                         }
                         if (connector.pairedDeviceName != null) {
                             SettingSwitch(
-                                label = "Trust this phone",
+                                label = stringResource(R.string.tv_pair_trust),
                                 checked = connector.pairedDeviceTrusted,
-                                description = "Required before the phone can transfer an account or control TV settings and sessions.",
+                                description = stringResource(R.string.tv_pair_trust_help),
                             ) { trusted -> viewModel.setLocalTvDeviceTrusted(trusted) }
                         }
                         OutlinedButton(onClick = viewModel::stopLocalTvConnector) {
-                            Text(if (connector.pairedDeviceName == null) "Cancel pairing" else "Disconnect phone")
+                            Text(stringResource(if (connector.pairedDeviceName == null) R.string.tv_pair_cancel else R.string.tv_pair_disconnect))
                         }
                     }
                 }

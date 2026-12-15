@@ -430,7 +430,7 @@ class OnScreenControlsSettingsInstrumentedTest {
         }
         compose.onNodeWithText("Back").performClick()
         scrollToRow("Full gamepad mouse mode").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Enable Mouse Mode").assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.stream_enable_mouse)).assertIsDisplayed()
         compose.onNodeWithText("Back").performClick()
         scrollToRow("More controls").performClick()
         scrollToRow("Stretch to fit").assertIsDisplayed()
