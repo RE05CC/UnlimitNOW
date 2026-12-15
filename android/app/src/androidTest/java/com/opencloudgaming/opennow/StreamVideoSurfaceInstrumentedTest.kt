@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -87,9 +88,10 @@ class StreamVideoSurfaceInstrumentedTest {
         var createdSurface: StreamVideoSurface? = null
         try {
             compose.setContent {
-                Box(Modifier.size(160.dp, 72.dp).background(androidx.compose.ui.graphics.Color.Black)) {
+                // Sample the composed video away from status and navigation bar overlays.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     AndroidView(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.size(160.dp, 72.dp).background(androidx.compose.ui.graphics.Color.Black),
                         factory = {
                             StreamVideoSurface(it, hdr = false).also { view ->
                                 createdSurface = view
@@ -129,12 +131,26 @@ class StreamVideoSurfaceInstrumentedTest {
                 }
             }
 
-            submitFrame(surface, 160, 90, white = true)
+            fun renderAtSize(width: Int, height: Int) {
+                // The first frame requests a new SurfaceView buffer size. A buffer queued
+                // during that transition may be discarded by the Android compositor.
+                submitFrame(surface, width, height, white = true)
+                val (fitWidth, fitHeight) = aspectFitStreamSurfaceSize(width, height, surface.width, surface.height)
+                compose.waitUntil(5_000) {
+                    compose.runOnUiThread {
+                        val bounds = surface.holder.surfaceFrame
+                        bounds.width() == fitWidth && bounds.height() == fitHeight
+                    }
+                }
+                submitFrame(surface, width, height, white = true)
+            }
+
+            renderAtSize(160, 90)
             awaitVideoEdges(leftFilled = false, topFilled = true)
             compose.runOnIdle { stretch.value = true }
             awaitVideoEdges(leftFilled = true, topFilled = true)
 
-            submitFrame(surface, 256, 90, white = true)
+            renderAtSize(256, 90)
             compose.runOnIdle { assertEquals(256 to 90, surface.currentDecodedSize()) }
             awaitVideoEdges(leftFilled = true, topFilled = true)
             compose.runOnIdle { stretch.value = false }
