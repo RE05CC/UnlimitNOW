@@ -129,7 +129,7 @@ internal fun TouchButtonAppearanceDialog(
     var label by rememberSaveable(button) { mutableStateOf(saved.label) }
     var icon by rememberSaveable(button) { mutableStateOf(saved.icon) }
     var shape by rememberSaveable(button) { mutableStateOf(saved.shape) }
-    var sizeScale by rememberSaveable(button) { mutableStateOf(saved.sizeScale) }
+    var sizeScale by rememberSaveable(button) { mutableFloatStateOf(saved.sizeScale) }
     var toggle by rememberSaveable(button) { mutableStateOf(saved.toggle) }
     val appearanceOptions: @Composable () -> Unit = {
         CompositionLocalProvider(

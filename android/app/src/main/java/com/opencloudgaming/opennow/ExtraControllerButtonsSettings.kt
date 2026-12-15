@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,7 +89,7 @@ internal fun ExtraControllerButtonsSettings(settings: PhysicalInputSettings, onU
 private fun ExtraControllerBindingDialog(onDismiss: () -> Unit, onBind: (ExtraControllerKey, Int) -> Unit) {
     var held by remember { mutableStateOf<ExtraControllerKey?>(null) }
     var captured by remember { mutableStateOf<ExtraControllerKey?>(null) }
-    var action by rememberSaveable { mutableStateOf(GamepadButtonMapping.A) }
+    var action by rememberSaveable { mutableIntStateOf(GamepadButtonMapping.A) }
     val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,

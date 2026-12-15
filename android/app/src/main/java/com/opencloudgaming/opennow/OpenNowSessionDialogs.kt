@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -367,7 +368,7 @@ internal fun CompletedSessionBugReportDialog(
     var consentChecked by rememberSaveable { mutableStateOf(false) }
     var warningsAcknowledged by rememberSaveable { mutableStateOf(false) }
     var preflightReviewed by rememberSaveable { mutableStateOf(false) }
-    var preflightPage by rememberSaveable { mutableStateOf(0) }
+    var preflightPage by rememberSaveable { mutableIntStateOf(0) }
     var confirmationOpen by rememberSaveable { mutableStateOf(false) }
     var acknowledgedKnownIssueKey by rememberSaveable { mutableStateOf<String?>(null) }
     var details by rememberSaveable { mutableStateOf(AndroidBugReportDetails()) }

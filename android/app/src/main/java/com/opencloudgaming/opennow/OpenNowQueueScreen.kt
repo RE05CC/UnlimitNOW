@@ -60,6 +60,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -431,7 +433,7 @@ internal fun AnimatedQueueStatusText(
 
     var previousQueuePosition by remember { mutableStateOf<Int?>(null) }
     val numberProgress = remember { Animatable(1f) }
-    var numberTrigger by remember { mutableStateOf(0) }
+    var numberTrigger by remember { mutableIntStateOf(0) }
     var numberFrom by remember { mutableStateOf(queuePosition.toString()) }
     var numberTo by remember { mutableStateOf(queuePosition.toString()) }
     val heat = queueUrgency(queuePosition)
@@ -1068,8 +1070,8 @@ private fun QueueAdPlayer(
     var playing by remember(player) { mutableStateOf(player.playWhenReady) }
     var controlsVisible by remember(player) { mutableStateOf(false) }
     val loadStartedAtMs = remember(player) { SystemClock.elapsedRealtime() }
-    var sourceStartedAtMs by remember(player) { mutableStateOf(loadStartedAtMs) }
-    var sourceIndex by remember(player) { mutableStateOf(0) }
+    var sourceStartedAtMs by remember(player) { mutableLongStateOf(loadStartedAtMs) }
+    var sourceIndex by remember(player) { mutableIntStateOf(0) }
 
     fun tryNextSource(nowMs: Long): Boolean {
         if (reportedStart || nowMs - loadStartedAtMs >= QUEUE_AD_START_TIMEOUT_MS) return false

@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1617,7 +1618,7 @@ internal fun StreamStatsPosition.next(): StreamStatsPosition =
 internal fun AppVersionPanel(settings: AppSettings, onSettingsChange: SettingsEditor) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    var tapCount by remember { mutableStateOf(0) }
+    var tapCount by remember { mutableIntStateOf(0) }
     Row(
         Modifier
             .fillMaxWidth()

@@ -45,6 +45,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -436,7 +437,7 @@ internal fun TouchStickSizeDialog(
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var draft by rememberSaveable { mutableStateOf(scale) }
+    var draft by rememberSaveable { mutableFloatStateOf(scale) }
     TouchEditorDialog(
         title = stringResource(R.string.settings_touch_left_stick_size),
         onDismiss = onDismiss,

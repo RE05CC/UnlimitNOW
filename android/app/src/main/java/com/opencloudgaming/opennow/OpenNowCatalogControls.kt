@@ -62,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -527,7 +528,7 @@ internal fun PrintedWasteSelectorContent(state: OpenNowUiState, game: GameInfo, 
     onUnavailable: () -> Unit = {}) {
     BackHandler(onBack = onDismiss)
     val queue = state.printedWasteQueue
-    var queueTimeMs by remember(queue) { mutableStateOf(queue?.nowEpochMs() ?: 0L) }
+    var queueTimeMs by remember(queue) { mutableLongStateOf(queue?.nowEpochMs() ?: 0L) }
     LaunchedEffect(queue) {
         if (queue == null) return@LaunchedEffect
         while (true) {

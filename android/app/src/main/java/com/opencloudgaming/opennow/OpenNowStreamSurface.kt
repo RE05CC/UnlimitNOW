@@ -1958,8 +1958,8 @@ private fun FingerMouseInputLayer(
     modifier: Modifier = Modifier,
 ) {
     if (!enabled) return
-    var width by remember { mutableStateOf(0) }
-    var height by remember { mutableStateOf(0) }
+    var width by remember { mutableIntStateOf(0) }
+    var height by remember { mutableIntStateOf(0) }
     var pinchActive by remember { mutableStateOf(false) }
     var lastPinchDistance by remember { mutableFloatStateOf(0f) }
     var lastPinchCentroid by remember { mutableStateOf(Offset.Zero) }

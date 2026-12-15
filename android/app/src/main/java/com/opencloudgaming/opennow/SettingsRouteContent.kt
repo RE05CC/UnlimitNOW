@@ -30,8 +30,8 @@ internal fun <T> SettingsRouteContent(
     content: @Composable (T) -> Unit,
 ) {
     var initialized by remember { mutableStateOf(animateInitial) }
-    var previousDepth by remember { mutableStateOf(depth(targetState)) }
-    var direction by remember { mutableStateOf(1f) }
+    var previousDepth by remember { mutableIntStateOf(depth(targetState)) }
+    var direction by remember { mutableFloatStateOf(1f) }
     val animateEntrance = initialized && !reduceMotion
     val progress = remember(targetState, reduceMotion) {
         Animatable(if (animateEntrance) 0f else 1f)

@@ -1063,7 +1063,7 @@ internal fun MainShell(
     }
     val activeSearch = currentSearchTarget?.takeIf { it == visibleSearchTarget || hasQuery }
     var settingsDetailRouteOpen by remember { mutableStateOf(false) }
-    var settingsBackRequestToken by remember { mutableStateOf(0) }
+    var settingsBackRequestToken by remember { mutableIntStateOf(0) }
     val tvStreamReturnFocusRequester = remember { FocusRequester() }
     val topBarProfileFocusRequester = remember { FocusRequester() }
     val catalogFilterFocusRequester = remember { FocusRequester() }

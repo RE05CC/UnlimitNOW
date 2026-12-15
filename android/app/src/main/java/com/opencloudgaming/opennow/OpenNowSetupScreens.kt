@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,7 +56,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,6 +94,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -1299,17 +1304,19 @@ private fun SetupStreamExperiencePreview(
         StreamStatsPosition.Center -> Alignment.TopCenter
         StreamStatsPosition.Right -> AbsoluteAlignment.TopRight
     }
-    var cursorX by remember(expanded) { mutableStateOf(0.34f) }
-    var cursorY by remember(expanded) { mutableStateOf(0.56f) }
-    var targetHits by remember(expanded) { mutableStateOf(0) }
+    var cursorX by remember(expanded) { mutableFloatStateOf(0.34f) }
+    var cursorY by remember(expanded) { mutableFloatStateOf(0.56f) }
+    var targetHits by remember(expanded) { mutableIntStateOf(0) }
     var practiceMessage by remember(expanded) { mutableStateOf<String?>(null) }
     var fakeMenuOpen by remember(expanded) { mutableStateOf(false) }
     var fakeKeyboardOpen by remember(expanded) { mutableStateOf(false) }
     val moveToTargetMessage = stringResource(R.string.setup_play_move_to_target)
 
-    fun cursorOnTarget(): Boolean = abs(cursorX - 0.5f) <= 0.13f && abs(cursorY - 0.48f) <= 0.16f
+    val cursorOnTarget by remember(expanded) {
+        derivedStateOf { abs(cursorX - 0.5f) <= 0.13f && abs(cursorY - 0.48f) <= 0.16f }
+    }
     fun clickCursor() {
-        if (cursorOnTarget()) {
+        if (cursorOnTarget) {
             targetHits += 1
             practiceMessage = null
         } else {
@@ -1373,7 +1380,7 @@ private fun SetupStreamExperiencePreview(
             Surface(
                 modifier = Modifier.align(Alignment.Center).offset(y = (-4).dp),
                 shape = RoundedCornerShape(OpenNowRadius.full),
-                color = if (cursorOnTarget()) {
+                color = if (cursorOnTarget) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.82f)
@@ -1427,10 +1434,13 @@ private fun SetupStreamExperiencePreview(
             }
 
             SetupPracticeCursor(
-                modifier = Modifier.offset(
-                    x = (maxWidth - 18.dp) * cursorX,
-                    y = (maxHeight - 24.dp) * cursorY,
-                ),
+                // Pointer input is measured from the physical left edge in either layout direction.
+                modifier = Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset {
+                    IntOffset(
+                        x = ((maxWidth - 18.dp) * cursorX).roundToPx(),
+                        y = ((maxHeight - 24.dp) * cursorY).roundToPx(),
+                    )
+                },
             )
 
             if (fakeMenuOpen) {
