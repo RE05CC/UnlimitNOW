@@ -1,11 +1,15 @@
 package com.opencloudgaming.opennow
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +24,25 @@ class AccountSessionActionsInstrumentedTest {
     private fun action(label: Int, inside: Boolean = false) = compose.onNode(
         hasText(context.getString(label)) and hasClickAction() and (if (inside) dialog else !dialog),
     )
+
+    @Test fun usageReformatsWhenTheLocaleChangesWithThePanelOpen() {
+        var selectedLocale by mutableStateOf(Locale.US)
+        compose.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply { setLocale(selectedLocale) }
+            CompositionLocalProvider(LocalConfiguration provides configuration) {
+                Column {
+                    Text(formatPlayTimeHours(1.5))
+                    Text(formatUsagePercent(0.25f))
+                }
+            }
+        }
+        compose.onNodeWithText("1.5", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("25%").assertIsDisplayed()
+        compose.runOnIdle { selectedLocale = Locale.GERMANY }
+        compose.onNodeWithText("1,5", substring = true).assertIsDisplayed()
+        val germanPercent = java.text.NumberFormat.getPercentInstance(Locale.GERMANY).format(0.25)
+        compose.onNodeWithText(germanPercent).assertIsDisplayed()
+    }
 
     @Test fun cancelAndAccountChangesRevokePendingRemoval() {
         var active by mutableStateOf(first)

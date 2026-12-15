@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -1421,8 +1423,11 @@ internal fun formatPlayTimeHours(value: Double): String =
     stringResource(R.string.session_hours, formatUsageNumber(value, round = value >= 10.0))
 
 @Composable
+private fun usageLocale(): Locale = LocalConfiguration.current.locales[0] ?: LocalLocale.current.platformLocale
+
+@Composable
 private fun formatUsageNumber(value: Double, round: Boolean = false): String {
-    val locale = LocalResources.current.configuration.locales[0] ?: Locale.getDefault()
+    val locale = usageLocale()
     return remember(locale, value, round) {
         val pattern = if (round || value % 1.0 == 0.0) "%.0f" else "%.1f"
         pattern.format(locale, value)
@@ -1430,8 +1435,8 @@ private fun formatUsageNumber(value: Double, round: Boolean = false): String {
 }
 
 @Composable
-private fun formatUsagePercent(fraction: Float): String {
-    val locale = LocalResources.current.configuration.locales[0] ?: Locale.getDefault()
+internal fun formatUsagePercent(fraction: Float): String {
+    val locale = usageLocale()
     return remember(locale, fraction) {
         java.text.NumberFormat.getPercentInstance(locale).format(fraction.coerceIn(0f, 1f).toDouble())
     }
