@@ -1,0 +1,3 @@
+io.github.re05cc.unlimitnow 3.2.0 (222) | 5 ARM64 libraries | 16 KiB checks passed
+APK SHA-256 530ceebc122a0d3f4bf606cac37eb0649976b64b6b6fce9926da4d15027d4d75
+Verified v2/v3 certificate e29fe1ba15d4c8d5ac82d63d53ca5421e424d1e2e56d0c50ad0ccf7c8a5cf5e3
