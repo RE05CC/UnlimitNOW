@@ -132,10 +132,6 @@ android {
             )
         }
     }
-
-    lint {
-        checkReleaseBuilds = false
-    }
 }
 
 // Guard the packaging task too, so abbreviated or custom Gradle tasks cannot emit a sideload AAB.
